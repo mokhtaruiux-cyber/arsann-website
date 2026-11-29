@@ -75,15 +75,16 @@
     A.frames = []; A.label = label; let last = now(), lastRaf = A.raf; const lastD = new Map(A.draws), lastT = new Map(A.tris);
     const stage = document.querySelector('.s01-stage');
     const loop = () => {
+      if (gen !== A.gen || !A.running) return;   // a stopped/restarted sampler never keeps a second loop alive
       const t = now(); const dr = {}, tr = {};
       for (const [k, v] of A.draws) { dr[k] = v - (lastD.get(k) || 0); lastD.set(k, v); }
       for (const [k, v] of A.tris) { tr[k] = Math.round(v - (lastT.get(k) || 0)); lastT.set(k, v); }
       const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
       const top = stage ? Math.round(stage.getBoundingClientRect().top) : 0;
       A.frames.push({ t: Math.round(t), dt: +(t - last).toFixed(2), sy: Math.round(scrollY), P: +(scrollY / max).toFixed(4), raf: A.raf - lastRaf, dr, tr, top, pos: stage ? getComputedStyle(stage).position : '' });
-      last = t; lastRaf = A.raf; if (A.running) rAF(loop);
+      last = t; lastRaf = A.raf; if (A.running && gen === A.gen) rAF(loop);
     };
-    A.running = true; rAF(loop);
+    A.running = true; const gen = A.gen = (A.gen || 0) + 1; rAF(loop);
   };
   A.stop = () => { A.running = false; return A.frames.length; };
 })();
