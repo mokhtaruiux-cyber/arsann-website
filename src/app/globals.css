@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* Documentation and audit evidence must never change the production CSS (Tailwind scans every non-ignored file). */
+@source not "../../docs";
 
 /* Official ARSANN Brand Guidelines V1.0 (2026) tokens — see ARSANN_OFFICIAL_DESIGN_TOKENS.md */
 :root {
