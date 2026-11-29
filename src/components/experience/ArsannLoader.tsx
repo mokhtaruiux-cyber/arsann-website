@@ -17,11 +17,14 @@ export function ArsannLoader({ ready, lang, onDismiss }: { ready: boolean; lang:
 
   useEffect(() => {
     mountedAt.current = performance.now();
+    // The hero entrance (CSS, site.css) waits for this: it starts when the loader starts fading, so the first visible frame is its first frame (ARS-010).
+    const root = document.documentElement; root.dataset.intro = 'hold';
     let disposed = false, exiting = false, endTimer = 0;
     const finish = () => {
       if (disposed || exiting) return;
       exiting = true;
       animation.current?.pause();
+      root.dataset.intro = 'play';
       setFading(true);
       endTimer = window.setTimeout(onDismiss, FADE);
     };
@@ -42,6 +45,7 @@ export function ArsannLoader({ ready, lang, onDismiss }: { ready: boolean; lang:
     });
     return () => {
       disposed = true;
+      root.dataset.intro = 'play';   // never leave the hero words held if the loader goes away another way (fallback, route change)
       clearTimeout(safetyTimer);
       clearTimeout(endTimer);
       animation.current?.destroy();

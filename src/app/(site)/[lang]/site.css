@@ -65,7 +65,9 @@ a{ color:inherit; }
   .s01-block[data-state="0"] .s01-body{ --hero-delay:.56s; --hero-stagger:.035s; --hero-duration:.76s; }
   .s01-word-enter{
     animation:s01-word-rise var(--hero-duration) cubic-bezier(.14,1,.34,1) calc(var(--hero-delay) + var(--word-order) * var(--hero-stagger)) backwards;
+    animation-play-state:paused;   /* held (hidden by the word mask) until the loader releases the stage (ARS-010) */
   }
+  html[data-intro="play"] .s01-word-enter{ animation-play-state:running; }
 }
 @keyframes s01-word-rise{
   from{ transform:translate3d(0,140%,0); }
