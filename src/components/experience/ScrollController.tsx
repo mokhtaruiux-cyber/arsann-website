@@ -8,12 +8,13 @@ import { scene01Progress, scene02Progress, scene03Progress, scene04Progress } fr
 /** Story position carried across a re-creation of the controller on the same page (the compact/desktop layout switch at 820 px changes the scroll length). */
 let carried: { path: string; p: number } | null = null;
 
-/** Owns smooth scrolling (Lenis), the pinned ScrollTrigger and the progress publication. One scroll owner: Lenis is driven by gsap.ticker and feeds ScrollTrigger.
+/** Owns smooth scrolling (Lenis), the story progress and its publication. One scroll owner: Lenis is driven by gsap.ticker and feeds ScrollTrigger.
+ *  The stage is position:fixed in CSS from the first paint (no pin that switches to fixed once scrolling starts); a spacer element provides the scroll length (ARS-008).
  *  Everything is created inside a gsap.context and torn down on unmount (route change / language switch / fallback). */
 export function ScrollController({ lengthVh, split = 1, split2 = 1, split3 = 1, touch = false, locked = false, children, onTimelineProgress }: { lengthVh: number; /** end of Scene 02's share (Scene 03 takes the rest) */ split2?: number; /** end of Scene 03's share (Scene 04 takes the rest) */ split3?: number; /** phone / touch: snappier damping */ touch?: boolean; /** share of the scroll length that belongs to Scene 01 (the rest drives Scene 02) */ split?: number; locked?: boolean; children: ReactNode; onTimelineProgress?: (p: number) => void }) {
-  const stage = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null); const spacer = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const el = stage.current; if (!el) return; gsap.registerPlugin(ScrollTrigger);
+    const el = stage.current, sp = spacer.current; if (!el || !sp) return; gsap.registerPlugin(ScrollTrigger);
     const prevRestoration = history.scrollRestoration; history.scrollRestoration = 'manual';
     const lenis = new Lenis({ autoRaf: false, lerp: 0.085, smoothWheel: true, wheelMultiplier: 0.9 });
     const tick = (t: number) => lenis.raf(t * 1000); gsap.ticker.add(tick); gsap.ticker.lagSmoothing(0); lenis.on('scroll', ScrollTrigger.update);
@@ -23,7 +24,10 @@ export function ScrollController({ lengthVh, split = 1, split2 = 1, split3 = 1, 
     const cl = (x: number) => Math.min(1, Math.max(0, x)); const publishAll = (P: number) => { scene01Progress.publish(Math.min(1, P / split)); scene02Progress.publish(split < 1 ? cl((P - split) / (split2 - split)) : 0); scene03Progress.publish(split2 < 1 ? cl((P - split2) / (split3 - split2)) : 0); scene04Progress.publish(split3 < 1 ? cl((P - split3) / (1 - split3)) : 0); onTimelineProgress?.(Math.min(1, P / split)); lastPub = P; };
     const damp = (_t: number, dtMs: number) => { if (!started || reduce) return; const k = 1 - Math.exp(-Math.min(0.05, dtMs / 1000) * (touch ? 16 : 9)); const nxt = cur + (target - cur) * k; cur = Math.abs(target - nxt) < 2e-5 ? target : nxt; if (cur !== lastPub) publishAll(cur); };
     gsap.ticker.add(damp);
-    const ctx = gsap.context(() => { st = ScrollTrigger.create({ trigger: el, start: 'top top', end: `+=${lengthVh}%`, pin: true, scrub: true, anticipatePin: 1, onUpdate: s => { target = s.progress; if (!started) { started = true; cur = target; } if (reduce) { cur = target; publishAll(cur); } } }); }, el);
+    // Story length in px from the SMALL viewport height (100svh): it does not change when mobile browser toolbars collapse or expand, so the story position cannot drift with them.
+    const probe = document.createElement('div'); probe.setAttribute('aria-hidden', 'true'); probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:100vh;height:100svh;visibility:hidden;pointer-events:none'; document.body.appendChild(probe);
+    const lengthPx = () => Math.round(lengthVh / 100 * (probe.offsetHeight || window.innerHeight));
+    const ctx = gsap.context(() => { st = ScrollTrigger.create({ trigger: sp, start: 'top top', end: () => `+=${lengthPx()}`, invalidateOnRefresh: true, scrub: true, onUpdate: s => { target = s.progress; if (!started) { started = true; cur = target; } if (reduce) { cur = target; publishAll(cur); } } }); }, el);
     // The story position is a fraction of the scroll length, not a pixel offset (ARS-009). Lengths are in vh, so a resize or a phone rotation
     // changes the pixel length; ScrollTrigger keeps the pixel offset by default, which teleported the story. Keep the fraction instead.
     let keepP: number | null = null;
@@ -45,7 +49,7 @@ export function ScrollController({ lengthVh, split = 1, split2 = 1, split3 = 1, 
         for (const ms of [0, 80, 250, 600]) timers.push(window.setTimeout(() => { if (Math.abs(scene01Progress.ref.current - target) > 0.01) scene01Progress.api?.scrollTo(target, true); }, ms));
       }
     } catch { /* Continue when storage is unavailable. */ }
-    return () => { if (st && started) carried = { path: location.pathname, p: st.progress }; ScrollTrigger.removeEventListener('refreshInit', onRefreshInit); ScrollTrigger.removeEventListener('refresh', onRefresh); delete (window as unknown as { __arsann?: unknown }).__arsann; timers.forEach(clearTimeout); ctx.revert(); gsap.ticker.remove(tick); gsap.ticker.remove(damp); lenis.destroy(); history.scrollRestoration = prevRestoration; scene01Progress.api = null; };
+    return () => { if (st && started) carried = { path: location.pathname, p: st.progress }; ScrollTrigger.removeEventListener('refreshInit', onRefreshInit); ScrollTrigger.removeEventListener('refresh', onRefresh); probe.remove(); delete (window as unknown as { __arsann?: unknown }).__arsann; timers.forEach(clearTimeout); ctx.revert(); gsap.ticker.remove(tick); gsap.ticker.remove(damp); lenis.destroy(); history.scrollRestoration = prevRestoration; scene01Progress.api = null; };
   }, [lengthVh, split, split2, split3, touch, onTimelineProgress]);
-  return <div className="s01-root" inert={locked}><div ref={stage} className="s01-stage">{children}</div></div>;
+  return <div className="s01-root" inert={locked}><div ref={stage} className="s01-stage">{children}</div><div ref={spacer} className="s01-spacer" aria-hidden="true" style={{ '--len': lengthVh } as React.CSSProperties} /></div>;
 }

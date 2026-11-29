@@ -36,7 +36,11 @@ a{ color:inherit; }
 .s01-skip:focus{ top:12px; }
 
 /* stage */
-.s01-stage{ position:relative; width:100%; height:100vh; height:100svh; overflow:hidden; background:var(--arsann-charcoal); }
+/* Fixed from the first paint (ARS-008): no pin switching to position:fixed after scrolling starts. Full-bleed: the large viewport height (ARS-007). */
+.s01-stage{ position:fixed; top:0; left:0; width:100%; height:100vh; height:100lvh; overflow:hidden; background:var(--arsann-charcoal); }
+/* The scroll length (ScrollController sets --len in vh units of the small viewport). */
+.s01-spacer{ height:calc(100vh + var(--len, 0) * 1vh); height:calc(100lvh + var(--len, 0) * 1svh); pointer-events:none; }
+html:has(.s01-root), html:has(.s01-root) body{ overscroll-behavior-y:none; }   /* no rubber-band or pull-to-refresh moving the cinematic stage */
 .s01-poster{ position:absolute; inset:0; background:#18170b url(/posters/s01_000.webp) 50% 50%/100% auto no-repeat; transition:opacity .9s ease .1s; }
 /* The live camera keeps the 16:9 horizontal FOV on narrower screens (image spans the full width) and the 16:9 vertical FOV on wider ones (image spans the full height), so the poster does the same: no size jump when the live Earth fades in. */
 @media (min-aspect-ratio: 16/9){ .s01-poster{ background-size:auto 100%; background-position:100% 50%; } }
