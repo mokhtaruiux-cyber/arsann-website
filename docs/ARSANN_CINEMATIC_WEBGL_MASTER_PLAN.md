@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| Status | **v1.1 — owner review applied; Milestones A–C implemented on local branches, awaiting review** |
+| Status | **v1.2 — slices D (application scheduler), E1 (desert preparation) and S0 (ARSANN Studio v0) implemented on a local branch; stopped at the architecture approval gate before slice F** |
 | Date | 2026-11-29 |
 | Production baseline | `34e56c4` (`main`, GitHub Pages run 45221263797). Unchanged: nothing was deployed or merged into `main` |
-| Work branches | `consolidation/2026-11-29` (Milestone A) → `stabilization/2026-11-29` (Milestones B, C) in `~/ARSANN/website`. Local only, not pushed |
-| Evidence | `docs/audit/2026-11-29/` (v1.0 baseline), `docs/audit/2026-11-29-milestones/` (v1.1 before/after), `docs/consolidation/2026-11-29/INVENTORY.md` |
+| Work branches | `consolidation/2026-11-29` (Milestone A) → `stabilization/2026-11-29` (Milestones B, C, ends `828ea37`) → `engine/2026-11-29` (slices D, E1, S0) in `~/ARSANN/website`. Local only, not pushed |
+| Evidence | `docs/audit/2026-11-29/` (v1.0 baseline), `docs/audit/2026-11-29-milestones/` (v1.1 before/after), `docs/audit/2026-11-29-engine/` (v1.2: serial benchmarks, golden frames, quality sheets), `docs/consolidation/2026-11-29/INVENTORY.md` |
 | Harness | `scripts/perf/` (maintained); `docs/audit/2026-11-29/harness/` (frozen v1.0 copy) |
 
 **Rule for every agent and developer:** this is the single source of truth for ARSANN web engineering. Extend it; never write a parallel plan.
@@ -41,10 +41,66 @@ These override any earlier wording in this document.
 8. **ARSANN Studio**, a development-only engine inspector, is mandatory and is excluded from production (§20).
 9. **Blender files are READ-ONLY. No exceptions** (§9.0). Any modification of a protected Blender file is an immediate NO-GO.
 10. **Authorized now:** Milestones A, B and C (§21). The full single-renderer migration does **not** start before these results and the dependency graph (§17) are reviewed.
+11. **v1.2 authorization (Milestones A–C review):**
+    - **Authorized:** slices D, E1 and S0.
+    - **Rendering defaults stay unchanged.** Deterministic quality comparison sheets are prepared for decision (§25).
+    - **Measurement integrity:**
+      - serial runs with no competing processes;
+      - same hardware and flags for before and after;
+      - repetitions;
+      - cold and warm reported separately;
+      - shader-cache state recorded;
+      - measurement scopes reconciled (§24.4).
+    - **Mobile:** ARS-007 and ARS-008 stay open. No iOS runtime is installed without approval. Logo animation and loader timing are unchanged. A LAN preview procedure is provided (`scripts/preview-lan.sh`).
+    - **Not authorized:**
+      - slice F;
+      - any Blender work;
+      - production deployment, push or merge to `main`;
+      - deleting legacy copies;
+      - hosting migration;
+      - City or Services integration.
+    - **Protected Blender files:** all 71 remain protected. Blender files are excluded from worktrees, archives and build scratch operations.
 
 ---
 
-## 1. Executive status (after Milestones A–C)
+## 1. Executive status
+
+### v1.2 — after slices D, E1, S0 (branch `engine/2026-11-29`, head `4513588` + this document)
+
+- **D — one application scheduler: done.**
+  - Fixed per-frame order: input → progress → scene → render → post.
+  - Rendering on demand.
+  - Application rAF callbacks per frame: 3–4 → 2.
+  - The desert renders once while idle instead of every frame.
+  - 0 duplicate renders.
+  - `?scheduler=legacy` rollback (§24.1).
+- **E1 — desert preparation without freezes: done; all first-frame gates met** (§24.2, §24.4). Serial benchmark, BEFORE `828ea37` → FINAL, two repetitions:
+  - **Worst frame over the whole story:**
+    - desktop: 272 → 53 ms cold, 250 → 37 ms warm;
+    - phone at 4× CPU: 211 → 58 ms cold, 655 → 55 ms warm.
+  - **First desert frame:** 20.6 ms desktop, 36.1 ms at 4× CPU.
+  - **While the desert is visible:** 0 shader links and 0 blocking stall.
+  - **While the Earth renders:** no task ≥ 50 ms at 1× CPU.
+  - **Memory and transfer:** GPU estimate −51 MB; desert texture download 9.6 → 5.7 MB.
+  - **Visuals:** unchanged (KTX2 vs JPEG MAD ≤ 0.51; everything else bit-identical).
+- **S0 — ARSANN Studio v0: done.**
+  - Dev-only inspector on the real engine.
+  - Golden frames bit-identical across runs (clouds and arcs included).
+  - Not in the production bundle.
+  - Overhead −0.6% fps with the panel closed (§24.3).
+- **Rendering quality:** comparison sheets are ready (§25). Defaults are unchanged.
+  - Desktop canvas AA off is pixel-identical.
+  - MSAA 4 → 2 is indistinguishable at 1:1.
+  - DPR 1.5 visibly softens the arcs.
+- **Open, new:**
+  - ARS-040: desktop reverse-pass Earth resume frame, pre-existing, GPU-side.
+  - ARS-041: phone-cold loader release +100 ms.
+  - ARS-036 (mitigated), ARS-037, ARS-038.
+  - ARS-007 and ARS-008 stay open until the real devices are tested (LAN preview ready: `scripts/preview-lan.sh`).
+- **Blender:** 71/71 files unchanged (SHA-256 and mtime, §9.0).
+- **GO / NO-GO for the unified renderer (F): NO-GO** until the first real-device baseline exists (§23).
+
+### v1.1 — after Milestones A–C
 
 - **A — consolidation: done, verified, pending your approval to merge.** One canonical working directory (`~/ARSANN/website`). Every copy is inventoried and backed up (git bundles, patches, tarballs, a restore test). A clean build of the deployed commit reproduces production byte-for-byte (all JS chunks and CSS; only Next's random build ID differs). `npm run verify:deploy` reports the live SHA. Details: `docs/consolidation/2026-11-29/INVENTORY.md`.
 - **B — isolated fixes: 7 items, all measured before and after on the same machine and profile** (§21.2):
@@ -204,6 +260,11 @@ Website-side preparation may use **exported assets only** (`public/`, `scenes/GL
 - Before Milestone A, after Milestone A, and after Milestones B/C: **71/71 identical** [V].
 - Temporary build worktrees used sparse checkout without `*.blend`, so no Blender file was written.
 - **One disclosure:** the clean-build verification in Milestone A extracted the deployed tree with `git archive`. That wrote a byte-identical copy of the tracked `export/scene01_export_copy.blend` into a scratch folder outside the project (`$TMPDIR/…/cleanbuild/export/`). No protected file was touched. The copy was left in place for your decision; later builds excluded `*.blend`.
+- **v1.2 (start of D/E1/S0 vs end, `blender_checksums_start_DE1S0.sha256` → `blender_checksums_after_DE1S0.sha256`, plus `blender_mtimes_after_DE1S0.txt`):**
+  - **71/71 identical** in SHA-256, modification time and size [V].
+  - A full search of `~/ARSANN` and `~/Documents/ChatGPT/ARSANN` finds the same 71 paths and no new Blender file.
+  - The BEFORE benchmark build (`828ea37`) was extracted with `git archive … ':(exclude)*.blend' ':(exclude)*.blend1'`; 0 Blender files were written.
+- **Second disclosure (v1.2):** the Milestone-A restore test (a `git clone` from the bundle, 2026-11-29 01:54) also contains a byte-identical copy of the tracked `export/scene01_export_copy.blend`, at `$TMPDIR/…/restoretest/r/export/` (git blob `cb07717`, the same as the cleanbuild copy). It predates this phase. Like the first copy, it is untouched and left for your instruction.
 
 ### 9.1 Pipeline stages (each stage needs owner approval where it touches Blender)
 
@@ -480,12 +541,12 @@ flowchart TD
   H --> C1[C1 Fixed stage ARS-008 ✓ device gate open]
   C1 --> C2[C2 lvh/svh + safe areas ARS-007 ✓ device gate open]
   B2 --> C3[C3 One smoothing stage ARS-011 ✓]
-  B5 --> E1[E1 Minimum asset prep: texture decode off-thread + KTX2 for desert/actors + pre-upload ARS-031/014]
+  B5 --> E1[E1 Desert prep: KTX2 ground, budgeted uploads, depth-program warm-up, sliced mount ARS-031/035 ✓]
   B6 --> E2[E2 Remaining runtime-derived data from exported assets: dunes, rein, smoothing, leather maps]
-  H --> S0[S0 Studio v0: scrub, time freeze, metrics]
-  S0 --> VR[VR Deterministic golden frames]
-  C3 --> D[D Application scheduler + render-on-demand, no renderer merge]
-  DEV[Real-device baseline - owner] --> F
+  H --> S0[S0 Studio v0: scrub, time freeze, metrics ✓]
+  S0 --> VR[VR Deterministic golden frames ✓]
+  C3 --> D[D Application scheduler + render-on-demand, no renderer merge ✓]
+  DEV[Real-device baseline - owner, LAN preview ready] --> F
   D --> F[F Unified renderer, scene by scene, flags + rollback]
   E1 --> F
   VR --> F
@@ -517,14 +578,14 @@ flowchart TD
 | G | No black, flash or pop in forward, reverse, rapid and jump runs; cover-hold behaviour per §12 verified with throttled networks |
 | Q | Each reference device within its tier budget; ≤ 1 tier change per minute |
 
-## 18. Issue register (status v1.1)
+## 18. Issue register (status v1.2)
 
-Full v1.0 detail (root cause, evidence, risks) is kept in git history (`6844da5`). Status changes and new issues:
+Full v1.0 detail (root cause, evidence, risks) is kept in git history (`6844da5`). v1.2 changes are marked **v1.2**. Commits are on `engine/2026-11-29`.
 
-| ID | Sev | Title | Status v1.1 | Commit(s) | Verification |
+| ID | Sev | Title | Status | Commit(s) | Verification |
 |---|---|---|---|---|---|
 | ARS-001 | Critical | Three diverging copies | **Resolved on branch, pending approval to merge/archive** | `465e3d7`…`5c0fd29` | Inventory; clean build = production |
-| ARS-002 | Critical | Shader compile stalls at scene entry | **Partial:** links while visible 14 → 3; stalls 68–94 → 12–26 ms | `e4e11c1` | `checks actors` |
+| ARS-002 | Critical | Shader compile stalls at scene entry | **v1.2: resolved for the desert and the Earth.** Programs linked while the desert is visible 3 → **0**; blocking stall while visible **0 ms**; the Earth compiles its real (HDR-target) variants up front, so the cloud cover no longer links at P≈0.28 (see ARS-035) | `e4e11c1`, `c539e97` | `checks prep`, §24.4 |
 | ARS-003 | Critical | Synchronous actor preparation | **Ray casts fixed** (649 → 84 ms; 4× CPU 2,733 → 147 ms). Remaining runtime generation → E2 | `1b16c4c` | `checks actors`, `checks surface` (1,420/1,420, Δ 0), heritage shots pixel-identical |
 | ARS-004 | High | Two WebGL contexts | Open → F | — | — |
 | ARS-005 | High | High-tier render-target cost | **Flags in place,** defaults unchanged, data in §21.2 | `5109b5f` | `render-variants.mjs` |
@@ -534,9 +595,9 @@ Full v1.0 detail (root cause, evidence, risks) is kept in git history (`6844da5`
 | ARS-009 | High | Rotation/resize jumps | **Fixed** (\|Δp\| ≤ 0.0001) | `4d9c70a` + `f80effd` | `checks rotate` |
 | ARS-010 | Medium | Hero hidden by loader | **Fixed** | `2e21953` | `checks hero` |
 | ARS-011 | Medium | Double smoothing | **Fixed** (t50 −35%, t95 −18% vs legacy, same build) | `77f06d4` + `f80effd` | `checks step` |
-| ARS-012 | Medium | Multiple app loops / render-always | Open → D | — | — |
+| ARS-012 | Medium | Multiple app loops / render-always | **v1.2: resolved (slice D).** One application scheduler (input → progress → scene → render → post); render on demand; application rAF callbacks per frame 3.07–4.07 → 2.0–2.07; idle heritage 1 desert render per 181 frames; 0 duplicate renders; `?scheduler=legacy` rollback | `e6458bc`, `e0d16af` | `ownership.mjs`, `resume.mjs`, §24.1 |
 | ARS-013 | Medium | Low phone DPR | Open → Q | — | — |
-| ARS-014 | Medium | Uncompressed desert/actor textures | Open → E1 | — | — |
+| ARS-014 | Medium | Uncompressed desert/actor textures | **v1.2: ground done** (KTX2, 9.6 → 5.7 MB, ≈ 92 → 42 MB GPU). Actor textures inside `horse.glb`/`man.glb` are still JPEG/PNG, but they are uploaded in idle slots before the desert is visible (no visible stall). Their KTX2 conversion (a website-side derivative of the exported GLBs) → E2 | `c539e97` | golden §24.5 |
 | ARS-015 | Medium | Over-tessellated rein | Open → E2 (runtime) / Blender team (model) | — | — |
 | ARS-016 | Medium | Slow-link duplicate preload | **Fixed** (1,463 → 265 KB) | `71d1ac2` | `checks preload` |
 | ARS-017 | Low | Font preload 404 | **Fixed** | `d9dff39` | `checks fonts` |
@@ -547,11 +608,17 @@ Full v1.0 detail (root cause, evidence, risks) is kept in git history (`6844da5`
 | ARS-024 | High | City not web-exportable as is | **Blocked:** derivative needs owner approval (§11.3) | — | — |
 | ARS-025 | Medium | Characters not cinema-ready | Blender team (pending) | — | — |
 | ARS-027…030 | Low | Low-tier textures kept; obsolete code; lint/tsconfig; label layout reads | Open | — | — |
-| **ARS-031** | **High** | **First visible desert frame: 2K JPEG decode + upload on the main thread** (`texSubImage2D` 59–87 ms desktop, 169–241 ms at 4× CPU; worst visible frame 224–246 / 591–647 ms) | **New, open → E1** | — | `checks actors` |
+| **ARS-031** | **High** | **First visible desert frame: 2K JPEG decode + upload on the main thread** (`texSubImage2D` 59–87 ms desktop, 169–241 ms at 4× CPU; worst visible frame 224–246 / 591–647 ms) | **v1.2: resolved.** Results are in §24.4. Every texture is uploaded before visibility, and no desert preparation task is ≥ 50 ms on desktop while the Earth is on screen | `c539e97` | `checks prep`, `bench-report` |
 | **ARS-032** | Low | Local builds can differ from CI (Tailwind scans untracked files) | Mitigated (`docs/` excluded); CI is the reference build | `465e3d7` | clean-build comparison |
-| **ARS-033** | Medium | Time-driven shaders prevent deterministic screenshots | New, open → S0 (time freeze) | — | — |
+| **ARS-033** | Medium | Time-driven shaders prevent deterministic screenshots | **v1.2: resolved.** One freezable ambient clock; golden frames 28/28 bit-identical across runs, clouds and arcs included | `e6458bc`, `418af24` | `golden.mjs` |
 | **ARS-034** | Medium | No WebKit/iOS automation on this Mac (no Simulator runtime, no Playwright WebKit) | New; owner decision | — | — |
-| **ARS-035** | Low | Remaining 3 programs link on the first visible desert frame (not covered by `compileAsync`: depth/shadow variants) | New, open → E1 | — | `linkLog` |
+| **ARS-035** | Low | Remaining 3 programs link on the first visible desert frame (not covered by `compileAsync`: depth/shadow variants) | **v1.2: resolved.** The shadow-depth variants are compiled through proxies with the shadow pass's state (no fog, a render target bound). The Earth compiles with its HDR target bound. Links while visible: **0** | `c539e97` | `linkLog` with shader names |
+| **ARS-036** | Low | **v1.2 new.** The PMREM character environment was one main-thread task of 35–59 ms on desktop while the Earth renders: three programs linked synchronously at first use | **Mitigated:** async program warm-up, now about 22 ms desktop / 6 ms phone. Remaining: ANGLE/Metal finishes links on first use. Option: precompute the environment offline from the same gradient (a website derivative) | `4513588` | `checks prep` (`env-pmrem`) |
+| **ARS-037** | Low | **v1.2 new.** One 58–66 ms task while the heritage scene is visible, at 4× CPU only (desktop 1×: none). It is not shader or upload work (0 links, 0 stall) | Open → profile in Studio (E2) | — | `checks prep` visible.longTasks |
+| **ARS-038** | Low | **v1.2 new.** Hidden-tab suspension cannot be verified in automated Chrome: DevTools keeps the page visible, with tab switching or a minimised window. The resume path is verified separately (`resume.mjs`) | Open → device checklist 6.2 | — | — |
+| **ARS-040** | Medium | **v1.2 new.** Desktop reverse pass: one 137–256 ms frame when the Earth resumes at P≈0.336 after the dive paused it. It occurs in BEFORE and FINAL alike (ranges overlap across two suites). The frame has 6–42 ms of script, no link and no upload, so the work is GPU/compositor (first high-tier Earth frame after the pause). Not on the phone | Open → Studio GPU trace; options: keep a cheap Earth frame warm during the dive, §25 MSAA/AA | — | `bench-report` revMax |
+| **ARS-041** | Low | **v1.2 new.** Phone-cold profile (4× CPU): the loader releases about 100 ms later (4.41 → 4.51 s) in both suites. Earth-ready is unchanged, the loader code is unchanged, and desktop and phone-warm are unchanged | Open → bisect D/S0/E1 commits on the phone-cold profile | — | `bench-report` loaderGone |
+| **ARS-039** | Low | **v1.2 new.** The build machine's data volume is 98% full (≈ 10 GB free). Builds and benchmarks failing for disk space would be environment noise | Owner/IT | — | `df -h` |
 
 ## 19. Risks and mitigation (additions in v1.1)
 
@@ -563,6 +630,8 @@ Full v1.0 detail (root cause, evidence, risks) is kept in git history (`6844da5`
 | Blender policy blocks City and character work | Pending-work table (§11.3); website-side slices continue on exported assets |
 
 ## 20. ARSANN Studio — development engine inspector (mandatory) [D]
+
+**Status v1.2:** v0 delivered (slice S0). Delivered scope, usage, exclusion check and overhead are in §24.3. The items below that are not in v0 are listed there; they need the unified scene director (F/G).
 
 **Delivery:**
 
@@ -687,7 +756,11 @@ Raw data: `docs/audit/2026-11-29-milestones/full/`.
 
 ## 22. Real-device tests still required
 
-Complete `docs/qa/REAL_DEVICE_QA_CHECKLIST.md` on A (recent iPhone/Safari), B (small iPhone), C (mid Android/Chrome) and D (iPad). The gates closed only by those results:
+Complete `docs/qa/REAL_DEVICE_QA_CHECKLIST.md` on A (recent iPhone/Safari), B (small iPhone), C (mid Android/Chrome) and D (iPad).
+
+**v1.2, LAN preview without deployment:** run `scripts/preview-lan.sh` on the Mac. It makes a production build (Studio excluded), serves it under `/arsann-website` and prints the English and Arabic URLs plus `version.json` for the phone. Steps and caveats are in the checklist, section "Local network preview".
+
+The gates closed only by those results:
 
 - ARS-007 (no strip when toolbars collapse/expand);
 - ARS-008 (no ordinary scroll before the Earth; no rubber band);
@@ -697,18 +770,413 @@ Complete `docs/qa/REAL_DEVICE_QA_CHECKLIST.md` on A (recent iPhone/Safari), B (s
 - thermal behaviour over 5 full cycles;
 - context-loss resistance on the oldest supported iPhone;
 - EN/AR layout under real fonts and notches.
+- **v1.2 additions:**
+  - **Hidden-tab suspension and resume** (checklist 6.2). Automated Chrome keeps a page "visible" while DevTools is attached, even with tab switching or a minimised window (verified), so only a device confirms that nothing renders in the background. The resume path itself is verified: `scripts/perf/resume.mjs` advances the ambient clock by 0.058–0.065 s after a 3 s gap, with no progress change.
+  - **KTX2 transcoding on iOS Safari and Android Chrome** (ASTC/ETC2 targets): first desert frame and ground appearance at the dive landing.
 
 ## 23. GO / NO-GO
 
 - **Integrating the remaining high-complexity Blender scenes (City, Services): NO-GO** (unchanged). They also wait for the Blender team's derivatives, which need owner approval.
-- **Unified-renderer migration (slice F): NO-GO now.** Conditional GO for its first step (desert module into the shared renderer behind `?engine=legacy`) when:
-  1. slice **D** (application scheduler, render-on-demand) passes;
-  2. slice **E1** brings the first visible desert frame to ≤ 50 ms desktop / ≤ 100 ms at 4× CPU;
-  3. **Studio v0 + VR** make golden frames deterministic (time freeze);
-  4. the first real-device baseline (checklist sections 1–3 on at least one iPhone and one Android) exists for the C architecture.
-- **GO now for D, E1, E2 and S0**, subject to your approval.
+- **Unified-renderer migration (slice F): NO-GO (v1.2).** Status of the four conditions set in v1.1:
+  1. **D passes: met** (§24.1, §24.4).
+  2. **E1 first visible desert frame ≤ 50 / ≤ 100 ms: met** (20.6 / 36.1 ms).
+  3. **Studio v0 + VR deterministic golden frames: met** (§24.3, §24.5).
+  4. **First real-device baseline: not met.** No physical iPhone or Android results exist yet. ARS-007 and ARS-008 are open, and Safari/iOS behaviour is unmeasured (ARS-034). The LAN preview (`scripts/preview-lan.sh`) makes this a short task for the owner.
+- **The decision becomes a conditional GO for F step 1 when:**
+  - checklist sections 1–3 have been run on at least one iPhone (Safari) and one Android (Chrome), on this branch's build;
+  - those runs show no release-blocking regression;
+  - you approve.
 
-## 24. Changelog
+  **F step 1** = the desert module moves into the shared renderer behind `?engine=legacy`, with golden-frame parity and contexts −1.
+- **Recommended before or alongside F (owner decision):**
+  - review ARS-040 with a GPU trace;
+  - decide the §25 desktop AA/MSAA recommendations, which also lower the cost of ARS-040's resume frame;
+  - E2: actor-texture KTX2 and remaining runtime-generated data, from exported assets only.
+- **Unchanged:** no production deployment, no push or merge to `main`, no Blender work, no City/Services integration.
 
+## 24. Engine slices D, E1, S0 — results (v1.2)
+
+Branch `engine/2026-11-29` (from `828ea37`). Local only, not pushed.
+
+| Commit | Slice | Content |
+|---|---|---|
+| `e6458bc` | D | Authoritative application frame scheduler, render on demand, freezable ambient clock, `?scheduler=legacy` |
+| `e0d16af` | D | Frame-ownership check (`scripts/perf/ownership.mjs`); sampler re-entrance fix |
+| `418af24` | S0 | ARSANN Studio v0 (development-only inspector), scene registry, reference frames, golden-frame script |
+| `c539e97` | E1 | Desert preparation without freezes: KTX2 ground, budgeted uploads, depth-program warm-up, Earth HDR-target compile, sliced mount |
+| `1bfd77b` | test / QA | Serial before/after report, Studio overhead check, LAN device preview |
+| `9954a84` | test | Quality comparison sheets, desert render variants, resume check |
+| (this document) | docs | Master plan v1.2 and evidence `docs/audit/2026-11-29-engine/` |
+
+### 24.1 Frame execution architecture (slice D, ARS-012) [V/C]
+
+One application scheduler owns every application frame: `src/lib/engine/scheduler.ts`, exposed read-only as `window.__engine`. It adds exactly one callback to `gsap.ticker`, which is GSAP's single `requestAnimationFrame` loop. ScrollTrigger's own updates also ride on that ticker.
+
+Every frame runs these phases in a fixed order. Within a phase, tasks run by `order`.
+
+| Phase | Tasks (order) | What happens |
+|---|---|---|
+| `input` | `lenis` (0) | Lenis advances the scroll position from wheel, touch or keyboard input |
+| `progress` | `progress` (0) | The story-progress damper smooths and publishes the normalized progress. DOM timelines and overlays update synchronously from that publication |
+| `scene` | (reserved) | Scene and camera state. Today each renderer updates its scene and camera inside its own render task, immediately before drawing, from this frame's published progress |
+| `render` | `earth` (10), `desert` (20), `car` (30) | Each renderer draws **at most once**, and only when it has something new to show |
+| `post` | `labels` (10), Studio (dev only) | Work that needs this frame's camera result: projecting HTML city labels from the Earth camera, diagnostics |
+
+**One clock:**
+
+- `FrameInfo { frame, time, dt, ambient, wall }`.
+- `dt` is clamped to 50 ms, so the first frame after a hidden tab or a long task does not jump.
+- `ambient` is the single animation time for cloud drift, arc pulses and the dive clouds.
+- `scheduler.freeze(t)` stops the ambient clock at an exact value. This is what makes golden frames reproducible, clouds and arcs included (ARS-033).
+- Nothing accumulates drift: cloud rotation is now `ambient × rate` (previously `+= dt × rate`).
+
+**Render on demand:**
+
+| Renderer | Draws |
+|---|---|
+| Earth (R3F, `frameloop="never"` + `advance`) | Every frame while visible, because its ambient animation is always on screen. Skipped while paused (once the dive covers the Earth, dive progress > 0.06) |
+| Desert / dive / heritage (three.js) | Only when its input signature changes: dive, heritage, viewport, readiness, Studio overrides, and the ambient time while the dive clouds and arcs are on screen (dive < 0.69). A texture arrival, actor readiness or resize sets a dirty flag. Suspended outside its range (dive ≤ 0, or car ≥ 0.08) |
+| Car (2D canvas sequence) | Only when the frame index changes (dirty flag) |
+| Labels (DOM) | After the Earth's render, in the same frame |
+
+**Visibility:**
+
+- Hidden tabs get no `requestAnimationFrame`, so no task runs and nothing renders.
+- On return, `dt` is clamped, the ambient clock continues where it stopped, and the scheduler counts `hidden` and `resumes`.
+
+**Rollback and comparison:** `?scheduler=legacy` restores the previous independent loops for comparison:
+
+- the Earth on R3F's own loop;
+- the desert's own `requestAnimationFrame`, rendering every frame;
+- the car on its own `requestAnimationFrame`;
+- Lenis, the damper and labels on separate ticker callbacks.
+
+Each slice-D commit is reversible on its own.
+
+**Verified (headless Chrome, desktop 2×, same build, `scripts/perf/ownership.mjs`):**
+
+| Measure | Legacy | Scheduler |
+|---|---|---|
+| Application rAF callbacks per frame | 3.07–4.07 | **2.0–2.07** (gsap ticker + ScrollTrigger's internal Chrome workaround, which is not application-owned, §0.3) |
+| Desert renders while idle on a heritage shot | every frame | **1 in 181 frames** |
+| Duplicate renders (same renderer twice in one frame) | n/a | **0** |
+| Earth while idle | every frame | every frame (ambient animation kept) |
+| Progress consumed | per-loop reads | one publication per frame, read by every renderer in that frame |
+
+### 24.2 Slice E1 — desert preparation without freezes (ARS-031, ARS-035, ARS-014 for the ground) [V]
+
+The desert (dive, heritage) is prepared while the Earth is on screen, starting at P≈0.2. Each preparation stage is measured on its own with `performance.measure('arsann:desert:<stage>')`. ARSANN Studio and the `prep` check read those measures.
+
+The stages are:
+
+- **Fetch / decode / parse:** GLB fetch and parse (`glb-load(async)`) and ground-texture loading (`tex-load:*`). Both run off the main thread: network, `GLTFLoader`, and KTX2 transcoding in a worker.
+- **Main-thread construction:**
+  - renderer;
+  - atmosphere;
+  - PMREM environment (`env-pmrem`);
+  - dune terrain (`dunes-slice`, `dunes(sliced,wall)`);
+  - actor finishing, one mesh per task (`actors-finish:horse|man`);
+  - eyes;
+  - leather canvas;
+  - halter;
+  - rein and rein tail.
+- **Programs:** `compile-async` and `compile-shadow-depth-async`.
+- **GPU uploads:** `upload-idle`, one idle slot per texture.
+- **First visible frames:** `draw#1…#6`.
+
+**What changed, and why each is safe:**
+
+1. **Ground textures → KTX2.** The 2K JPEGs were decoded and uploaded on the main thread at the first visible frame. They are now Basis Universal KTX2 derivatives of the same exported JPEGs (`scripts/encode-desert-ktx2.mjs`; no Blender), transcoded in a worker to the GPU's native format (ASTC/BC7/ETC2; RGBA fallback).
+   - **Encoding per map:**
+     - Color: UASTC + RDO, sRGB transfer, perceptual.
+     - NormalGL: UASTC + RDO in normal-map mode, linear.
+     - Roughness: ETC1S, linear.
+   - **Pre-processing:** mipmaps pre-generated; Y flipped at encode time, because WebGL flips the JPEGs on upload but cannot flip compressed data.
+   - **Evaluated alternatives** (golden frames vs JPEG, desktop and phone, heritage and landing shots):
+
+     | Set | Transfer | MAD vs JPEG | % px > 24 | p99.9 |
+     |---|---|---|---|---|
+     | UASTC (all maps) | 13.2 MB | ≤ 0.26 | 0 | ≤ 2 |
+     | **RDO set (default)** | **5.7 MB** | **≤ 0.51** | **0** | **≤ 3** |
+     | ETC1S colour | 4.4 MB | ≤ 0.54 | 0 | ≤ 3 |
+
+     The ×32-amplified difference shows only fine noise in the sand. Horse, man, rope and sky are unchanged.
+   - **Default:** the RDO set, the best size-to-fidelity ratio, with an ETC1S roughness map whose error is invisible.
+   - **Not shipped:** the comparison files (regenerate with `VARIANTS=…`).
+   - **Fallbacks:** `?deserttex=jpg` selects the originals, and a KTX2 load error falls back to the JPEG per texture.
+   - **Program cache keys stay identical:** placeholder textures are assigned first, so the swap never recompiles.
+2. **Budgeted uploads.** After compilation every scene texture is uploaded with `initTexture`, each in its own `requestIdleCallback` slot, before the desert can become visible. A texture that arrives later is uploaded the same way.
+3. **Shader programs, ARS-035.** `compileAsync(scene)` never builds the shadow-pass depth programs, so they used to link on the first visible frame.
+   - **Shadow-depth proxies:** compiled through proxies with exactly the properties three's shadow map uses (custom depth material or `MeshDepthMaterial`, side through `shadowSide`, map/alphaMap/alphaTest). A render target is bound and fog is off, as in the shadow pass; otherwise the program key differs.
+   - **Earth:** compiles with its half-float HDR target bound. It previously compiled the screen variant, so the cloud-cover program linked while visible at P≈0.28.
+4. **Mount work split.** This is what removed the freezes on the Earth: the work runs while the Earth is visible, and the user must not feel it. Every step produces output bit-identical to the previous code; all 28 golden frames are pixel-identical to S0.
+   - **Desert setup:** the renderer, atmosphere and scene shell are built in their own task, outside React's commit (which also mounts the Scene 03 copy).
+   - **PMREM environment:** in its own task. Its three programs are first linked asynchronously: a dry run with drawing disabled collects the exact materials, then `compileAsync` links them. This cuts the step from 35–59 to about 22 ms on desktop (ANGLE/Metal still finishes part of each link on first use).
+   - **One shared KTX2 loader** for the Earth and the desert (`src/lib/engine/ktx2.ts`). A second loader meant a second transcoder download and worker pool (three's warning, found by the first benchmark suite).
+   - **Dune terrain:** resumable steps of ≤ 6 ms, with a synchronous flush if a frame needs the ground first. Bit-identical positions, UVs, index type and normals: the normals repeat three's `computeVertexNormals` arithmetic in the same order.
+   - **Actor finishing:** one mesh per task. `finishOrganicGeometry` was rewritten with flat arrays: identical float operations in the same order, half the time (horse 17.0 → 5.4 ms, man 11.8 → 6.4 ms in Node).
+   - **Rein and rein tail:** separate tasks.
+
+**Not used, and why:**
+
+- **Pre-decoding the JPEGs with `createImageBitmap`:** still a full-size RGBA upload on the main thread.
+- **A worker for the terrain:** slicing already keeps every task small, and adding a worker is an extra bundling and Safari risk.
+- **Changing texture resolution:** that would be a visual change.
+
+### 24.3 ARSANN Studio v0 (slice S0, ARS-033) — delivered scope and usage [V/C]
+
+**Start:**
+
+- `npm run dev:studio`, then open <http://localhost:3111/arsann-website/en/> (dev server).
+- Or, for a production-like build: `STUDIO=1 scripts/perf/build.sh <label> <dir>`, then `node scripts/perf/serve.mjs <dir>/<label> <port>`.
+- Press the <kbd>`</kbd> key, or use the small "◧ Studio" button, to show or hide the panel. The open/closed state is remembered per browser (`localStorage studio-open`).
+
+**Exclusion:** `NEXT_PUBLIC_STUDIO === '1'` is a build-time constant. In production the dynamic import is dead code: the exported JS contains no `ARSANN_STUDIO_V0` marker (checked on every build in this report) and no WebGL tracker. Studio never creates a renderer; it reads the real ones through the scene registry (`window.__registry`).
+
+| Section | What it does |
+|---|---|
+| Scene & timeline | Story-progress scrubber with scene boundaries and current scene; jump to any of the 14 approved reference frames (`src/lib/engine/referenceFrames.ts`); freeze the ambient clock at a value (default `AMBIENT_REF = 12`); run/pause |
+| Cameras | Live position, rotation (Euler and quaternion), FOV, focal length, film gauge, aspect, near/far for the Earth, desert and car views; copy as JSON |
+| Rendering | URL flags `tier`, `dprmax`, `aa`, `msaa`, `desertdpr`, `desertaa`, `scheduler`, `smooth`, `fmt` (applied by reload; the story position is restored); live overrides of Earth exposure, Earth tone mapping (AgX on/off), arcs, cloud cover, desert exposure, fog and shadows; **reset to production defaults** |
+| Performance | Frame-time graph; FPS; p50/p95/p99; worst frame; frames > 34 and > 50 ms; per-renderer renders, skips and duplicates; draw calls, triangles, programs, textures, geometries, canvas size and pixel ratio; WebGL context count and losses (one loss is expected: the boot probe releases its context with `WEBGL_lose_context`); **estimated** GPU allocation per context (labelled as an estimate: allocation-level, no driver overhead or back buffers); program links with their shader names and the frame they happened in; every `arsann:*` preparation measure |
+| Capture & presets | Capture the WebGL canvas as PNG; export the configuration (camera, progress, overrides, flags, build) as JSON; nothing is ever written to production configuration |
+
+**Scripting** (for visual regression; used by `scripts/perf/golden.mjs`): `window.__studio`, with these members:
+
+- `jump(P)`, `goto(frameId)`;
+- `freeze(t?)`, `run()`;
+- `config()`, `capture()`;
+- `setOverride(k, v)`, `resetOverrides()`;
+- `hide()`, `show()`;
+- `stats()`, `resetStats()`;
+- `frames`, `ambientRef`.
+
+**Deterministic golden frames:**
+
+```bash
+STUDIO=1 scripts/perf/build.sh studio $TMPDIR/arsann-builds
+```
+
+```bash
+node scripts/perf/serve.mjs $TMPDIR/arsann-builds/studio 3196
+```
+
+```bash
+node scripts/perf/golden.mjs http://localhost:3196/arsann-website/ <label> [--q "<flags>"] [--views desk,phone] [--frames id,…]
+```
+
+```bash
+node scripts/perf/compare.mjs <dirA> <dirB> [--diff out]
+```
+
+Not in v0 (planned for v1, after F):
+
+- scene isolation;
+- transition loop preview;
+- framing guides and Figma overlays;
+- camera keyframe editing;
+- material inspector and picking;
+- wireframe, LOD and bounds debug;
+- per-asset lifecycle table;
+- per-device-class presets in `config/studio/presets`.
+
+They need the unified scene director (F/G), not the current two renderers.
+
+### 24.4 Serial before/after benchmarks (measurement integrity) [V]
+
+**Protocol:**
+
+- **Builds:** BEFORE = `828ea37` (stabilization head; built from a `git archive` without Blender files). FINAL = `4513588` (engine branch head; the "dirty" flag in `version.json` only reflects this uncommitted document).
+- **Setup:** the same Mac, the same Chrome (stable channel, ANGLE/Metal) and the same flags. URL `http://localhost:3191/arsann-website/en/` from `scripts/perf/serve.mjs` (GitHub-Pages-like gzip and cache headers). One server and one browser at a time.
+- **Isolation:** no build, test or benchmark ran alongside. The user's desktop apps (Slack, a Chrome window, Activity Monitor) stayed open, each under about 5% CPU.
+- **Repetitions:** 2 per configuration, in ABBA order (rep 1: BEFORE then FINAL; rep 2: FINAL then BEFORE). Tables give the median, with [min–max] where the runs differ.
+- **Cold and warm:**
+  - **Cold** = fresh Chrome profile: empty HTTP cache and empty Chrome GPU program cache.
+  - **Warm** = the same profile again.
+  - The **macOS Metal shader cache is system-wide and stays warm.** It is logged before and after every run (`shader_cache_state.log`): about 200 MB, 20 files for the Chrome GPU helper, unchanged in size. "Cold" shader numbers are therefore Chrome-cold and Metal-warm. Only the blocking-stall metric is independent of that cache.
+- **Profiles:**
+  - **desk2x:** 1728×1117 @2, fast NetInfo, high tier.
+  - **phone:** 390×844 @3, touch, 4× CPU throttling, 4G network emulation, low tier.
+- **Harness:** `scripts/perf/run.mjs` passes: idle, forward, reverse, rapid, jump, cycles.
+- **Desert preparation check:** `checks.mjs prep` at 1× and 4× CPU (desktop and phone viewports).
+- **Report:** `scripts/perf/bench-report.mjs`.
+
+**Measurement scopes:**
+
+| Scope | Metric | What it isolates |
+|---|---|---|
+| Full forward pass | `fwdMax`, `fwdP99`, `fwdOver50`, `fwdLongestTask` | Any freeze anywhere in the story |
+| Scene boundaries | `seamEarthDive` (P 0.31–0.37), `seamDiveHeritage` (0.43–0.49), `seamHeritageCar` (0.66–0.72) | Worst frame at each hand-off |
+| Actor and desert preparation | prep `mount*` (while the Earth is on screen) | The E1 "no freeze while the Earth renders" requirement |
+| First visible desert | prep `visible*`, `firstDesertDraw` | The E1 first-frame gate |
+| Texture upload stalls | `uploadWorst` | Worst single upload call during the pass |
+| Shader stalls | `stallMsFwd`, `stallMsVisible` (blocking); `linksFwd`, `linksVisible` (programs linked) | Shader preparation; links include asynchronous ones |
+
+The tables explain why v1.1's "worst frame" numbers differed between reports. The full-pass worst frame **was** the Earth→Dive seam frame (`fwdMax` = `seamEarthDive` in every BEFORE run), and that frame was the desert's texture upload (`uploadWorst` 72–260 ms).
+
+**Results, full scenario (BEFORE `828ea37` → FINAL `4513588`; median [range], n = 2 + 2, ms unless noted):**
+
+| Metric | desk2x cold | desk2x warm | phone cold (4× CPU) | phone warm (4× CPU) |
+|---|---|---|---|---|
+| Full-pass worst frame `fwdMax` | 272 [272–329] → **53** [53–66] | 250 [250–287] → **37** [37–39] | 211 [211–395] → **58** [58–64] | 655 [655–704] → **55** [55–57] |
+| Earth→Dive seam worst | 272 → **53** | 250 → **37** | 86 [86–395] → **56** | 655 → **55** |
+| Dive→Heritage seam worst | 20 → 20 | 19 → 20 | 18 → 18 | 18 → 19 |
+| Heritage→Car seam worst | 20 [20–32] → 19 | 21 → 19 [19–39] | 20 [20–211] → 18 | 18 → 18 |
+| Longest task, forward | 256 [256–311] → **0** (none ≥ 50) | 237 → **0** | 197 [197–380] → **50** [50–55] | 641 → **0** |
+| Frames > 50 ms, forward | 1 → 1 [1–2] | 1 → **0** | 4 [4–5] → 3 [3–4] | 1 → 1 |
+| p99 frame, forward | 19.7 → 19.9 | 19.5 → 19.4 | 34 → **21** | 19.1 → 19.1 |
+| Programs linked during the pass | 4 → **0** | 4 → **0** | 15 → 15 (cold-profile async Earth/desert compiles, none blocking) | 4 → **0** |
+| Blocking shader stall | 20 [20–61] → **0** [0–5] | 18 → **0** | 13 → **0** | 12 → **0** |
+| Worst texture upload call | 104 → **0** | 93 → **0** | 194 → **5** | 240 → **0** |
+| Reverse-pass worst | 137 [137–169] → 229 [229–256] | 161 [161–226] → 217 [217–246] | 29 → 21 | 22 → 21 |
+| Rapid-pass worst | 93 → 94 | 23 [23–162] → 69 [69–84] | 37 [37–275] → 21 | 35 → 22 |
+| Loader gone / Earth ready | 2882 / 1248 → 2878 / 1134 | 2687 / 689 → 2698 / 736 | 4413 / 2662 → 4512 / 2671 | 2973 / 1096 → 2991 / 1077 |
+| GPU allocation (est., MB) | 635 → **584** | 635 → **584** | 117 → **66** | 117 → **66** |
+| Network to Earth ready / total (KB) | unchanged (19,541 → 19,548 total) | 0 → 0 | 2,558 → 2,565 | 0 → 0 |
+| JS heap growth over the run (MB) | 0.1 → 0.1 | 0.1 → −0.1 | 0.1 → 0.1 | 0.1 → 0.1 |
+| Console errors/warnings (excluding three's `Clock` deprecation) | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 |
+
+**Desert preparation check (`prep`; desktop = 1728 px, phone = 390 px):**
+
+| Metric | desk 1× | desk 4× CPU | phone 1× | phone 4× CPU |
+|---|---|---|---|---|
+| Longest task while the Earth renders (mount) | 82 → **none ≥ 50** | 160 → **61** [61–63] | 0 [0–56] → **none ≥ 50** | 123 → **0** [0–60] |
+| Worst frame while the Earth renders | 82 → **40** | 160 → **62** | 50 → **24** | 122 → **49** |
+| First visible desert frame (`draw#1`) | (texture upload in the visible frame) → **20.6** | → **36.1** | → **14.1** | → **29.8** |
+| Worst frame while the desert is visible | 226 → **32** | 673 → **53** | 226 → **29** | 618 → **49** |
+| Programs linked while visible | 3 → **0** | 3 → **0** | 3 → **0** | 3 → **0** |
+| Blocking shader stall while visible | 18 → **0** | 13 → **0** | 21 → **0** | 12 → **0** |
+| Desert textures (est. GPU MB) | 92.2 → **41.5** | 92.2 → **41.5** | 84.2 → **33.5** | 84.2 → **33.5** |
+
+**E1 gates:**
+
+| Gate | Result |
+|---|---|
+| First desert frame ≤ 50 ms desktop | **Met:** 20.6 ms |
+| First desert frame ≤ 100 ms at 4× CPU | **Met:** 36.1 ms |
+| Zero unexpected shader compilation while visible | **Met:** 0 links, 0 ms stall |
+| No freeze while the Earth renders | **Met** on desktop and phone at 1×: no task ≥ 50 ms. At 4× CPU the longest task is 61–63 ms, from the individual actor-finishing and environment tasks (≤ 100 ms target) |
+| No extra loading interruption | **Mostly met:** Earth-ready is unchanged on every profile. Loader release is unchanged on desktop and phone-warm, but on phone-cold (4× CPU) the loader leaves about 100 ms later (4.41 → 4.51 s, +2%) in both suites. The loader code is unchanged and the cause is not isolated (**ARS-041**, open) |
+| No visible texture degradation | **Met:** §24.5 |
+| No memory regression | **Met:** GPU estimate −51 MB on both profiles; heap flat |
+
+**Reverse-pass worst frame (new issue ARS-040, not caused by these slices):**
+
+- On desktop the worst reverse frame is the Earth resuming at P≈0.336, after the dive paused it.
+- It is 137–256 ms in both builds across both benchmark suites:
+  - BEFORE: 137–234;
+  - after the D/E1 changes: 154–256.
+- In the final suite the FINAL runs sit at the top of that range.
+- The frame contains only 6–42 ms of script, with no shader link and no upload. It is GPU/compositor work: the first Earth frame after the pause on the high tier (full-resolution HDR composer with MSAA 4), and a canvas becoming visible again.
+- It does not occur on the phone (low tier): 21 ms.
+- **Next step:** a Studio/GPU trace. Candidates: keep one cheap Earth frame warm during the dive, or the §25 MSAA/AA recommendation.
+
+**Slice D gate "no regression in §21.4 numbers":** met on every forward-pass, seam, load and memory metric. The reverse-pass frame above is the exception: it is pre-existing and overlaps, but it is recorded as open.
+
+**S0 overhead** (`scripts/perf/overhead.mjs`, desktop 2×, vsync off, 3 alternating repetitions, builds `9954a84`; the Studio code is unchanged since):
+
+| Config | Idle Earth fps (median) | Main-thread ms/frame | Scrolling fps | Main-thread ms/frame |
+|---|---|---|---|---|
+| Production | 145.9 | 0.551 | 1,049 [1,006–1,154] | 0.175 |
+| Studio build, panel closed | 145.0 (**−0.6%**) | 0.555 (+0.7%) | 1,015 [1,014–1,022] | 0.186 (+0.011 ms) |
+| Studio build, panel open | 145.8 | 0.557 | 1,017 | 0.192 |
+
+- The gate (±2% with the panel closed) is **met on the rendering-bound idle Earth.**
+- During scrolling the Studio build is within production's own spread.
+- **Deviation from §20:** the WebGL tracker is installed for the whole Studio build, not only while the panel is open. The measured cost is below the gate, so it stays that way.
+- **Production bundle:** 0 files contain `ARSANN_STUDIO_V0` or `__gpuTracker`. The Studio build has 1.
+
+**Raw data:** `docs/audit/2026-11-29-engine/bench/`:
+
+- `report.md`;
+- gzipped run JSON;
+- prep JSONL;
+- `shader_cache_state.log`;
+- render and overhead JSON.
+
+An earlier suite against `9954a84` (before the shared KTX2 loader and the PMREM fix) is kept as `bench/suite1_9954a84/`. It found the duplicate KTX2 loader and the remaining 56–89 ms mount tasks that `4513588` fixed.
+
+### 24.5 Deterministic visual regression [V]
+
+Detail: `docs/audit/2026-11-29-engine/golden/README.md`.
+
+- **Reproducibility:** golden frames (14 reference frames × desk and phone) are bit-identical across runs of one build, clouds and arcs included.
+- **E1 changes with the JPEG textures:** 28/28 identical to S0 (MAD 0).
+- **Final build (`4513588`) vs the first E1 build:** every WebGL pixel identical. The only difference was one DOM caption caught mid-fade in one earlier run; three repeat captures of the final build are identical.
+- **KTX2 vs JPEG:** MAD ≤ 0.51, no pixel > 24.
+- **Known harness caveat:** DOM copy that fades on a CSS transition can be caught at slightly different opacities between builds at the Earth→Dive hand-off frame (≤ 0.007 MAD). WebGL pixels are not affected.
+
+## 25. Rendering-quality comparison (v1.2) — defaults unchanged, for decision
+
+**Method:**
+
+- Deterministic golden frames: Studio build, ambient clock frozen at 12 s, identical story positions.
+- One run per variant, captured with `scripts/perf/golden.mjs --q "<flags>"`.
+- Crops at 1:1 device pixels, made with `scripts/perf/quality-sheet.mjs`. Production is always the first column.
+- Metrics per crop against production:
+  - MAD (0–255);
+  - % of pixels > 24;
+  - p99.9;
+  - **edge energy**: mean |Laplacian| of luma, variant / production. Below 1 means softer edges or less aliasing; above 1 means sharper edges or more aliasing.
+- Desktop = 1728×1117 @2, which gets the **high** tier. Phone = 390×844 @3, which gets the **low** tier.
+- Sheets and full metrics: `docs/audit/2026-11-29-engine/quality/`.
+
+**Production today:**
+
+| View | Earth canvas antialias | Earth DPR cap | Earth HDR-target MSAA | Desert DPR | Desert antialias |
+|---|---|---|---|---|---|
+| Desktop, high tier | on | 2 | 4 | 1.35 | on |
+| Phone, low tier | effectively none (identical with `aa=0`) | 1.5 | 0 | 1 | off |
+
+**Earth (desktop, high tier):**
+
+| Variant | Limb + atmosphere | City labels + arcs | Cloud edges | Arcs through clouds | Earth renderbuffers (est.) | Reading |
+|---|---|---|---|---|---|---|
+| canvas AA off (`aa=0`) | identical (MAD 0) | identical | identical | identical | 383 MB (unchanged in the tracker; it also frees the canvas's own multisampled back buffer, which the tracker cannot see — about 250 MB computed for 3456×2234 × 4 samples × 8 B, **estimate**) | **No visual change** |
+| MSAA ×2 (`msaa=2`) | MAD 0.01, edge 1.007 | MAD 0.09, edge 1.007, p99.9 17 | identical | MAD 0.05, edge 1.014 | **206 MB** (−177) | Indistinguishable at 1:1 |
+| DPR cap 1.5 (`dprmax=1.5`) | MAD 0.07, edge 0.91 | MAD 1.01, **edge 0.69**, p99.9 36 | MAD 0.15, edge 0.85 | MAD 0.56, **edge 0.69** | 215 MB (−168), textures −26 MB | **Visibly softer** arcs, markers and limb |
+| AA off + DPR 1.75 | MAD 0.06, edge 0.92 | MAD 0.77, edge 0.75 | MAD 0.13, edge 0.88 | MAD 0.40, edge 0.79 | 293 MB (−90), textures −14 MB | Softer, less than DPR 1.5 |
+| AA off + DPR 1.5 + MSAA ×2 | as DPR 1.5 | MAD 1.03, edge 0.69 | as DPR 1.5 | MAD 0.57, edge 0.70 | **116 MB** (−267), textures −26 MB | As DPR 1.5 |
+
+**Earth (phone, low tier):**
+
+- `aa=0`, `dprmax=1.5` and `aa=0&dprmax=1.75` are pixel-identical to production. The low tier already renders at DPR 1.5 without canvas antialiasing.
+- `msaa=2` **adds** MSAA:
+  - smoother arcs, labels and cloud edges (edge 0.90–0.98, MAD ≤ 0.56);
+  - +17 MB.
+
+**Desert, horse, man and golden rope:**
+
+| Variant | Desktop (production DPR 1.35, AA on) | Phone (production DPR 1, AA off) |
+|---|---|---|
+| desert AA off | Edge 1.06–1.14 on man, horse and rope (**more aliasing**); ground identical | Identical (already off) |
+| desert DPR 1 | Edge 0.77–0.85 (**softer**), MAD ≤ 0.63 | Identical (already 1) |
+| desert DPR 1.5 | Edge 1.03–1.08 (slightly sharper), MAD ≤ 0.39; canvas 2592×1675 vs 2332×1507 (+24% pixels) | **Edge 1.10–1.20 on the actors, 1.70 on the ground (clearly sharper)**, MAD ≈ 0.9; canvas 585×1266 vs 390×844 (+125% pixels) |
+
+**Frame-time cost:** not discriminated by this method any more.
+
+- Since slice D, vsync-off rAF pacing in headless Chrome no longer waits for the Earth's GPU work. Every Earth and desert variant measures 0.5–2.6 ms median and about 17.8 ms p95. v1.1 measured the legacy loop at 15.5 ms median.
+- GPU time therefore has to come from devices (real-device checklist), or from GPU timer queries in a later Studio version.
+
+**Recommendations (owner decision; nothing changed):**
+
+1. **Desktop: canvas antialias off.**
+   - No visible change: all Earth crops are pixel-identical, because the final pass is a full-screen quad and the labels are DOM.
+   - It frees the canvas's multisampled back buffer (about 250 MB at 2× DPR, estimate).
+2. **Desktop: HDR-target MSAA 4 → 2.**
+   - Indistinguishable at 1:1 (MAD ≤ 0.09).
+   - −177 MB estimated renderbuffer memory.
+3. **Keep DPR 2 on desktop.** DPR 1.5 visibly softens the arcs and markers (edge energy −31%). DPR 1.75 is the fallback if devices show a GPU limit.
+4. **Phone: desert DPR 1.5 and Earth `msaa=2` are visible quality gains.** Decide them only with real-device frame-time and thermal data, under the adaptive governor (Q). They are not defaults now.
+
+## 26. Changelog
+
+- **2026-11-29 v1.2:**
+  - **Slices delivered:** D (application scheduler, render on demand, freezable ambient clock), E1 (desert preparation: KTX2 ground, budgeted uploads, depth-program and PMREM warm-up, sliced mount, shared KTX2 loader) and S0 (ARSANN Studio v0, golden frames).
+  - **Measurement:** serial ABBA benchmarks with cold and warm reported separately and shader-cache state recorded; measurement scopes reconciled (§24.4).
+  - **Quality and devices:** rendering-quality sheets (§25, defaults unchanged); LAN device preview.
+  - **Issues:** ARS-002, 012, 031, 033, 035 resolved; ARS-014 partial; new ARS-036…041.
+  - **Gate:** stopped at the F gate (NO-GO pending a real-device baseline).
+  - **Blender:** files verified unchanged.
 - **2026-11-29 v1.1:** owner review applied (decisions §0). Milestone A done (consolidation branch, backups, rules, deploy SHA). Milestone B (ARS-017, 009, 010, 016, 002 partial, 003 ray casts, 005 flags) and Milestone C (ARS-008, 007, 011) implemented with measured before/after; real-device gates open. City reframed as cinematic modules with a PoC blocked on Blender approval. Posters are emergency-only; not-ready behaviour defined. Material validation workflow and ARSANN Studio added. Dependency graph rebuilt (§17). New issues ARS-031…035. Blender files verified unchanged (71/71).
 - **2026-11-29 v1.0:** first audit and baseline of deployed `34e56c4`.

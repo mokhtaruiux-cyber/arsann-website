@@ -1,0 +1,83 @@
+[
+ {
+  "rep": 1,
+  "config": "production",
+  "idleFps": 145.9,
+  "idleTaskMsPerFrame": 0.576,
+  "scrollFps": 1048.7,
+  "scrollTaskMsPerFrame": 0.175,
+  "studio": false
+ },
+ {
+  "rep": 1,
+  "config": "studio-closed",
+  "idleFps": 143.5,
+  "idleTaskMsPerFrame": 0.627,
+  "scrollFps": 1014.6,
+  "scrollTaskMsPerFrame": 0.186,
+  "studio": true
+ },
+ {
+  "rep": 1,
+  "config": "studio-open",
+  "idleFps": 145.8,
+  "idleTaskMsPerFrame": 0.557,
+  "scrollFps": 1017.6,
+  "scrollTaskMsPerFrame": 0.192,
+  "studio": true
+ },
+ {
+  "rep": 2,
+  "config": "studio-open",
+  "idleFps": 147.8,
+  "idleTaskMsPerFrame": 0.599,
+  "scrollFps": 1016.6,
+  "scrollTaskMsPerFrame": 0.199,
+  "studio": true
+ },
+ {
+  "rep": 2,
+  "config": "studio-closed",
+  "idleFps": 145,
+  "idleTaskMsPerFrame": 0.55,
+  "scrollFps": 1022.1,
+  "scrollTaskMsPerFrame": 0.183,
+  "studio": true
+ },
+ {
+  "rep": 2,
+  "config": "production",
+  "idleFps": 146.6,
+  "idleTaskMsPerFrame": 0.551,
+  "scrollFps": 1005.5,
+  "scrollTaskMsPerFrame": 0.209,
+  "studio": false
+ },
+ {
+  "rep": 3,
+  "config": "production",
+  "idleFps": 145.4,
+  "idleTaskMsPerFrame": 0.505,
+  "scrollFps": 1153.5,
+  "scrollTaskMsPerFrame": 0.161,
+  "studio": false
+ },
+ {
+  "rep": 3,
+  "config": "studio-closed",
+  "idleFps": 150.7,
+  "idleTaskMsPerFrame": 0.555,
+  "scrollFps": 1013.5,
+  "scrollTaskMsPerFrame": 0.193,
+  "studio": true
+ },
+ {
+  "rep": 3,
+  "config": "studio-open",
+  "idleFps": 145.6,
+  "idleTaskMsPerFrame": 0.535,
+  "scrollFps": 1002.9,
+  "scrollTaskMsPerFrame": 0.191,
+  "studio": true
+ }
+]

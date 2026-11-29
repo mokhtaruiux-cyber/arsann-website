@@ -1,0 +1,11 @@
+11:48:46 rep1 BEFORE full
+11:58:33 rep1 BEFORE prep
+11:59:29 rep1 AFTER full
+12:09:17 rep1 AFTER prep
+12:10:13 rep2 AFTER full
+12:19:51 rep2 AFTER prep
+12:20:46 rep2 BEFORE full
+12:30:26 rep2 BEFORE prep
+12:31:21 render variants
+12:44:12 studio overhead
+12:47:58 BENCH_DONE
