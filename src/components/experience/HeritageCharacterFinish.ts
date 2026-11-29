@@ -54,6 +54,26 @@ export function finishOrganicGeometry(geometry: THREE.BufferGeometry, kind: 'hor
   normals.needsUpdate = true; geometry.computeBoundingBox(); geometry.computeBoundingSphere();
 }
 
+/** ARS-036: PMREMGenerator links its three programs (equirect → cube, GGX convolution, integration) synchronously on first use: a 20–46 ms blocking
+ *  stall on desktop while the Earth renders. A dry run with drawing disabled collects those exact materials; compileAsync then links them in the
+ *  background (KHR_parallel_shader_compile) with a half-float render target bound, as in the real passes. The real generator afterwards finds the
+ *  programs in three's cache (same shader source and parameters) and does not block. Call the returned function after the real environment exists. */
+export async function prewarmEnvironmentPrograms(renderer: THREE.WebGLRenderer): Promise<() => void> {
+  const dry = new THREE.PMREMGenerator(renderer); const materials = new Map<THREE.Material, THREE.BufferGeometry>(); let camera: THREE.Camera | null = null;
+  const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 256;   // same size as the real source: same passes
+  const source = new THREE.CanvasTexture(canvas); source.colorSpace = THREE.SRGBColorSpace; source.mapping = THREE.EquirectangularReflectionMapping;
+  const render = renderer.render; let target: THREE.WebGLRenderTarget | null = null;
+  renderer.render = ((scene: THREE.Object3D, cam: THREE.Camera) => { const m = scene as THREE.Mesh; if (m.isMesh && !Array.isArray(m.material) && !materials.has(m.material)) materials.set(m.material, m.geometry); camera ??= cam; }) as typeof renderer.render;
+  try { target = dry.fromEquirectangular(source); } finally { renderer.render = render; }
+  const cleanup = () => { target?.dispose(); dry.dispose(); source.dispose(); };
+  if (!camera || !materials.size) return cleanup;
+  const scene = new THREE.Scene(); for (const [m, g] of materials) scene.add(new THREE.Mesh(g, m));
+  const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }); const prev = renderer.getRenderTarget(); renderer.setRenderTarget(rt);
+  const p = renderer.compileAsync(scene, camera); renderer.setRenderTarget(prev);
+  try { await p; } catch { /* optimisation only */ } rt.dispose();
+  return cleanup;
+}
+
 /** Warm sand and blue-sky reflection, assigned only to the animals, cloth, metal and leather. */
 export function makeCharacterEnvironment(renderer: THREE.WebGLRenderer) {
   const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 256; const ctx = canvas.getContext('2d')!;

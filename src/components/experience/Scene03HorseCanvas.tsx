@@ -3,11 +3,11 @@ import { asset } from '@/lib/asset';
 import { useEffect, useRef, type RefObject } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
+import { acquireKTX2 } from '@/lib/engine/ktx2';
 import { scene02Progress, scene03Progress, scene04Progress } from '@/lib/scene01/progress';
 import { makeDesertDiveAtmosphere } from './DesertDiveAtmosphere';
 import { makeHorseHalter } from './HorseHalter';
-import { finishOrganicGeometry, makeCharacterEnvironment, makeHorseEyes } from './HeritageCharacterFinish';
+import { finishOrganicGeometry, makeCharacterEnvironment, makeHorseEyes, prewarmEnvironmentPrograms } from './HeritageCharacterFinish';
 import { scheduler } from '@/lib/engine/scheduler';
 import { overrides, registry } from '@/lib/engine/registry';
 import { readRenderFlags } from '@/lib/renderFlags';
@@ -185,7 +185,11 @@ function addLeatherCurve(parent: THREE.Object3D, points: THREE.Vector3[], radius
 export function Scene03HorseCanvas({ diveProgressRef = scene02Progress.ref, heritageProgressRef, standalone = false }: { diveProgressRef?: RefObject<number>; heritageProgressRef?: RefObject<number>; standalone?: boolean } = {}) {
   const host = useRef<HTMLDivElement>(null), label = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const el = host.current; if (!el) return;
+    const host0 = host.current; if (!host0) return;
+    // ARS-031: build the desert in its own task, not inside React's commit (which mounts the Scene 03 copy and other components at the same time).
+    let teardown: (() => void) | undefined; const start = window.setTimeout(() => { teardown = setup(host0); }, 0);
+    return () => { window.clearTimeout(start); teardown?.(); };
+    function setup(el: HTMLDivElement): () => void {
     const coarse = window.matchMedia('(max-width: 820px), (pointer: coarse)').matches;
     // Render the same new characters at a reduced resolution and terrain density on phones.
     const rf = readRenderFlags();   // ?desertdpr / ?desertaa experiments (no parameter = production)
@@ -212,7 +216,7 @@ export function Scene03HorseCanvas({ diveProgressRef = scene02Progress.ref, heri
     const loader = new THREE.TextureLoader().setPriority('low');
     const textures: THREE.Texture[] = [];
     const texMode = new URLSearchParams(location.search).get('deserttex') ?? DEFAULT_DESERT_TEX; const texSet = DESERT_TEX_SETS[texMode];
-    const ktx2 = texSet ? new KTX2Loader().setTranscoderPath(asset('/basis/')).detectSupport(renderer) : null;
+    const ktx2Handle = texSet ? acquireKTX2(renderer) : null; const ktx2 = ktx2Handle?.loader ?? null;   // the page's shared KTX2 loader (also used by the Earth)
     let preparedTextures = false;   // after the actors are ready every newly arrived texture is uploaded in idle time too
     const upload = (t: THREE.Texture) => idle(() => { if (dead) return; const t0 = performance.now(); renderer.initTexture(t); performance.measure('arsann:desert:upload-idle', { start: t0, end: performance.now() }); });
     const tex = (name: 'Color' | 'NormalGL' | 'Roughness', srgb: boolean, assign: (t: THREE.Texture) => void) => {
@@ -264,7 +268,9 @@ export function Scene03HorseCanvas({ diveProgressRef = scene02Progress.ref, heri
         glbs.catch(() => { /* handled by the await below */ });
         // While the network works: the character environment (one task), then the terrain (sliced). ARS-031: no long task during the Earth.
         await yieldNow(); if (dead) return;
-        characterEnvironment ??= span('env-pmrem', () => makeCharacterEnvironment(renderer)); const env = characterEnvironment.texture;   // once, even if load() is retried
+        if (!characterEnvironment) { const p0 = performance.now(); const releasePrewarm = await prewarmEnvironmentPrograms(renderer); performance.measure('arsann:desert:env-prewarm(async)', { start: p0, end: performance.now() }); await yieldNow(); if (dead) { releasePrewarm(); return; }
+          characterEnvironment = span('env-pmrem', () => makeCharacterEnvironment(renderer)); releasePrewarm(); }   // once, even if load() is retried
+        const env = characterEnvironment.texture;
         await yieldNow(); await sliced('dunes', stepGround); if (dead) return;
         const [h, m, baked] = await glbs;
         performance.measure('arsann:desert:glb-load(async)', { start: glbT0, end: performance.now() });
@@ -396,7 +402,8 @@ export function Scene03HorseCanvas({ diveProgressRef = scene02Progress.ref, heri
         lastSig = sig; dirty = false; draw(dive, u, f.ambient); scheduler.markRender('desert');
       }, 20, 'desert');
     }
-    return () => { dead = true; offFrame(); offRegistry(); ktx2?.dispose(); depthProxies.forEach(m => m.dispose()); delete el.dataset.glbReady; ro.disconnect(); cancelAnimationFrame(raf); renderer.dispose(); ground.geometry.dispose(); (ground.material as THREE.Material).dispose(); textures.forEach(t => t.dispose()); leatherMaps?.map.dispose(); leatherMaps?.bump.dispose(); eyeTexture?.dispose(); characterEnvironment?.dispose(); scene.traverse(o => { const mesh = o as THREE.Mesh; if (mesh !== ground) mesh.geometry?.dispose(); mesh.customDepthMaterial?.dispose(); const ms = Array.isArray(mesh.material) ? mesh.material : [mesh.material]; ms.forEach(m => m?.dispose()); }); renderer.domElement.remove(); };
+    return () => { dead = true; offFrame(); offRegistry(); ktx2Handle?.release(); depthProxies.forEach(m => m.dispose()); delete el.dataset.glbReady; ro.disconnect(); cancelAnimationFrame(raf); renderer.dispose(); ground.geometry.dispose(); (ground.material as THREE.Material).dispose(); textures.forEach(t => t.dispose()); leatherMaps?.map.dispose(); leatherMaps?.bump.dispose(); eyeTexture?.dispose(); characterEnvironment?.dispose(); scene.traverse(o => { const mesh = o as THREE.Mesh; if (mesh !== ground) mesh.geometry?.dispose(); mesh.customDepthMaterial?.dispose(); const ms = Array.isArray(mesh.material) ? mesh.material : [mesh.material]; ms.forEach(m => m?.dispose()); }); renderer.domElement.remove(); };
+    }
   }, [diveProgressRef, heritageProgressRef, standalone]);
   return <div style={{ position: 'absolute', inset: 0 }} aria-hidden="true">
     <div ref={host} className="s03-horse-canvas" style={{ position: 'absolute', inset: 0 }} />

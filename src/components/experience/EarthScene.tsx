@@ -1,10 +1,10 @@
 'use client';
-import { asset } from '@/lib/asset';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useAnimations, useGLTF } from '@react-three/drei';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
+import type { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
+import { acquireKTX2 } from '@/lib/engine/ktx2';
 import { COL, CITIES, CAMERA_JSON, GLB_SECONDS, NOTEX_GLB, NOTEX_GLB_V3, R, REGION, TEX_BASE, TIER_SETS_KTX2, TIER_SETS_WEBP, lonLatToVec3, type Tier } from '@/lib/recon/config';
 import { ATMO_FRAG, BORDER_FRAG, BORDER_VERT, CLOUD_BAKE_FRAG, CLOUD_BAKE_VERT, CLOUD_FRAG, EARTH_FRAG, NIGHT_FRAG, OCEAN_FRAG, SHELL_FRAG, VERT } from '@/lib/recon/shaders';
 import { drive, fitCamera, playAll } from '@/lib/glbOps';
@@ -85,7 +85,7 @@ export function EarthScene(p: ReconProps & { tier: Tier; qualityRef: React.RefOb
     let active = true;
     const set = format === 'webp' ? TIER_SETS_WEBP : TIER_SETS_KTX2;
     const t0 = performance.now();
-    const ktx2 = new KTX2Loader().setTranscoderPath(asset('/basis/')).detectSupport(gl);
+    const { loader: ktx2, release: releaseKTX2 } = acquireKTX2(gl);   // shared with the desert (one transcoder, one worker pool)
     const textures = new Map<string, Promise<THREE.Texture>>();
     const loadSharedTexture = (name: string, srgb: boolean) => {
       const existing = textures.get(name);
@@ -130,7 +130,7 @@ export function EarthScene(p: ReconProps & { tier: Tier; qualityRef: React.RefOb
           result.value.dispose();
           if (typeof ImageBitmap !== 'undefined' && result.value.image instanceof ImageBitmap) result.value.image.close();
         }
-        ktx2.dispose();
+        releaseKTX2();
       });
     };
   }, [gl, tier, progressive, onAssetError, format]);
