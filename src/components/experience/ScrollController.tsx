@@ -4,6 +4,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { scene01Progress, scene02Progress, scene03Progress, scene04Progress } from '@/lib/scene01/progress';
+import { scheduler } from '@/lib/engine/scheduler';
 
 /** Story position carried across a re-creation of the controller on the same page (the compact/desktop layout switch at 820 px changes the scroll length). */
 let carried: { path: string; p: number } | null = null;
@@ -17,7 +18,10 @@ export function ScrollController({ lengthVh, split = 1, split2 = 1, split3 = 1, 
     const el = stage.current, sp = spacer.current; if (!el || !sp) return; gsap.registerPlugin(ScrollTrigger);
     const prevRestoration = history.scrollRestoration; history.scrollRestoration = 'manual';
     const lenis = new Lenis({ autoRaf: false, lerp: 0.085, smoothWheel: true, wheelMultiplier: 0.9 });
-    const tick = (t: number) => lenis.raf(t * 1000); gsap.ticker.add(tick); gsap.ticker.lagSmoothing(0); lenis.on('scroll', ScrollTrigger.update);
+    // Frame ownership (slice D): Lenis runs in the scheduler's input phase, the progress smoothing/publication in its progress phase, both before any renderer.
+    const legacyLoop = scheduler.legacy; gsap.ticker.lagSmoothing(0); lenis.on('scroll', ScrollTrigger.update);
+    const tick = (t: number) => lenis.raf(t * 1000);
+    const offTick = legacyLoop ? (gsap.ticker.add(tick), () => gsap.ticker.remove(tick)) : scheduler.add('input', f => tick(f.time), 0, 'lenis');
     let st: ScrollTrigger | null = null; const timers: number[] = [];
     // Extra damping on the published progress: the scenes follow a critically-damped version of the scroll, so wheel notches and trackpad flicks never step the camera.
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches; let target = 0, cur = 0, started = false, lastPub = -1;
@@ -29,7 +33,7 @@ export function ScrollController({ lengthVh, split = 1, split2 = 1, split3 = 1, 
       const rate = touch ? 16 : legacySmoothing || Math.abs(target - cur) > 0.02 ? 9 : 0;
       if (!rate) { cur = target; if (cur !== lastPub) publishAll(cur); return; }
       const k = 1 - Math.exp(-Math.min(0.05, dtMs / 1000) * rate); const nxt = cur + (target - cur) * k; cur = Math.abs(target - nxt) < 2e-5 ? target : nxt; if (cur !== lastPub) publishAll(cur); };
-    gsap.ticker.add(damp);
+    const offDamp = legacyLoop ? (gsap.ticker.add(damp), () => gsap.ticker.remove(damp)) : scheduler.add('progress', f => damp(f.time, f.dt * 1000), 0, 'progress');
     // Story length in px from the SMALL viewport height (100svh): it does not change when mobile browser toolbars collapse or expand, so the story position cannot drift with them.
     const probe = document.createElement('div'); probe.setAttribute('aria-hidden', 'true'); probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:100vh;height:100svh;visibility:hidden;pointer-events:none'; document.body.appendChild(probe);
     const lengthPx = () => Math.round(lengthVh / 100 * (probe.offsetHeight || window.innerHeight));
@@ -47,7 +51,9 @@ export function ScrollController({ lengthVh, split = 1, split2 = 1, split3 = 1, 
     scene01Progress.api = { scrollTo: (p, immediate = false) => { if (!st) return; lenis.scrollTo(st.start + p * split * (st.end - st.start), { immediate, force: true }); }, stop: () => lenis.stop(), start: () => lenis.start() };
     scene01Progress.publish(0); scene02Progress.publish(0); scene03Progress.publish(0); scene04Progress.publish(0); scene04Progress.publish(0);
     (window as unknown as { __scrollToTotal?: (P: number) => void }).__scrollToTotal = P => { if (st) lenis.scrollTo(st.start + P * (st.end - st.start), { immediate: true, force: true }); };
-    (window as unknown as { __arsann?: { progress: () => number } }).__arsann = { progress: () => Math.max(0, lastPub) };   // read-only probe for the perf harness (scripts/perf)
+    /** Jump to a total-story fraction and publish it at once (no smoothing): ARSANN Studio scrubbing and deterministic captures. */
+    const jumpTotal = (P: number) => { const p = Math.min(1, Math.max(0, P)); toFraction(p); target = p; cur = p; started = true; publishAll(p); };
+    (window as unknown as { __arsann?: { progress: () => number; jump: (P: number) => void; splits: () => number[] } }).__arsann = { progress: () => Math.max(0, lastPub), jump: jumpTotal, splits: () => [split, split2, split3] };   // probe for the perf harness and ARSANN Studio
     try {
       const saved = sessionStorage.getItem('arsann-p');
       sessionStorage.removeItem('arsann-p');
@@ -57,7 +63,7 @@ export function ScrollController({ lengthVh, split = 1, split2 = 1, split3 = 1, 
         for (const ms of [0, 80, 250, 600]) timers.push(window.setTimeout(() => { if (Math.abs(scene01Progress.ref.current - target) > 0.01) scene01Progress.api?.scrollTo(target, true); }, ms));
       }
     } catch { /* Continue when storage is unavailable. */ }
-    return () => { if (started) carried = { path: location.pathname, p: target }; ScrollTrigger.removeEventListener('refreshInit', onRefreshInit); ScrollTrigger.removeEventListener('refresh', onRefresh); probe.remove(); delete (window as unknown as { __arsann?: unknown }).__arsann; timers.forEach(clearTimeout); ctx.revert(); gsap.ticker.remove(tick); gsap.ticker.remove(damp); lenis.destroy(); history.scrollRestoration = prevRestoration; scene01Progress.api = null; };
+    return () => { if (started) carried = { path: location.pathname, p: target }; ScrollTrigger.removeEventListener('refreshInit', onRefreshInit); ScrollTrigger.removeEventListener('refresh', onRefresh); probe.remove(); delete (window as unknown as { __arsann?: unknown }).__arsann; timers.forEach(clearTimeout); ctx.revert(); offTick(); offDamp(); lenis.destroy(); history.scrollRestoration = prevRestoration; scene01Progress.api = null; };
   }, [lengthVh, split, split2, split3, touch, onTimelineProgress]);
   return <div className="s01-root" inert={locked}><div ref={stage} className="s01-stage">{children}</div><div ref={spacer} className="s01-spacer" aria-hidden="true" style={{ '--len': lengthVh } as React.CSSProperties} /></div>;
 }

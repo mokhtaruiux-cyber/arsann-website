@@ -7,6 +7,7 @@ import { scene02Progress, scene03Progress, scene04Progress } from '@/lib/scene01
 import { makeDesertDiveAtmosphere } from './DesertDiveAtmosphere';
 import { makeHorseHalter } from './HorseHalter';
 import { finishOrganicGeometry, makeCharacterEnvironment, makeHorseEyes } from './HeritageCharacterFinish';
+import { scheduler } from '@/lib/engine/scheduler';
 import { HORSE_PLACEMENT, bakedSurfaceHit, liveSurfaceHit, type BakedSurfaceHits, type SurfaceStats } from '@/lib/scene03/surfaceHits';
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
@@ -175,7 +176,7 @@ export function Scene03HorseCanvas({ diveProgressRef = scene02Progress.ref, heri
     const ground = makeDunes(coarse ? 84 : 150, coarse ? 68 : 122); scene.add(ground);
     const loader = new THREE.TextureLoader().setPriority('low');
     const textures: THREE.Texture[] = [];
-    const tex = (name: string, srgb: boolean) => { const path = asset(`/textures/scene03/Ground097_2K-JPG_${name}.jpg`); const t = loader.load(path); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = coarse ? 2 : 6; textures.push(t); return t; };
+    const tex = (name: string, srgb: boolean) => { const path = asset(`/textures/scene03/Ground097_2K-JPG_${name}.jpg`); const t = loader.load(path, () => { dirty = true; }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = coarse ? 2 : 6; textures.push(t); return t; };
     const groundMat = ground.material as THREE.MeshStandardMaterial; groundMat.map = tex('Color', true); groundMat.normalMap = tex('NormalGL', false); groundMat.roughnessMap = tex('Roughness', false); groundMat.normalScale.set(.42, .42); groundMat.needsUpdate = true;
     groundMat.onBeforeCompile = shader => {
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vDesertXZ;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDesertXZ = position.xz;');
@@ -183,6 +184,7 @@ export function Scene03HorseCanvas({ diveProgressRef = scene02Progress.ref, heri
         float macro = sin(vDesertXZ.x * .0013 + sin(vDesertXZ.y * .0017) * 1.8) * .5 + cos(vDesertXZ.y * .0031 - vDesertXZ.x * .0011) * .3;
         diffuseColor.rgb *= 1.0 + macro * .19 * smoothstep(55.0, 250.0, length(vDesertXZ));`);
     };
+    let dirty = true;   // something visible changed without a progress change (texture arrived, actors ready, resize)
     const actors = new THREE.Group(); scene.add(actors); let ready = false, dead = false, loading = false; let horseRoot: THREE.Group | null = null, manRoot: THREE.Group | null = null; const paths: THREE.Mesh[] = [];
     const reinDissolve = { value: 0 }, tailDissolve = { value: 0 }, reinGold = { value: 1 }; let leatherMaps: { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } | null = null; let eyeTexture: THREE.Texture | null = null;
     const yieldNow = () => new Promise<void>(r => setTimeout(r, 0));
@@ -247,20 +249,17 @@ export function Scene03HorseCanvas({ diveProgressRef = scene02Progress.ref, heri
         await yieldNow();
         try { await renderer.compileAsync(scene, camera); } catch { /* compile is an optimisation */ }
         if (dead) return;
-        ready = true; el.dataset.glbReady = 'true';
+        ready = true; dirty = true; el.dataset.glbReady = 'true';
       } catch { loading = false; /* keep the scene shell; browser fallback owns WebGL failures */ }
     };
-    const resize = () => { const w = Math.max(2, el.clientWidth), h = Math.max(2, el.clientHeight); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+    const resize = () => { const w = Math.max(2, el.clientWidth), h = Math.max(2, el.clientHeight); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); dirty = true; };
     const ro = new ResizeObserver(resize); ro.observe(el); resize();
     let raf = 0; const startedAt = performance.now();
     // Preload the new subjects while still behind the Earth; their positions never change during the dive.
     void load();
     const desired = new THREE.Vector3(), target = new THREE.Vector3();
-    const frame = (now: number) => {
-      raf = requestAnimationFrame(frame);
-      const dive = clamp(diveProgressRef.current), u = clamp(heritageProgressRef?.current ?? (standalone ? 0 : scene03Progress.ref.current)), car = standalone ? 0 : clamp(scene04Progress.ref.current);
-      if (!standalone && (dive <= 0 || car >= .08)) return;
-      if (!ready && !loading) void load();
+    // Scene + camera update, then one draw (slice D: called from the scheduler's render phase, after the progress publication).
+    const draw = (dive: number, u: number, timeS: number) => {
       let lens: number;
       if (dive < 1 && u === 0) {
         const start = VIEWS[0], descent = smooth((dive - .05) / .95), approach = smooth((dive - .43) / .57);
@@ -283,7 +282,7 @@ export function Scene03HorseCanvas({ diveProgressRef = scene02Progress.ref, heri
       else if (camera.view?.enabled) camera.clearViewOffset();
       sky.position.copy(camera.position); sky.scale.setScalar(camera.far * .8 / 500);
       fog.density = .0014 / (1 + desired.y / 300); renderer.toneMappingExposure = mix(1.15, 1.55, smooth(desired.y / 1000));
-      atmosphere.update(dive, (now - startedAt) / 1000, label.current, el.clientWidth, el.clientHeight);
+      atmosphere.update(dive, timeS, label.current, el.clientWidth, el.clientHeight);
       // The loose end vanishes first, then the lead retracts from hand (t=1) toward the halter (t=0).
       tailDissolve.value = smooth((u - .89) / .035);
       reinDissolve.value = smooth((u - .915) / .08);
@@ -291,8 +290,24 @@ export function Scene03HorseCanvas({ diveProgressRef = scene02Progress.ref, heri
       const glow = smooth((u - .84) / .12); for (const path of paths) (path.material as THREE.MeshStandardMaterial).emissiveIntensity = .12 + glow * .28;
       renderer.render(scene, camera);
     };
-    raf = requestAnimationFrame(frame);
-    return () => { dead = true; delete el.dataset.glbReady; ro.disconnect(); cancelAnimationFrame(raf); renderer.dispose(); ground.geometry.dispose(); (ground.material as THREE.Material).dispose(); textures.forEach(t => t.dispose()); leatherMaps?.map.dispose(); leatherMaps?.bump.dispose(); eyeTexture?.dispose(); characterEnvironment.dispose(); scene.traverse(o => { const mesh = o as THREE.Mesh; if (mesh !== ground) mesh.geometry?.dispose(); mesh.customDepthMaterial?.dispose(); const ms = Array.isArray(mesh.material) ? mesh.material : [mesh.material]; ms.forEach(m => m?.dispose()); }); renderer.domElement.remove(); };
+    const read = () => ({ dive: clamp(diveProgressRef.current), u: clamp(heritageProgressRef?.current ?? (standalone ? 0 : scene03Progress.ref.current)), car: standalone ? 0 : clamp(scene04Progress.ref.current) });
+    let offFrame = () => {};
+    if (scheduler.legacy) {   // ?scheduler=legacy: the previous independent loop, rendering every frame
+      const frame = (now: number) => { raf = requestAnimationFrame(frame); const { dive, u, car } = read(); if (!standalone && (dive <= 0 || car >= .08)) return; if (!ready && !loading) void load(); draw(dive, u, (now - startedAt) / 1000); };
+      raf = requestAnimationFrame(frame);
+    } else {
+      // Render on demand: draw only when the progress, the viewport, the loaded assets or (while the dive's clouds and arcs are on screen) the ambient time changed.
+      let lastSig = '';
+      offFrame = scheduler.add('render', f => {
+        const { dive, u, car } = read(); if (!standalone && (dive <= 0 || car >= .08)) { scheduler.markSkip('desert'); return; }
+        if (!ready && !loading) void load();
+        const ambientActive = dive < .69;   // DesertDiveAtmosphere: arcs visible below .69, cloud sheet below .65
+        const sig = `${dive}|${u}|${el.clientWidth}x${el.clientHeight}|${ready}|${ambientActive ? f.ambient : ''}`;
+        if (!dirty && sig === lastSig) { scheduler.markSkip('desert'); return; }
+        lastSig = sig; dirty = false; draw(dive, u, f.ambient); scheduler.markRender('desert');
+      }, 20, 'desert');
+    }
+    return () => { dead = true; offFrame(); delete el.dataset.glbReady; ro.disconnect(); cancelAnimationFrame(raf); renderer.dispose(); ground.geometry.dispose(); (ground.material as THREE.Material).dispose(); textures.forEach(t => t.dispose()); leatherMaps?.map.dispose(); leatherMaps?.bump.dispose(); eyeTexture?.dispose(); characterEnvironment.dispose(); scene.traverse(o => { const mesh = o as THREE.Mesh; if (mesh !== ground) mesh.geometry?.dispose(); mesh.customDepthMaterial?.dispose(); const ms = Array.isArray(mesh.material) ? mesh.material : [mesh.material]; ms.forEach(m => m?.dispose()); }); renderer.domElement.remove(); };
   }, [diveProgressRef, heritageProgressRef, standalone]);
   return <div style={{ position: 'absolute', inset: 0 }} aria-hidden="true">
     <div ref={host} className="s03-horse-canvas" style={{ position: 'absolute', inset: 0 }} />

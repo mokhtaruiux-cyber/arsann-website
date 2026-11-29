@@ -9,6 +9,7 @@ import { COL, CITIES, CAMERA_JSON, GLB_SECONDS, NOTEX_GLB, NOTEX_GLB_V3, R, REGI
 import { ATMO_FRAG, BORDER_FRAG, BORDER_VERT, CLOUD_BAKE_FRAG, CLOUD_BAKE_VERT, CLOUD_FRAG, EARTH_FRAG, NIGHT_FRAG, OCEAN_FRAG, SHELL_FRAG, VERT } from '@/lib/recon/shaders';
 import { drive, fitCamera, playAll } from '@/lib/glbOps';
 import { createV3Effects, type V3Fx } from './v3Effects';
+import { scheduler } from '@/lib/engine/scheduler';
 import type { Variant } from '@/lib/recon/variant';
 
 export type ReconStats = { fps: number; avgMs: number; p95Ms: number; maxMs: number; spikes33: number; frames: number; calls: number; triangles: number; geometries: number; textures: number; programs: number; maxTex: number; gpu: string; camera: string; tier: string; quality: string };
@@ -71,7 +72,7 @@ export function EarthScene(p: ReconProps & { tier: Tier; qualityRef: React.RefOb
   const [assets, setAssets] = useState<Assets | null>(null); const mats = useRef<Record<string, THREE.ShaderMaterial>>({}); const shift = useRef<number[] | null>(null);
   const objs = useRef<{ clouds?: THREE.Mesh; border?: THREE.Mesh; outline?: THREE.Mesh; markers?: THREE.Points; sunDir: THREE.Vector3; cam?: THREE.PerspectiveCamera; markerPos: THREE.Vector3[]; fx?: V3Fx; shell?: THREE.ShaderMaterial; fadeT0?: number }>({ sunDir: new THREE.Vector3(0, 0, 1), markerPos: [] });
   const stageRef = useRef(6); const stageProp = p.stage ?? 6; useEffect(() => { setRef(stageRef, stageProp); }, [stageProp]); const timings = useRef<Record<string, number>>({});
-  const origCam = useRef<THREE.Camera | null>(null);
+  const origCam = useRef<THREE.Camera | null>(null); const [legacyLoop] = useState(() => scheduler.legacy);
   const { onAssetError, onReady, format, progressive, qualityRef, tier } = p;
 
   useEffect(() => {
@@ -223,10 +224,11 @@ export function EarthScene(p: ReconProps & { tier: Tier; qualityRef: React.RefOb
     const earthMesh = gltf.scene.getObjectByName('EARTH_SURFACE'); if (earthMesh) earthMesh.visible = st >= 1;
     const vis = (n: string, on: boolean) => { const x = gltf.scene.getObjectByName(n); if (x) x.visible = on; };
     vis('NIGHT_LIGHTS', st >= 2); vis('CLOUDS', st >= 3); vis('ATMOSPHERE', st >= 3); vis('OCEANS', st >= 4); if (o.border) o.border.visible = st >= 6; if (o.outline) o.outline.visible = st >= 6; if (o.markers) o.markers.visible = st >= 6;
-    if (o.clouds && !p.still) o.clouds.rotation.y += dt * 0.004;
+    // Cloud drift is ambient animation: a function of the scheduler's ambient clock (freezable, no accumulation). Legacy loop: per-frame increments as before.
+    if (o.clouds && !p.still) { if (legacyLoop) o.clouds.rotation.y += dt * 0.004; else o.clouds.rotation.y = scheduler.ambient() * 0.004; }
     const reveal = ss(0.40, 0.65, prog); for (const k of ['border', 'outline']) { const u = m[k].uniforms; u.uReveal.value = reveal; u.uViewH.value = hh; u.uFov.value = fov; }
     if (o.markers) (o.markers.material as THREE.ShaderMaterial).uniforms.uA.value = ss(0.62, 0.80, prog) * (o.fx ? 1 - ss(0.86, 0.95, prog) : 1);
-    o.fx?.update(prog, state.clock.elapsedTime, cam, st >= 6);
+    o.fx?.update(prog, legacyLoop ? state.clock.elapsedTime : scheduler.ambient(), cam, st >= 6);
     // HTML label projection (synchronised with the live camera incl. lens shift)
     if (p.projection && cam) { const v2 = new THREE.Vector3(), c2 = cam.getWorldPosition(new THREE.Vector3()); const out: ProjectedCity[] = CITIES.map((city, i) => { v2.copy(o.markerPos[i]); const facing = v2.clone().normalize().dot(c2.clone().sub(v2).normalize()); v2.project(cam); return { id: city.id, x: (v2.x * 0.5 + 0.5) * size.width, y: (-v2.y * 0.5 + 0.5) * size.height, facing, inFront: v2.z < 1 }; }); setRef(p.projection, out); }
     const reg = p.registry?.current; if (reg && cam) { const v = new THREE.Vector3(), c = cam.getWorldPosition(new THREE.Vector3()); const a = ss(0.62, 0.80, prog) * (st >= 6 ? 1 : 0);

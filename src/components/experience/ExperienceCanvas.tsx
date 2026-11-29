@@ -4,6 +4,7 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { pickTier, type Tier } from '@/lib/recon/config';
 import { dprRange, readRenderFlags } from '@/lib/renderFlags';
+import { scheduler } from '@/lib/engine/scheduler';
 import { Composer, EarthScene, Probe, type ReconProps } from './EarthScene';
 
 function ContextLossListener({ onLost }: { onLost?: () => void }) {
@@ -19,12 +20,26 @@ function ContextLossListener({ onLost }: { onLost?: () => void }) {
   return null;
 }
 
+/** Slice D: the Earth canvas runs with frameloop="never" and is advanced by the application scheduler in its render phase, once per frame,
+ *  after Lenis and the progress publication. Skipped while paused (Scene 02 covers the Earth). After a pause or a hidden tab the R3F clock is
+ *  re-based, so the frame probe never sees one fake multi-second frame. */
+function SchedulerBridge({ paused }: { paused?: boolean }) {
+  const get = useThree(s => s.get); const pausedRef = useRef(!!paused);
+  useEffect(() => { pausedRef.current = !!paused; }, [paused]);
+  useEffect(() => scheduler.add('render', f => {
+    if (pausedRef.current) { scheduler.markSkip('earth'); return; }
+    const st = get(); if (f.time - st.clock.elapsedTime > 0.25) st.clock.elapsedTime = f.time - f.dt;
+    st.advance(f.time, true); scheduler.markRender('earth');
+  }, 10, 'earth'), [get]);
+  return null;
+}
+
 /** The persistent R3F canvas shell. Future scenes mount their own components inside it; Scene 01 mounts EarthScene.
  *  Picks the quality tier from device capability (GPU limits, pointer, memory, link speed) and reports WebGL context loss. */
 export function ExperienceCanvas(props: ReconProps) {
-  const [tier, setTier] = useState<Tier | null>(null); const [fmt, setFmt] = useState<string | null>(null); const qualityRef = useRef('loading'); const [flags] = useState(readRenderFlags);
+  const [tier, setTier] = useState<Tier | null>(null); const [fmt, setFmt] = useState<string | null>(null); const qualityRef = useRef('loading'); const [flags] = useState(readRenderFlags); const [legacyLoop] = useState(() => scheduler.legacy);
   return (
-    <Canvas frameloop={props.paused ? 'never' : 'always'} dpr={dprRange(tier === 'low' ? 1.5 : 2, flags)} camera={{ position: [0, 6, 26], fov: 35, near: 0.05, far: 500 }} gl={{ antialias: flags.canvasAntialias ?? true, powerPreference: 'high-performance', preserveDrawingBuffer: !props.projection }} flat
+    <Canvas frameloop={legacyLoop ? (props.paused ? 'never' : 'always') : 'never'} dpr={dprRange(tier === 'low' ? 1.5 : 2, flags)} camera={{ position: [0, 6, 26], fov: 35, near: 0.05, far: 500 }} gl={{ antialias: flags.canvasAntialias ?? true, powerPreference: 'high-performance', preserveDrawingBuffer: !props.projection }} flat
       onCreated={({ gl }) => {
         gl.toneMapping = THREE.AgXToneMapping; gl.toneMappingExposure = 1; gl.setClearColor(new THREE.Color('#1E1E14'), 1);
         const q = new URLSearchParams(window.location.search); const maxTex = q.get('maxtex') ? +(q.get('maxtex') as string) : gl.capabilities.maxTextureSize;
@@ -37,6 +52,7 @@ export function ExperienceCanvas(props: ReconProps) {
         setTier(pickTier(maxTex, { coarse: window.matchMedia('(pointer: coarse)').matches, deviceMemory: nav.deviceMemory, downlink: connection?.downlink, override: override ?? (conserve ? 'low' : null) }));
       }}>
       <ContextLossListener onLost={props.onContextLost} />
+      {!legacyLoop && <SchedulerBridge paused={props.paused} />}
       <color attach="background" args={['#1E1E14']} />
       {tier && fmt && <Suspense fallback={null}><EarthScene {...props} format={fmt} tier={tier} qualityRef={qualityRef} /></Suspense>}
       {tier && <Composer exposure={props.exposure ?? 1} samples={flags.msaa ?? (tier === 'low' ? 0 : 4)} />}

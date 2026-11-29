@@ -4,6 +4,7 @@ import gsap from 'gsap';
 import { CITIES } from '@/lib/recon/config';
 import { DICT, type Lang } from '@/content/scene01';
 import { scene01Progress } from '@/lib/scene01/progress';
+import { scheduler } from '@/lib/engine/scheduler';
 import type { ProjectedCity } from './EarthScene';
 import type { Variant } from '@/lib/recon/variant';
 
@@ -38,8 +39,9 @@ export function SceneLabels({ projection, lang, variant = 'v3' }: { projection: 
       }
       shown.clear(); els.forEach((e, id) => { const v = vis.get(id); if (v === undefined) { e.style.opacity = '0'; } else { shown.add(id); e.style.opacity = String(a * v); } });
     };
-    gsap.ticker.add(loop);
-    return () => { gsap.ticker.remove(loop); window.removeEventListener('resize', onResize); };
+    // Slice D: after the Earth has rendered this frame (its projection is this frame's camera), in the scheduler's post phase.
+    const off = scheduler.legacy ? (gsap.ticker.add(loop), () => gsap.ticker.remove(loop)) : scheduler.add('post', loop, 10, 'labels');
+    return () => { off(); window.removeEventListener('resize', onResize); };
   }, [projection, d.dir, variant]);
   return (
     <ul ref={box} className="s01-labels" data-variant={variant} suppressHydrationWarning aria-label={d.labelsAria} lang={lang}>
