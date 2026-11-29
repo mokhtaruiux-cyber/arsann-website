@@ -22,7 +22,13 @@ export function ScrollController({ lengthVh, split = 1, split2 = 1, split3 = 1, 
     // Extra damping on the published progress: the scenes follow a critically-damped version of the scroll, so wheel notches and trackpad flicks never step the camera.
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches; let target = 0, cur = 0, started = false, lastPub = -1;
     const cl = (x: number) => Math.min(1, Math.max(0, x)); const publishAll = (P: number) => { scene01Progress.publish(Math.min(1, P / split)); scene02Progress.publish(split < 1 ? cl((P - split) / (split2 - split)) : 0); scene03Progress.publish(split2 < 1 ? cl((P - split2) / (split3 - split2)) : 0); scene04Progress.publish(split3 < 1 ? cl((P - split3) / (1 - split3)) : 0); onTimelineProgress?.(Math.min(1, P / split)); lastPub = P; };
-    const damp = (_t: number, dtMs: number) => { if (!started || reduce) return; const k = 1 - Math.exp(-Math.min(0.05, dtMs / 1000) * (touch ? 16 : 9)); const nxt = cur + (target - cur) * k; cur = Math.abs(target - nxt) < 2e-5 ? target : nxt; if (cur !== lastPub) publishAll(cur); };
+    // One smoothing stage (ARS-011): wheel/trackpad input is already smoothed by Lenis, so the scenes follow it directly. A follow stage remains for touch (native momentum,
+    // not smoothed by Lenis) and for discontinuities Lenis does not animate (scrollbar drag, keyboard, find-in-page), so the camera never teleports. ?smooth=legacy restores the previous double smoothing.
+    const legacySmoothing = new URLSearchParams(window.location.search).get('smooth') === 'legacy';
+    const damp = (_t: number, dtMs: number) => { if (!started || reduce) return;
+      const rate = touch ? 16 : legacySmoothing || Math.abs(target - cur) > 0.02 ? 9 : 0;
+      if (!rate) { if (cur !== target) { cur = target; publishAll(cur); } return; }
+      const k = 1 - Math.exp(-Math.min(0.05, dtMs / 1000) * rate); const nxt = cur + (target - cur) * k; cur = Math.abs(target - nxt) < 2e-5 ? target : nxt; if (cur !== lastPub) publishAll(cur); };
     gsap.ticker.add(damp);
     // Story length in px from the SMALL viewport height (100svh): it does not change when mobile browser toolbars collapse or expand, so the story position cannot drift with them.
     const probe = document.createElement('div'); probe.setAttribute('aria-hidden', 'true'); probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:100vh;height:100svh;visibility:hidden;pointer-events:none'; document.body.appendChild(probe);
