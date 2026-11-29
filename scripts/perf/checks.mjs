@@ -6,12 +6,13 @@ import { chromium } from '@playwright/test';
 import fs from 'node:fs'; import path from 'node:path';
 const args = process.argv.slice(2); const flag = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; };
 const [base, list] = args; const checks = list.split(','); const cpu = +flag('cpu', 1); const OUT = path.resolve(flag('out', 'perf-results')); fs.mkdirSync(OUT, { recursive: true });
-const tag = flag('tag', 'run');
+const tag = flag('tag', 'run'); const qs = flag('q', '');   // extra query string for every page, e.g. --q ?smooth=legacy
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-precise-memory-info'] });
 const INSTR = path.join(path.dirname(new URL(import.meta.url).pathname), 'instrument.js');
 const desk = { viewport: { width: 1728, height: 1117 }, deviceScaleFactor: 2 };
 const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
 async function open(opts, { url = base + 'en/', ni = 'fast', instrument = true, throttle = cpu } = {}) {
+  if (qs) url += (url.includes('?') ? '&' : '?') + qs.replace(/^\?/, '');
   const ctx = await browser.newContext(opts); if (instrument) await ctx.addInitScript({ path: INSTR });
   await ctx.addInitScript(v => { const c = v === 'slow' ? { effectiveType: '3g', downlink: 1.5, rtt: 300, saveData: false } : { effectiveType: '4g', downlink: 10, rtt: 50, saveData: false }; Object.defineProperty(navigator, 'connection', { configurable: true, get: () => ({ ...c, addEventListener() {}, removeEventListener() {} }) }); }, ni);
   const page = await ctx.newPage(); const cdp = await ctx.newCDPSession(page); if (throttle > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttle });
