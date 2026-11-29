@@ -1,13 +1,13 @@
 import * as THREE from 'three';
+import { liveSurfaceHit, type SurfaceHit } from '../../lib/scene03/surfaceHits';
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 type Sample = { point: THREE.Vector3; normal: THREE.Vector3 };
 
 /** Sample the actual imported mesh, in world space, so the tack hugs the head. */
-function sampleSurface(horse: THREE.Object3D, center: THREE.Vector3, outward: THREE.Vector3, radius = .24): Sample {
-  const ray = new THREE.Raycaster(center.clone().addScaledVector(outward, radius), outward.clone().negate(), 0, radius * 2);
-  const hit = ray.intersectObject(horse, true)[0];
-  return { point: hit ? hit.point : center.clone().addScaledVector(outward, .07), normal: outward.clone() };
+function sampleSurface(hitAt: SurfaceHit, center: THREE.Vector3, outward: THREE.Vector3, radius = .24): Sample {
+  const point = hitAt(center.clone().addScaledVector(outward, radius), outward.clone().negate(), 0, radius * 2);
+  return { point: point ?? center.clone().addScaledVector(outward, .07), normal: outward.clone() };
 }
 
 /** A flat leather strap with a real thickness and rounded edges, not a round tube. */
@@ -48,20 +48,20 @@ function link(parent: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3, radius
 }
 
 /** Figma reference: brown noseband, crown and cheek straps, brass rings and a swivel clasp. */
-export function makeHorseHalter(horse: THREE.Object3D, leather: THREE.Material) {
+export function makeHorseHalter(horse: THREE.Object3D, leather: THREE.Material, hitAt: SurfaceHit = liveSurfaceHit(horse)) {
   horse.updateWorldMatrix(true, true);
   const tack = new THREE.Group(); tack.name = 'Figma leather halter and brass snap';
   const brass = new THREE.MeshStandardMaterial({ color: 0xe3b65e, metalness: .58, roughness: .27, emissive: 0x80531e, emissiveIntensity: .08 });
   // The cross-section aligns with the slanted nose of this exact horse GLB.
   const noseCenter = v(.78, 1.28, -.95);
-  const nose = Array.from({ length: 72 }, (_, i) => { const a = i / 72 * Math.PI * 2; return sampleSurface(horse, noseCenter, v(Math.cos(a), .4 * Math.sin(a), -.916515 * Math.sin(a)), .19); });
+  const nose = Array.from({ length: 72 }, (_, i) => { const a = i / 72 * Math.PI * 2; return sampleSurface(hitAt, noseCenter, v(Math.cos(a), .4 * Math.sin(a), -.916515 * Math.sin(a)), .19); });
   ribbon(tack, nose, .027, leather, true);
 
   const cheekPath = [[1.28,-.91],[1.32,-.90],[1.37,-.88],[1.42,-.865],[1.47,-.845],[1.52,-.81],[1.55,-.785],[1.57,-.76]];
   const cheekEnds = new Map<number, Sample>();
   for (const side of [-1, 1]) {
     const curve = new THREE.CatmullRomCurve3(cheekPath.map(([y,z]) => v(.78,y,z)), false, 'centripetal');
-    const cheek = Array.from({ length: 38 }, (_, i) => sampleSurface(horse, curve.getPoint(i / 37), v(side,0,0), .24));
+    const cheek = Array.from({ length: 38 }, (_, i) => sampleSurface(hitAt, curve.getPoint(i / 37), v(side,0,0), .24));
     cheekEnds.set(side, cheek[cheek.length - 1]);
     ribbon(tack, cheek, .022, leather);
     const sideRing = v(.78 + side * .089, 1.267, -.914);
@@ -73,13 +73,13 @@ export function makeHorseHalter(horse: THREE.Object3D, leather: THREE.Material) 
   }
   // Crown strap over the poll, behind the ears, connected to both cheek straps.
   const pollCenter = v(.78, 1.51, -.76);
-  const crown = [cheekEnds.get(1)!, ...Array.from({ length: 40 }, (_, i) => { const a = .63 + i / 39 * (Math.PI - 1.26); return sampleSurface(horse, pollCenter, v(Math.cos(a), Math.sin(a), 0), .17); }), cheekEnds.get(-1)!];
+  const crown = [cheekEnds.get(1)!, ...Array.from({ length: 40 }, (_, i) => { const a = .63 + i / 39 * (Math.PI - 1.26); return sampleSurface(hitAt, pollCenter, v(Math.cos(a), Math.sin(a), 0), .17); }), cheekEnds.get(-1)!];
   ribbon(tack, crown, .027, leather);
 
   // Under-jaw connection joins both sides and remains visible from either camera side.
   const chinCenter = v(.78,1.35,-.84);
-  const join = (side: number) => Array.from({ length: 9 }, (_, i) => sampleSurface(horse, v(.78,1.39 - i / 8 * .04,-.879 + i / 8 * .039), v(side,0,0), .24));
-  const chin = [...join(1).slice(0,-1), ...Array.from({ length: 40 }, (_, i) => { const a = i / 39 * Math.PI; return sampleSurface(horse, chinCenter, v(Math.cos(a), -Math.sin(a), 0), .17); }), ...join(-1).reverse().slice(1)];
+  const join = (side: number) => Array.from({ length: 9 }, (_, i) => sampleSurface(hitAt, v(.78,1.39 - i / 8 * .04,-.879 + i / 8 * .039), v(side,0,0), .24));
+  const chin = [...join(1).slice(0,-1), ...Array.from({ length: 40 }, (_, i) => { const a = i / 39 * Math.PI; return sampleSurface(hitAt, chinCenter, v(Math.cos(a), -Math.sin(a), 0), .17); }), ...join(-1).reverse().slice(1)];
   ribbon(tack, chin, .019, leather);
   // A central underside ring and separate swivel eye allow the lead to stay attached through the camera orbit.
   const upper = v(.78,1.216,-.863), lower = v(.78,1.164,-.892);

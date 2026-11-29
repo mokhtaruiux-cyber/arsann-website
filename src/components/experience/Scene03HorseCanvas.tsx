@@ -7,6 +7,7 @@ import { scene02Progress, scene03Progress, scene04Progress } from '@/lib/scene01
 import { makeDesertDiveAtmosphere } from './DesertDiveAtmosphere';
 import { makeHorseHalter } from './HorseHalter';
 import { finishOrganicGeometry, makeCharacterEnvironment, makeHorseEyes } from './HeritageCharacterFinish';
+import { HORSE_PLACEMENT, bakedSurfaceHit, liveSurfaceHit, type BakedSurfaceHits, type SurfaceStats } from '@/lib/scene03/surfaceHits';
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 const smooth = (x: number) => { const t = clamp(x); return t * t * (3 - 2 * t); };
@@ -188,9 +189,11 @@ export function Scene03HorseCanvas({ diveProgressRef = scene02Progress.ref, heri
     const load = async () => {
       if (loading || ready || dead) return; loading = true;
       try {
-        const [h, m] = await Promise.all([new GLTFLoader().setPriority('low').loadAsync(asset('/models/scene03/horse.glb')), new GLTFLoader().setPriority('low').loadAsync(asset('/models/scene03/man.glb'))]);
+        // Halter and eye placement come from offline-derived surface samples of this exact horse.glb (ARS-003); live ray casts remain the fallback.
+        const derived = fetch(asset('/models/scene03/derived/horse-surface-hits.v1.json'), { priority: 'low' }).then(r => r.ok ? r.json() as Promise<BakedSurfaceHits> : null).catch(() => null);
+        const [h, m, baked] = await Promise.all([new GLTFLoader().setPriority('low').loadAsync(asset('/models/scene03/horse.glb')), new GLTFLoader().setPriority('low').loadAsync(asset('/models/scene03/man.glb')), derived]);
         if (dead) return;
-        horseRoot = h.scene; horseRoot.scale.setScalar(2); horseRoot.position.set(.78, .84, -.05); horseRoot.rotation.y = Math.PI;
+        horseRoot = h.scene; horseRoot.scale.setScalar(HORSE_PLACEMENT.scale); horseRoot.position.set(...HORSE_PLACEMENT.position); horseRoot.rotation.y = HORSE_PLACEMENT.rotationY;
         // Keep the handler behind and left of the horse so the close shot reads as horse + hand,
         // not a portrait of the man. The lead terminates at the visible right-hand grip.
         manRoot = m.scene; manRoot.scale.setScalar(1.8); manRoot.position.set(-.72, .9, -2.85); manRoot.rotation.y = Math.PI;
@@ -214,13 +217,20 @@ export function Scene03HorseCanvas({ diveProgressRef = scene02Progress.ref, heri
             std.needsUpdate = true;
           } } });
         actors.add(horseRoot, manRoot);
-        const eyes = makeHorseEyes(horseRoot, characterEnvironment.texture); actors.add(eyes.group); eyeTexture=eyes.map;
+        const live = liveSurfaceHit(horseRoot); const surface: SurfaceStats = { mode: 'live', calls: 0, fallbacks: 0, maxDelta: 0, checked: 0 };
+        let horseMesh: THREE.Mesh | null = null; horseRoot.traverse(o => { if (!horseMesh && (o as THREE.Mesh).isMesh) horseMesh = o as THREE.Mesh; });
+        const geo = (horseMesh as THREE.Mesh | null)?.geometry; const fits = !!baked && baked.version === 1 && geo?.getAttribute('position')?.count === baked.source.vertices && geo?.getIndex()?.count === baked.source.indices;
+        if (baked && !fits) console.warn('[surface] derived horse samples do not match the loaded horse.glb; using live ray casts');
+        if (fits) surface.mode = 'baked';
+        const hitAt = fits && baked ? bakedSurfaceHit(baked, live, surface, new URLSearchParams(location.search).has('surfacecheck')) : live;
+        const eyes = makeHorseEyes(horseRoot, characterEnvironment.texture, hitAt); actors.add(eyes.group); eyeTexture=eyes.map;
         await yieldNow();
         leatherMaps = leatherTexture();
         const leather = new THREE.MeshPhysicalMaterial({ color: 0x985b38, map: leatherMaps?.map, bumpMap: leatherMaps?.bump, bumpScale: .0012, roughness: .47, metalness: 0, clearcoat: .25, clearcoatRoughness: .33, envMap:characterEnvironment.texture,envMapIntensity:.65 });
         const strapLeather = leather.clone(); strapLeather.color.setHex(0x895639); strapLeather.side = THREE.DoubleSide;
         await yieldNow();
-        const { tack, leadStart } = makeHorseHalter(horseRoot, strapLeather); actors.add(tack);
+        const { tack, leadStart } = makeHorseHalter(horseRoot, strapLeather, hitAt); actors.add(tack);
+        el.dataset.surfaceHits = surface.mode; (window as unknown as { __surfaceCheck?: SurfaceStats }).__surfaceCheck = surface;
         tack.traverse(o=>{const mesh=o as THREE.Mesh;if(mesh.isMesh){const mats=Array.isArray(mesh.material)?mesh.material:[mesh.material];for(const mat of mats){const m=mat as THREE.MeshStandardMaterial;if(m.isMeshStandardMaterial){m.envMap=characterEnvironment.texture;m.envMapIntensity=.9;m.needsUpdate=true;}}}});
         // Actual hand surface is at (-.46, .79, -2.96), measured from the imported man mesh and skin texture.
         const handGrip = new THREE.Vector3(-.472, .765, -2.955);

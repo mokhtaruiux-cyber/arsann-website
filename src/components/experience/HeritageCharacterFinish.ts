@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { liveSurfaceHit, type SurfaceHit } from '../../lib/scene03/surfaceHits';
 
 /** Runtime-only cleanup of the imported static meshes. Never overwrite the source GLBs. */
 export function finishOrganicGeometry(geometry: THREE.BufferGeometry, kind: 'horse' | 'man') {
@@ -61,17 +62,17 @@ function irisMap() {
 }
 
 /** Fit both glossy eyes to the actual local head surfaces. No baked-light texture edits. */
-export function makeHorseEyes(horse: THREE.Object3D, environment: THREE.Texture) {
+export function makeHorseEyes(horse: THREE.Object3D, environment: THREE.Texture, hitAt: SurfaceHit = liveSurfaceHit(horse)) {
   horse.updateWorldMatrix(true,true); const group=new THREE.Group();group.name='Fitted corneal eyes and eyelid rims';
   const map=irisMap(); const eyeMat=new THREE.MeshPhysicalMaterial({map,roughness:.24,metalness:0,clearcoat:.35,clearcoatRoughness:.18,envMap:environment,envMapIntensity:.28,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.16,side:THREE.DoubleSide});
   const rimMat=new THREE.MeshStandardMaterial({color:0x362018,roughness:.67,envMap:environment,envMapIntensity:.45});
-  const ray=new THREE.Raycaster(), slices=48, rings=10;
+  const slices=48, rings=10;
   for(const side of [-1,1]){
     const centerY=1.435, centerZ=-.931;
     const sample=(angle:number,radius:number,bulge:number)=>{
       const z=centerZ+.025*radius*Math.cos(angle), y=centerY+.0145*radius*Math.sin(angle)+.0045*radius*Math.cos(angle);
-      ray.set(new THREE.Vector3(.78+side*.25,y,z),new THREE.Vector3(-side,0,0));const hit=ray.intersectObject(horse,true)[0];
-      return new THREE.Vector3((hit?.point.x??(.78+side*.09))+side*bulge,y,z);
+      const hit=hitAt(new THREE.Vector3(.78+side*.25,y,z),new THREE.Vector3(-side,0,0),0,Infinity);
+      return new THREE.Vector3((hit?.x??(.78+side*.09))+side*bulge,y,z);
     };
     const pos:number[]=[],uv:number[]=[],idx:number[]=[];
     for(let r=0;r<=rings;r++)for(let i=0;i<=slices;i++){const a=i/slices*Math.PI*2, rr=r/rings,p=sample(a,rr,.0015+.0055*(1-rr*rr));pos.push(p.x,p.y,p.z);uv.push(.5+.5*rr*Math.cos(a),.5+.5*rr*Math.sin(a));}
