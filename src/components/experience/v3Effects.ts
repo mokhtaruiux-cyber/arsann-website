@@ -37,7 +37,7 @@ const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max
 /** Linear cloud amount per layer j on the 0..100 scroll scale: 0 at 84+j, 0.5 at 93, 1 at 100. */
 const cloudAmt = (j: number, prog: number) => { const k = prog * 100, s = 84 + j; return k <= s ? 0 : k <= 93 ? 0.5 * (k - s) / (93 - s) : 0.5 + 0.5 * Math.min(1, (k - 93) / 7); };
 
-export type V3Fx = { update: (prog: number, time: number, cam: THREE.PerspectiveCamera | undefined, arcsOn: boolean) => void; dispose: () => void };
+export type V3Fx = { update: (prog: number, time: number, cam: THREE.PerspectiveCamera | undefined, arcsOn: boolean) => void; dispose: () => void; /** for ARSANN Studio toggles */ group: THREE.Group; cloudLayers: THREE.Mesh[] };
 
 export function createV3Effects(root: THREE.Object3D, cam: THREE.PerspectiveCamera | undefined): V3Fx {
   // ---- arcs between every pair of cities (28), shared materials, per-vertex phase/start ----
@@ -72,6 +72,7 @@ export function createV3Effects(root: THREE.Object3D, cam: THREE.PerspectiveCame
         const h = 2 * l.dist * Math.tan(THREE.MathUtils.degToRad(c.fov) / 2); l.mesh.scale.set(h * c.aspect * 1.35, h * 1.1, 1);
       });
     },
+    group, cloudLayers: layers.map(l => l.mesh),
     dispose() { core.dispose(); glow.dispose(); geos.forEach(g => g.dispose()); root.remove(group); layers.forEach(l => { l.mat.dispose(); l.mesh.geometry.dispose(); l.mesh.removeFromParent(); }); },
   };
 }

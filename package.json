@@ -9,6 +9,7 @@
     "lint": "eslint",
     "build:pages": "EXPORT=1 next build && node scripts/write-build-info.mjs out",
     "verify:deploy": "node scripts/verify-deploy.mjs",
+    "dev:studio": "NEXT_PUBLIC_STUDIO=1 next dev -p 3111",
     "preview:pages": "npx serve out"
   },
   "dependencies": {

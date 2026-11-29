@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { scene02Progress, scene03Progress, scene04Progress } from '@/lib/scene01/progress';
 import { CAR_FRAMES as N } from '@/content/scene03';
 import { scheduler } from '@/lib/engine/scheduler';
+import { registry } from '@/lib/engine/registry';
 
 const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const url = (i: number) => (asset(`/frames/car/f_${String(1 + 2 * i).padStart(4, '0')}.webp`));
@@ -27,6 +28,7 @@ export function Scene04Car() {
     // Slice D: draws in the scheduler's render phase when something changed (dirty); ?scheduler=legacy keeps its own on-demand rAF.
     const legacyLoop = scheduler.legacy; let dirty = false;
     const schedule = () => { if (legacyLoop) { if (!raf) raf = requestAnimationFrame(draw); } else dirty = true; };
+    const offRegistry = registry.register({ id: 'car', label: 'Car drive (2D canvas image sequence)', info: () => ({ frame: +cur.toFixed(1), framesFetched: blobs.filter(Boolean).length, decodedBitmaps: bmps.size, of: N, canvas: `${w}x${h}` }) });
     const offFrame = legacyLoop ? () => {} : scheduler.add('render', () => { if (!dirty) return; dirty = false; draw(); scheduler.markRender('car'); }, 30, 'car');
     const ensure = () => {
       const c = Math.round(cur); for (let i = c - 3; i <= c + 7; i++) { if (i < 0 || i >= N || bmps.has(i) || pending.has(i) || !blobs[i]) continue; pending.add(i); createImageBitmap(blobs[i] as Blob).then(b => { pending.delete(i); if (dead || Math.abs(i - Math.round(cur)) > 12) { b.close(); return; } bmps.set(i, b); schedule(); }).catch(() => pending.delete(i)); }
@@ -44,7 +46,7 @@ export function Scene04Car() {
     const onP4 = (p: number) => { cur = Math.max(0, (p-handoffFade)/(1-handoffFade)) * (N - 1); vis = ss(0, handoffFade, p); canvas.style.opacity = String(vis); canvas.style.visibility = vis > 0 ? 'visible' : 'hidden'; if (vis > 0) { void load(); ensure(); schedule(); } };
     const early = () => { if (scene02Progress.ref.current > 0.4 || scene03Progress.ref.current > 0) void load(); };
     const off1 = scene04Progress.subscribe(onP4), off2 = scene02Progress.subscribe(early), off3 = scene03Progress.subscribe(early); onP4(scene04Progress.ref.current); early();
-    return () => { dead = true; offFrame(); off1(); off2(); off3(); ro.disconnect(); if (raf) cancelAnimationFrame(raf); bmps.forEach(b => b.close()); bmps.clear(); };
+    return () => { dead = true; offRegistry(); offFrame(); off1(); off2(); off3(); ro.disconnect(); if (raf) cancelAnimationFrame(raf); bmps.forEach(b => b.close()); bmps.clear(); };
   }, []);
   return <canvas ref={cv} className="s04-car" aria-hidden="true" style={{ opacity: 0, visibility: 'hidden' }} />;
 }

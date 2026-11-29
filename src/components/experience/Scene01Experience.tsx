@@ -15,6 +15,7 @@ import { Scene03Content } from './Scene03Content';
 import { Scene02Content } from './Scene02Content';
 import { Scene03HorseCanvas } from './Scene03HorseCanvas';
 import { readVariant } from '@/lib/recon/variant';
+import { StudioMount } from '../studio/StudioMount';
 
 let webglOk: boolean | null = null;
 function hasWebGL() {
@@ -121,6 +122,7 @@ function Scene01Live({ lang, enabled, onFallback }: { lang: Lang; enabled: boole
       <SiteHeader lang={lang} />
       <SceneProgress lang={lang} />
     </ScrollController>
+    <StudioMount />
     </>
   );
 }

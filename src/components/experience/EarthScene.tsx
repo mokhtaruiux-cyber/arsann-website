@@ -10,6 +10,7 @@ import { ATMO_FRAG, BORDER_FRAG, BORDER_VERT, CLOUD_BAKE_FRAG, CLOUD_BAKE_VERT, 
 import { drive, fitCamera, playAll } from '@/lib/glbOps';
 import { createV3Effects, type V3Fx } from './v3Effects';
 import { scheduler } from '@/lib/engine/scheduler';
+import { overrides, registry } from '@/lib/engine/registry';
 import type { Variant } from '@/lib/recon/variant';
 
 export type ReconStats = { fps: number; avgMs: number; p95Ms: number; maxMs: number; spikes33: number; frames: number; calls: number; triangles: number; geometries: number; textures: number; programs: number; maxTex: number; gpu: string; camera: string; tier: string; quality: string };
@@ -27,6 +28,11 @@ function setUniform(m: THREE.ShaderMaterial, k: string, v: unknown) { m.uniforms
 export const sceneInfo = { calls: 0, triangles: 0 };
 function renderHdr(gl: THREE.WebGLRenderer, rt: THREE.WebGLRenderTarget, scene: THREE.Scene, camera: THREE.Camera, pass: { mat: THREE.ShaderMaterial; sc: THREE.Scene; cam: THREE.Camera }) {
   gl.info.autoReset = false; gl.info.reset(); gl.setRenderTarget(rt); gl.render(scene, camera); sceneInfo.calls = gl.info.render.calls; sceneInfo.triangles = gl.info.render.triangles; gl.setRenderTarget(null); setUniform(pass.mat, 'tDiffuse', rt.texture); gl.render(pass.sc, pass.cam);
+}
+/** ARSANN Studio overrides on the Earth's final pass (production: exposure × 1, AgX on). Outside the component: it mutates three.js objects. */
+function applyComposerOverrides(gl: THREE.WebGLRenderer, mat: THREE.ShaderMaterial, exposure: number, tm: { current: boolean }) {
+  mat.uniforms.uExp.value = exposure * overrides.earthExposure;
+  if (tm.current !== overrides.earthToneMapping) { tm.current = overrides.earthToneMapping; gl.toneMapping = tm.current ? THREE.AgXToneMapping : THREE.NoToneMapping; mat.needsUpdate = true; }
 }
 const nextFrame = () => new Promise<void>(r => requestAnimationFrame(() => r()));
 
@@ -179,6 +185,8 @@ export function EarthScene(p: ReconProps & { tier: Tier; qualityRef: React.RefOb
     fetch(CAMERA_JSON[variant], { signal: controller.signal }).then(r => r.json()).then((j: { keys: { shift_x: number }[] }) => { shift.current = j.keys.map(k => k.shift_x); }).catch(() => { if (!controller.signal.aborted) onAssetError?.(); });
     return () => controller.abort();
   }, [onAssetError, variant]);
+  useEffect(() => registry.register({ id: 'earth', label: 'Earth (R3F canvas)', renderer: gl, camera: () => objs.current.cam ?? null,
+    info: () => ({ tier, quality: qualityRef.current, drawCalls: sceneInfo.calls, triangles: sceneInfo.triangles, programs: gl.info.programs?.length ?? 0, textures: gl.info.memory.textures, geometries: gl.info.memory.geometries, pixelRatio: gl.getPixelRatio(), canvas: `${gl.domElement.width}x${gl.domElement.height}` }) }), [gl, tier, qualityRef]);
   useEffect(() => { // GLB camera becomes the active camera
     const cam = gltf.cameras[0] as THREE.PerspectiveCamera | undefined; if (!cam) return; origCam.current ??= camState; objs.current.cam = cam; fitCamera(cam, size.width, size.height, 0); set({ camera: cam });
     return () => { if (origCam.current) set({ camera: origCam.current as THREE.PerspectiveCamera }); };
@@ -229,6 +237,7 @@ export function EarthScene(p: ReconProps & { tier: Tier; qualityRef: React.RefOb
     const reveal = ss(0.40, 0.65, prog); for (const k of ['border', 'outline']) { const u = m[k].uniforms; u.uReveal.value = reveal; u.uViewH.value = hh; u.uFov.value = fov; }
     if (o.markers) (o.markers.material as THREE.ShaderMaterial).uniforms.uA.value = ss(0.62, 0.80, prog) * (o.fx ? 1 - ss(0.86, 0.95, prog) : 1);
     o.fx?.update(prog, legacyLoop ? state.clock.elapsedTime : scheduler.ambient(), cam, st >= 6);
+    if (o.fx && !overrides.earthArcs) o.fx.group.visible = false; if (o.fx && !overrides.earthCloudCover) o.fx.cloudLayers.forEach(m => { m.visible = false; });   // ARSANN Studio toggles (no effect by default)
     // HTML label projection (synchronised with the live camera incl. lens shift)
     if (p.projection && cam) { const v2 = new THREE.Vector3(), c2 = cam.getWorldPosition(new THREE.Vector3()); const out: ProjectedCity[] = CITIES.map((city, i) => { v2.copy(o.markerPos[i]); const facing = v2.clone().normalize().dot(c2.clone().sub(v2).normalize()); v2.project(cam); return { id: city.id, x: (v2.x * 0.5 + 0.5) * size.width, y: (-v2.y * 0.5 + 0.5) * size.height, facing, inFront: v2.z < 1 }; }); setRef(p.projection, out); }
     const reg = p.registry?.current; if (reg && cam) { const v = new THREE.Vector3(), c = cam.getWorldPosition(new THREE.Vector3()); const a = ss(0.62, 0.80, prog) * (st >= 6 ? 1 : 0);
@@ -251,6 +260,7 @@ export function Composer({ exposure, samples }: { exposure: number; samples: num
   useEffect(() => { rt.setSize(Math.max(2, Math.floor(size.width * dpr)), Math.max(2, Math.floor(size.height * dpr))); }, [rt, size, dpr]);
   useEffect(() => { setUniform(pass.mat, 'uExp', exposure); }, [pass, exposure]);
   useEffect(() => () => { rt.dispose(); pass.mat.dispose(); pass.sc.children.forEach(c => (c as THREE.Mesh).geometry.dispose()); }, [rt, pass]);
-  useFrame(({ scene, camera }) => { renderHdr(gl, rt, scene, camera, pass); }, 1);
+  const tm = useRef(true);
+  useFrame(({ scene, camera }) => { applyComposerOverrides(gl, pass.mat, exposure, tm); renderHdr(gl, rt, scene, camera, pass); }, 1);
   return null;
 }

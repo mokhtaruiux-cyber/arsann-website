@@ -8,6 +8,8 @@ import { makeDesertDiveAtmosphere } from './DesertDiveAtmosphere';
 import { makeHorseHalter } from './HorseHalter';
 import { finishOrganicGeometry, makeCharacterEnvironment, makeHorseEyes } from './HeritageCharacterFinish';
 import { scheduler } from '@/lib/engine/scheduler';
+import { overrides, registry } from '@/lib/engine/registry';
+import { readRenderFlags } from '@/lib/renderFlags';
 import { HORSE_PLACEMENT, bakedSurfaceHit, liveSurfaceHit, type BakedSurfaceHits, type SurfaceStats } from '@/lib/scene03/surfaceHits';
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
@@ -161,8 +163,10 @@ export function Scene03HorseCanvas({ diveProgressRef = scene02Progress.ref, heri
     const el = host.current; if (!el) return;
     const coarse = window.matchMedia('(max-width: 820px), (pointer: coarse)').matches;
     // Render the same new characters at a reduced resolution and terrain density on phones.
-    const renderer = new THREE.WebGLRenderer({ antialias: !coarse, alpha: false, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(coarse ? 1 : 1.35, window.devicePixelRatio || 1)); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.15; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+    const rf = readRenderFlags();   // ?desertdpr / ?desertaa experiments (no parameter = production)
+    const renderer = new THREE.WebGLRenderer({ antialias: rf.desertAntialias ?? !coarse, alpha: false, powerPreference: 'high-performance' });
+    const productionRatio = Math.min(coarse ? 1 : 1.35, window.devicePixelRatio || 1);
+    renderer.setPixelRatio(rf.desertDpr ?? productionRatio); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.15; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
     // CSS dimensions must match the camera viewport, independent of the physical rendering resolution.
     Object.assign(renderer.domElement.style, { width: '100%', height: '100%', display: 'block' }); el.appendChild(renderer.domElement);
     const scene = new THREE.Scene(); scene.background = new THREE.Color(0xaec5d4);
@@ -277,11 +281,13 @@ export function Scene03HorseCanvas({ diveProgressRef = scene02Progress.ref, heri
       camera.near = Math.max(.1, desired.y * .001); camera.far = Math.max(950, desired.y * 5); camera.updateProjectionMatrix();
       // Preserve the approved landing's desktop crop while correcting the canvas size for the close-ups.
       // Ease out of the crop before the first Figma close-up, without moving either character.
-      const crop = 1 + (renderer.getPixelRatio() - 1) * smooth((dive - .7) / .3) * (1 - smooth((u - .16) / .22));
+      // The approved landing crop is tied to the production pixel ratio (not the experiment's), so ?desertdpr changes sharpness only, never framing.
+      const crop = 1 + (productionRatio - 1) * smooth((dive - .7) / .3) * (1 - smooth((u - .16) / .22));
       if (crop > 1.001) camera.setViewOffset(el.clientWidth * crop, el.clientHeight * crop, 0, 0, el.clientWidth, el.clientHeight);
       else if (camera.view?.enabled) camera.clearViewOffset();
       sky.position.copy(camera.position); sky.scale.setScalar(camera.far * .8 / 500);
-      fog.density = .0014 / (1 + desired.y / 300); renderer.toneMappingExposure = mix(1.15, 1.55, smooth(desired.y / 1000));
+      fog.density = .0014 / (1 + desired.y / 300); renderer.toneMappingExposure = mix(1.15, 1.55, smooth(desired.y / 1000)) * overrides.desertExposure;
+      scene.fog = overrides.desertFog ? fog : null; sun.castShadow = overrides.desertShadows;   // ARSANN Studio overrides (production defaults: no change)
       atmosphere.update(dive, timeS, label.current, el.clientWidth, el.clientHeight);
       // The loose end vanishes first, then the lead retracts from hand (t=1) toward the halter (t=0).
       tailDissolve.value = smooth((u - .89) / .035);
@@ -291,6 +297,8 @@ export function Scene03HorseCanvas({ diveProgressRef = scene02Progress.ref, heri
       renderer.render(scene, camera);
     };
     const read = () => ({ dive: clamp(diveProgressRef.current), u: clamp(heritageProgressRef?.current ?? (standalone ? 0 : scene03Progress.ref.current)), car: standalone ? 0 : clamp(scene04Progress.ref.current) });
+    const offRegistry = registry.register({ id: 'desert', label: 'Desert / dive / heritage (three.js renderer)', renderer, camera: () => camera,
+      info: () => ({ drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, programs: renderer.info.programs?.length ?? 0, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, pixelRatio: renderer.getPixelRatio(), canvas: `${renderer.domElement.width}x${renderer.domElement.height}`, actorsReady: ready }) });
     let offFrame = () => {};
     if (scheduler.legacy) {   // ?scheduler=legacy: the previous independent loop, rendering every frame
       const frame = (now: number) => { raf = requestAnimationFrame(frame); const { dive, u, car } = read(); if (!standalone && (dive <= 0 || car >= .08)) return; if (!ready && !loading) void load(); draw(dive, u, (now - startedAt) / 1000); };
@@ -302,12 +310,12 @@ export function Scene03HorseCanvas({ diveProgressRef = scene02Progress.ref, heri
         const { dive, u, car } = read(); if (!standalone && (dive <= 0 || car >= .08)) { scheduler.markSkip('desert'); return; }
         if (!ready && !loading) void load();
         const ambientActive = dive < .69;   // DesertDiveAtmosphere: arcs visible below .69, cloud sheet below .65
-        const sig = `${dive}|${u}|${el.clientWidth}x${el.clientHeight}|${ready}|${ambientActive ? f.ambient : ''}`;
+        const sig = `${dive}|${u}|${el.clientWidth}x${el.clientHeight}|${ready}|${overrides.version}|${ambientActive ? f.ambient : ''}`;
         if (!dirty && sig === lastSig) { scheduler.markSkip('desert'); return; }
         lastSig = sig; dirty = false; draw(dive, u, f.ambient); scheduler.markRender('desert');
       }, 20, 'desert');
     }
-    return () => { dead = true; offFrame(); delete el.dataset.glbReady; ro.disconnect(); cancelAnimationFrame(raf); renderer.dispose(); ground.geometry.dispose(); (ground.material as THREE.Material).dispose(); textures.forEach(t => t.dispose()); leatherMaps?.map.dispose(); leatherMaps?.bump.dispose(); eyeTexture?.dispose(); characterEnvironment.dispose(); scene.traverse(o => { const mesh = o as THREE.Mesh; if (mesh !== ground) mesh.geometry?.dispose(); mesh.customDepthMaterial?.dispose(); const ms = Array.isArray(mesh.material) ? mesh.material : [mesh.material]; ms.forEach(m => m?.dispose()); }); renderer.domElement.remove(); };
+    return () => { dead = true; offFrame(); offRegistry(); delete el.dataset.glbReady; ro.disconnect(); cancelAnimationFrame(raf); renderer.dispose(); ground.geometry.dispose(); (ground.material as THREE.Material).dispose(); textures.forEach(t => t.dispose()); leatherMaps?.map.dispose(); leatherMaps?.bump.dispose(); eyeTexture?.dispose(); characterEnvironment.dispose(); scene.traverse(o => { const mesh = o as THREE.Mesh; if (mesh !== ground) mesh.geometry?.dispose(); mesh.customDepthMaterial?.dispose(); const ms = Array.isArray(mesh.material) ? mesh.material : [mesh.material]; ms.forEach(m => m?.dispose()); }); renderer.domElement.remove(); };
   }, [diveProgressRef, heritageProgressRef, standalone]);
   return <div style={{ position: 'absolute', inset: 0 }} aria-hidden="true">
     <div ref={host} className="s03-horse-canvas" style={{ position: 'absolute', inset: 0 }} />
