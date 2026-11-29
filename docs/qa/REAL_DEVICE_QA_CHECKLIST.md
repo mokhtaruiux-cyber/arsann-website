@@ -16,6 +16,28 @@ Use this on physical devices. Browser emulation and automated Chromium runs do *
    - iPhone: Mac Safari → Develop → [device] → the page → Timelines (JavaScript & Events, Rendering Frames).
    - Android: Chrome on the computer → `chrome://inspect` → Performance panel.
 
+## Local network preview (no deployment)
+
+The engineer runs this on the Mac that holds the repository. The phone opens the printed address over the same Wi-Fi.
+
+```bash
+scripts/preview-lan.sh
+```
+
+- It builds the static export with production settings (ARSANN Studio excluded), unless that build already exists (`REBUILD=1` forces a rebuild). Then it serves the export under `/arsann-website`, the same way GitHub Pages does.
+- It prints three addresses:
+  - English: `http://<mac-ip>:3191/arsann-website/en/`
+  - Arabic: `http://<mac-ip>:3191/arsann-website/ar/`
+  - Build ID: `/version.json`. Check this commit against the one under test.
+- Run both routes. Arabic at least covers tests 1, 2.1–2.4, 3.1–3.3 and 5.1–5.2.
+- **Phone side:**
+  - same Wi-Fi network, with no guest network, client isolation or VPN;
+  - `http://` (not https);
+  - clear the site data before a cold run.
+- **Mac side:** allow the macOS firewall prompt for `node` the first time. The Mac must stay awake and on the same network.
+- The local server is not a CDN. Compare first-load timings with each other, and not with GitHub Pages. Rendering, scrolling, viewport and rotation behaviour are representative.
+- **Studio build for inspection only:** `STUDIO=1 scripts/preview-lan.sh lan-studio 3192`. Never use it for sign-off or timing.
+
 ## Tests
 
 Mark each as **PASS** or **FAIL** and add a note. "Story position" means the scene you are in, e.g. "clouds over the globe" or "horse close-up".
