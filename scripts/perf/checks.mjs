@@ -73,10 +73,11 @@ for (const check of checks) {
     const { ctx, page } = await open({ viewport: { width: 1440, height: 900 } }, { instrument: false }); await ready(page); await page.evaluate(() => window.__scrollToTotal(0.1)); await page.waitForTimeout(2500);
     const has = await page.evaluate(() => typeof window.__arsann?.progress === 'function');
     if (!has) { out({ check, error: 'no window.__arsann.progress()' }); await ctx.close(); continue; }
-    const r = await page.evaluate(() => new Promise(res => { const p0 = window.__arsann.progress(); const t0 = performance.now(); const log = []; window.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true })); document.documentElement.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true }));
-      const f = () => { log.push([performance.now() - t0, window.__arsann.progress() - p0]); if (performance.now() - t0 < 2500) requestAnimationFrame(f); else res(log); }; requestAnimationFrame(f); }));
+    await page.mouse.move(720, 450); await page.evaluate(() => { window.__step = { p0: window.__arsann.progress(), log: [], tw: null }; addEventListener('wheel', e => { if (window.__step.tw === null) { window.__step.tw = performance.now(); window.__step.ts = e.timeStamp; } }, { capture: true, passive: true }); const f = () => { const s = window.__step; s.log.push([performance.now(), window.__arsann.progress() - s.p0]); if (s.log.length < 240) requestAnimationFrame(f); }; requestAnimationFrame(f); });
+    for (let k = 0; k < 3; k++) { await page.mouse.wheel(0, 100); await page.waitForTimeout(16); } await page.waitForTimeout(4200);
+    const r = await page.evaluate(() => { const s = window.__step; return s.log.filter(([t]) => t >= s.tw).map(([t, v]) => [t - s.tw, v]); }); const skew = await page.evaluate(() => Math.round(window.__step.tw - window.__step.ts));
     const fin = r[r.length - 1][1]; const tAt = q => { const x = r.find(([, v]) => Math.abs(v) >= Math.abs(fin) * q); return x ? Math.round(x[0]) : null; };
-    out({ check, finalDelta: +fin.toFixed(5), t10: tAt(0.1), t50: tAt(0.5), t95: tAt(0.95), t99: tAt(0.99) }); await ctx.close();
+    out({ check, input: "3 real wheel notches x 100px (CDP)", eventTimestampSkewMs: skew, finalDelta: +fin.toFixed(5), t10: tAt(0.1), t50: tAt(0.5), t95: tAt(0.95), t99: tAt(0.99) }); await ctx.close();
   }
 }
 await browser.close();
