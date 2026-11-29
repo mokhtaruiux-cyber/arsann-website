@@ -1,0 +1,852 @@
+{
+ "url": "https://mokhtaruiux-cyber.github.io/arsann-website/en/?tier=high",
+ "profile": "desk2x",
+ "readyWallMs": 3864,
+ "errors": [
+  "error: Failed to load resource: the server responded with a status of 404 ()",
+  "warning: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+  "warning: The resource https://mokhtaruiux-cyber.github.io/fonts/GeneralSans-Regular.otf was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has ",
+  "warning: The resource https://mokhtaruiux-cyber.github.io/fonts/GeneralSans-Medium.otf was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has a"
+ ],
+ "load": {
+  "ttfb": 261,
+  "fcp": 572,
+  "lcp": {
+   "at": 2632,
+   "el": "s01-poster",
+   "size": 1440000
+  },
+  "domInteractive": 558,
+  "loadEvent": 2589,
+  "marks": {
+   "loaderSeen": 559,
+   "pinSpacer": 1098,
+   "shell": 1626,
+   "earthReady": 2768,
+   "loaderGone": 3853
+  },
+  "kbBeforeEarthReady": 2508,
+  "reqBeforeEarthReady": 30,
+  "cls": 0.0003,
+  "clsEntries": [
+   {
+    "at": 1047,
+    "v": 0.0003,
+    "src": [
+     "#text",
+     "#text",
+     "#text"
+    ]
+   }
+  ],
+  "heights": [
+   {
+    "at": 287,
+    "h": 1117,
+    "sy": 0,
+    "pins": 0
+   },
+   {
+    "at": 1098,
+    "h": 24686,
+    "sy": 0,
+    "pins": 1
+   }
+  ],
+  "reconTimings": {
+   "tex_low_ms": 1082,
+   "bake_low_ms": 3,
+   "firstAssetsMs": 1085,
+   "compileMs": 52
+  },
+  "recon": {
+   "calls": 6,
+   "triangles": 52224,
+   "geometries": 7,
+   "textures": 7,
+   "programs": 16,
+   "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2 Pro, Unspecified Version)",
+   "tier": "high",
+   "quality": "low"
+  },
+  "contexts": [
+   {
+    "id": 0,
+    "at": 1173,
+    "cls": "",
+    "aa": true
+   }
+  ],
+  "gpuMemMB": {
+   "tex0": 104.2,
+   "rb0": 382.9,
+   "liveTextures": 9
+  },
+  "shader": {
+   "links": 17,
+   "stalls": 7,
+   "stallMs": 48
+  },
+  "commits": 19,
+  "longTasksDuringLoad": [
+   114
+  ],
+  "viewport": {
+   "iw": 1728,
+   "ih": 1117,
+   "dpr": 2,
+   "stageH": 1117,
+   "canvases": [
+    {
+     "cls": "",
+     "w": 3456,
+     "h": 2234,
+     "cssW": 1728,
+     "cssH": 1117
+    }
+   ]
+  },
+  "metrics": {
+   "heapMB": 9.9,
+   "heapTotalMB": 11.1,
+   "nodes": 306,
+   "listeners": 392,
+   "layouts": 146,
+   "styleRecalcs": 277,
+   "layoutMs": 37,
+   "styleMs": 29,
+   "scriptMs": 439,
+   "taskMs": 857
+  }
+ },
+ "phases": {
+  "idle": {
+   "wallMs": 3002,
+   "all": {
+    "n": 181,
+    "avg": 16.6,
+    "p50": 16.7,
+    "p95": 17.7,
+    "p99": 18.5,
+    "max": 18.5,
+    "over25": 0,
+    "over34": 0,
+    "over50": 0,
+    "rafPerFrame": 3.07,
+    "ctxs": {
+     "0": {
+      "activeFrames": 181,
+      "drawsPerFrame": 7,
+      "trisPerFrame": 52226
+     }
+    },
+    "unpinnedFrames": 0,
+    "maxDrift": 0
+   },
+   "bands": {
+    "S1 earth": {
+     "n": 181,
+     "avg": 16.6,
+     "p95": 17.7,
+     "p99": 18.5,
+     "max": 18.5,
+     "over34": 0,
+     "ctxs": {
+      "0": {
+       "activeFrames": 181,
+       "drawsPerFrame": 7,
+       "trisPerFrame": 52226
+      }
+     }
+    }
+   },
+   "longTasks": [],
+   "loafTop": [],
+   "shaderStalls": null,
+   "reactCommits": 0,
+   "gpuMemMB": {
+    "tex0": 104.2,
+    "rb0": 382.9,
+    "liveTextures": 9
+   },
+   "layoutsDelta": 0,
+   "styleDelta": 0,
+   "layoutMsDelta": 0,
+   "styleMsDelta": 0,
+   "scriptMsDelta": 139,
+   "heapMB": [
+    9.9,
+    10
+   ]
+  },
+  "forward": {
+   "wallMs": 90463,
+   "all": {
+    "n": 5369,
+    "avg": 16.8,
+    "p50": 16.7,
+    "p95": 18.4,
+    "p99": 19.1,
+    "max": 690.3,
+    "over25": 4,
+    "over34": 3,
+    "over50": 3,
+    "rafPerFrame": 3.33,
+    "ctxs": {
+     "0": {
+      "activeFrames": 1797,
+      "drawsPerFrame": 30,
+      "trisPerFrame": 65128
+     },
+     "1": {
+      "activeFrames": 1902,
+      "drawsPerFrame": 55,
+      "trisPerFrame": 296978
+     }
+    },
+    "unpinnedFrames": 0,
+    "maxDrift": 0
+   },
+   "bands": {
+    "S1 earth": {
+     "n": 1752,
+     "avg": 17.1,
+     "p95": 18.8,
+     "p99": 19.6,
+     "max": 690.3,
+     "over34": 2,
+     "ctxs": {
+      "0": {
+       "activeFrames": 1752,
+       "drawsPerFrame": 29,
+       "trisPerFrame": 64648
+      },
+      "1": {
+       "activeFrames": 1,
+       "drawsPerFrame": 42,
+       "trisPerFrame": 504
+      }
+     }
+    },
+    "S2 dive": {
+     "n": 645,
+     "avg": 17.1,
+     "p95": 17.9,
+     "p99": 18.7,
+     "max": 297.6,
+     "over34": 1,
+     "ctxs": {
+      "0": {
+       "activeFrames": 45,
+       "drawsPerFrame": 66,
+       "trisPerFrame": 83816
+      },
+      "1": {
+       "activeFrames": 638,
+       "drawsPerFrame": 66,
+       "trisPerFrame": 305283
+      }
+     }
+    },
+    "S3 heritage": {
+     "n": 1117,
+     "avg": 16.7,
+     "p95": 18.1,
+     "p99": 18.7,
+     "max": 23.4,
+     "over34": 0,
+     "ctxs": {
+      "1": {
+       "activeFrames": 1117,
+       "drawsPerFrame": 51,
+       "trisPerFrame": 294042
+      }
+     }
+    },
+    "S4 car": {
+     "n": 1855,
+     "avg": 16.7,
+     "p95": 18.1,
+     "p99": 18.9,
+     "max": 20.3,
+     "over34": 0,
+     "ctxs": {
+      "1": {
+       "activeFrames": 146,
+       "drawsPerFrame": 41,
+       "trisPerFrame": 285187
+      }
+     }
+    }
+   },
+   "longTasks": [
+    "88ms@P0.18",
+    "675ms@P0.24",
+    "298ms@P0.33"
+   ],
+   "loafTop": [
+    {
+     "at": 30227,
+     "ms": 690,
+     "block": 626,
+     "render": 1,
+     "sy": 5596,
+     "scripts": [
+      {
+       "ms": 675,
+       "inv": "Promise.resolve",
+       "fn": "",
+       "src": "3-4nd3_0hhhru.js:350768",
+       "fl": 0
+      }
+     ]
+    },
+    {
+     "at": 39446,
+     "ms": 312,
+     "block": 248,
+     "render": 298,
+     "sy": 7892,
+     "scripts": [
+      {
+       "ms": 294,
+       "inv": "FrameRequestCallback",
+       "fn": "ew",
+       "src": "3s7apkim1g0pj.js:69151",
+       "fl": 0
+      }
+     ]
+    },
+    {
+     "at": 25695,
+     "ms": 97,
+     "block": 40,
+     "render": 1,
+     "sy": 4360,
+     "scripts": [
+      {
+       "ms": 5,
+       "inv": "MessagePort.onmessage",
+       "fn": "z",
+       "src": "092r-mewpaf3q.js:225801",
+       "fl": 0
+      },
+      {
+       "ms": 89,
+       "inv": "MessagePort.onmessage",
+       "fn": "z",
+       "src": "092r-mewpaf3q.js:225801",
+       "fl": 1
+      }
+     ]
+    }
+   ],
+   "shaderStalls": {
+    "n": 17,
+    "ms": 131,
+    "worst": [
+     {
+      "at": 25734,
+      "ms": 14.8,
+      "fn": "getProgramInfoLog",
+      "ctx": 1,
+      "sy": 4329
+     },
+     {
+      "at": 39701,
+      "ms": 13.5,
+      "fn": "getProgramInfoLog",
+      "ctx": 1,
+      "sy": 7849
+     },
+     {
+      "at": 39482,
+      "ms": 12.9,
+      "fn": "getProgramInfoLog",
+      "ctx": 1,
+      "sy": 7849
+     },
+     {
+      "at": 10312,
+      "ms": 12.3,
+      "fn": "getProgramInfoLog",
+      "ctx": 0,
+      "sy": 180
+     }
+    ]
+   },
+   "reactCommits": 8,
+   "gpuMemMB": {
+    "tex0": 159.6,
+    "tex1": 92.2,
+    "rb0": 382.9,
+    "liveTextures": 24
+   },
+   "layoutsDelta": 172,
+   "styleDelta": 4685,
+   "layoutMsDelta": 35,
+   "styleMsDelta": 931,
+   "scriptMsDelta": 5781,
+   "heapMB": [
+    9.9,
+    15.5
+   ]
+  },
+  "reverse": {
+   "wallMs": 82970,
+   "all": {
+    "n": 4967,
+    "avg": 16.7,
+    "p50": 16.7,
+    "p95": 18.6,
+    "p99": 19.6,
+    "max": 162.1,
+    "over25": 2,
+    "over34": 2,
+    "over50": 2,
+    "rafPerFrame": 3.53,
+    "ctxs": {
+     "0": {
+      "activeFrames": 1892,
+      "drawsPerFrame": 29,
+      "trisPerFrame": 64447
+     },
+     "1": {
+      "activeFrames": 1894,
+      "drawsPerFrame": 55,
+      "trisPerFrame": 297161
+     }
+    },
+    "unpinnedFrames": 0,
+    "maxDrift": 0
+   },
+   "bands": {
+    "S4 car": {
+     "n": 1343,
+     "avg": 16.7,
+     "p95": 18.2,
+     "p99": 19.1,
+     "max": 64.9,
+     "over34": 1,
+     "ctxs": {
+      "1": {
+       "activeFrames": 127,
+       "drawsPerFrame": 41,
+       "trisPerFrame": 285158
+      }
+     }
+    },
+    "S3 heritage": {
+     "n": 1117,
+     "avg": 16.7,
+     "p95": 19.1,
+     "p99": 19.6,
+     "max": 20,
+     "over34": 0,
+     "ctxs": {
+      "1": {
+       "activeFrames": 1117,
+       "drawsPerFrame": 51,
+       "trisPerFrame": 293866
+      }
+     }
+    },
+    "S2 dive": {
+     "n": 644,
+     "avg": 16.9,
+     "p95": 19.3,
+     "p99": 21.1,
+     "max": 162.1,
+     "over34": 1,
+     "ctxs": {
+      "0": {
+       "activeFrames": 29,
+       "drawsPerFrame": 66,
+       "trisPerFrame": 83816
+      },
+      "1": {
+       "activeFrames": 644,
+       "drawsPerFrame": 66,
+       "trisPerFrame": 305146
+      }
+     }
+    },
+    "S1 earth": {
+     "n": 1863,
+     "avg": 16.7,
+     "p95": 17.9,
+     "p99": 18.5,
+     "max": 21.1,
+     "over34": 0,
+     "ctxs": {
+      "0": {
+       "activeFrames": 1863,
+       "drawsPerFrame": 29,
+       "trisPerFrame": 64145
+      },
+      "1": {
+       "activeFrames": 6,
+       "drawsPerFrame": 71,
+       "trisPerFrame": 307672
+      }
+     }
+    }
+   },
+   "longTasks": [],
+   "loafTop": [
+    {
+     "at": 151590,
+     "ms": 162,
+     "block": 0,
+     "render": 2,
+     "sy": 7900,
+     "scripts": []
+    },
+    {
+     "at": 120574,
+     "ms": 65,
+     "block": 0,
+     "render": 1,
+     "sy": 16291,
+     "scripts": []
+    }
+   ],
+   "shaderStalls": null,
+   "reactCommits": 3,
+   "gpuMemMB": {
+    "tex0": 159.6,
+    "tex1": 92.2,
+    "rb0": 382.9,
+    "liveTextures": 24
+   },
+   "layoutsDelta": 153,
+   "styleDelta": 4579,
+   "layoutMsDelta": 41,
+   "styleMsDelta": 1068,
+   "scriptMsDelta": 6548,
+   "heapMB": [
+    14,
+    15.4
+   ]
+  },
+  "rapid": {
+   "wallMs": 8458,
+   "all": {
+    "n": 508,
+    "avg": 16.6,
+    "p50": 16.6,
+    "p95": 19.2,
+    "p99": 19.8,
+    "max": 20.8,
+    "over25": 0,
+    "over34": 0,
+    "over50": 0,
+    "rafPerFrame": 3.57,
+    "ctxs": {
+     "0": {
+      "activeFrames": 251,
+      "drawsPerFrame": 24,
+      "trisPerFrame": 61538
+     },
+     "1": {
+      "activeFrames": 260,
+      "drawsPerFrame": 52,
+      "trisPerFrame": 294151
+     }
+    },
+    "unpinnedFrames": 0,
+    "maxDrift": 0
+   },
+   "bands": {
+    "S1 earth": {
+     "n": 248,
+     "avg": 16.6,
+     "p95": 18.5,
+     "p99": 19.7,
+     "max": 19.9,
+     "over34": 0,
+     "ctxs": {
+      "0": {
+       "activeFrames": 242,
+       "drawsPerFrame": 22,
+       "trisPerFrame": 60710
+      },
+      "1": {
+       "activeFrames": 6,
+       "drawsPerFrame": 71,
+       "trisPerFrame": 307672
+      }
+     }
+    },
+    "S2 dive": {
+     "n": 65,
+     "avg": 16.6,
+     "p95": 19.6,
+     "p99": 20.8,
+     "max": 20.8,
+     "over34": 0,
+     "ctxs": {
+      "0": {
+       "activeFrames": 9,
+       "drawsPerFrame": 66,
+       "trisPerFrame": 83816
+      },
+      "1": {
+       "activeFrames": 59,
+       "drawsPerFrame": 66,
+       "trisPerFrame": 304995
+      }
+     }
+    },
+    "S3 heritage": {
+     "n": 120,
+     "avg": 16.7,
+     "p95": 19.6,
+     "p99": 19.8,
+     "max": 20,
+     "over34": 0,
+     "ctxs": {
+      "1": {
+       "activeFrames": 120,
+       "drawsPerFrame": 50,
+       "trisPerFrame": 293734
+      }
+     }
+    },
+    "S4 car": {
+     "n": 75,
+     "avg": 16.6,
+     "p95": 19.1,
+     "p99": 19.9,
+     "max": 19.9,
+     "over34": 0,
+     "ctxs": {
+      "1": {
+       "activeFrames": 75,
+       "drawsPerFrame": 41,
+       "trisPerFrame": 285207
+      }
+     }
+    }
+   },
+   "longTasks": [],
+   "loafTop": [],
+   "shaderStalls": null,
+   "reactCommits": 6,
+   "gpuMemMB": {
+    "tex0": 159.6,
+    "tex1": 92.2,
+    "rb0": 382.9,
+    "liveTextures": 24
+   },
+   "layoutsDelta": 279,
+   "styleDelta": 874,
+   "layoutMsDelta": 60,
+   "styleMsDelta": 163,
+   "scriptMsDelta": 684,
+   "heapMB": [
+    14,
+    14.1
+   ]
+  },
+  "jump": {
+   "wallMs": 6526,
+   "all": {
+    "n": 393,
+    "avg": 16.6,
+    "p50": 16.7,
+    "p95": 18.2,
+    "p99": 19.2,
+    "max": 23.2,
+    "over25": 0,
+    "over34": 0,
+    "over50": 0,
+    "rafPerFrame": 3.81,
+    "ctxs": {
+     "0": {
+      "activeFrames": 229,
+      "drawsPerFrame": 26,
+      "trisPerFrame": 62984
+     },
+     "1": {
+      "activeFrames": 92,
+      "drawsPerFrame": 54,
+      "trisPerFrame": 292917
+     }
+    },
+    "unpinnedFrames": 0,
+    "maxDrift": 0
+   },
+   "bands": {
+    "S1 earth": {
+     "n": 237,
+     "avg": 16.6,
+     "p95": 17.7,
+     "p99": 18.5,
+     "max": 23.2,
+     "over34": 0,
+     "ctxs": {
+      "0": {
+       "activeFrames": 219,
+       "drawsPerFrame": 26,
+       "trisPerFrame": 62754
+      },
+      "1": {
+       "activeFrames": 12,
+       "drawsPerFrame": 60,
+       "trisPerFrame": 300680
+      }
+     }
+    },
+    "S4 car": {
+     "n": 78,
+     "avg": 16.5,
+     "p95": 17.7,
+     "p99": 18.2,
+     "max": 18.2,
+     "over34": 0,
+     "ctxs": {
+      "0": {
+       "activeFrames": 4,
+       "drawsPerFrame": 37,
+       "trisPerFrame": 68021
+      },
+      "1": {
+       "activeFrames": 6,
+       "drawsPerFrame": 54,
+       "trisPerFrame": 295036
+      }
+     }
+    },
+    "S3 heritage": {
+     "n": 78,
+     "avg": 16.7,
+     "p95": 19.2,
+     "p99": 20.2,
+     "max": 20.2,
+     "over34": 0,
+     "ctxs": {
+      "0": {
+       "activeFrames": 6,
+       "drawsPerFrame": 36,
+       "trisPerFrame": 68020
+      },
+      "1": {
+       "activeFrames": 74,
+       "drawsPerFrame": 53,
+       "trisPerFrame": 291486
+      }
+     }
+    }
+   },
+   "longTasks": [],
+   "loafTop": [],
+   "shaderStalls": null,
+   "reactCommits": 12,
+   "gpuMemMB": {
+    "tex0": 159.6,
+    "tex1": 92.2,
+    "rb0": 382.9,
+    "liveTextures": 24
+   },
+   "layoutsDelta": 179,
+   "styleDelta": 423,
+   "layoutMsDelta": 29,
+   "styleMsDelta": 83,
+   "scriptMsDelta": 431,
+   "heapMB": [
+    14,
+    14.1
+   ]
+  }
+ },
+ "memory": {
+  "before": {
+   "heapMB": 14.1,
+   "heapTotalMB": 15.3,
+   "nodes": 354,
+   "listeners": 395,
+   "layouts": 929,
+   "styleRecalcs": 10838,
+   "layoutMs": 202,
+   "styleMs": 2274,
+   "scriptMs": 14025,
+   "taskMs": 25916
+  },
+  "after": {
+   "heapMB": 13.6,
+   "heapTotalMB": 15.1,
+   "nodes": 354,
+   "listeners": 395,
+   "layouts": 1402,
+   "styleRecalcs": 11982,
+   "layoutMs": 279,
+   "styleMs": 2487,
+   "scriptMs": 15160,
+   "taskMs": 28173
+  },
+  "gpuBefore": {
+   "tex0": 159.6,
+   "tex1": 92.2,
+   "rb0": 382.9,
+   "liveTextures": 24
+  },
+  "gpuAfter": {
+   "tex0": 159.6,
+   "tex1": 92.2,
+   "rb0": 382.9,
+   "liveTextures": 24
+  },
+  "contexts": 2
+ },
+ "waterfall": [
+  "265-894ms 45KB /arsann-website/_next/static/chunks/0vdmyjwe8edlw.js",
+  "265-926ms 71KB /arsann-website/_next/static/chunks/092r-mewpaf3q.js",
+  "265-1038ms 41KB /arsann-website/_next/static/chunks/2nz84d-23-ciz.js",
+  "265-823ms 569KB /arsann-website/models/scene01/v3/scene01_origin.notex.glb",
+  "265-879ms 81KB /arsann-website/_next/static/chunks/1klrcta1pnvrg.js",
+  "265-992ms 182KB /arsann-website/_next/static/chunks/3-4nd3_0hhhru.js",
+  "265-1028ms 49KB /arsann-website/_next/static/chunks/247erbiww94jv.js",
+  "1103-1289ms 46KB /arsann-website/_next/static/chunks/3qlfe_osxlt6_.js",
+  "1601-2184ms 612KB /arsann-website/textures/scene01/day_global_4096.etc1s.ktx2",
+  "1601-2341ms 329KB /arsann-website/textures/scene01/night_global_4096.etc1s.ktx2",
+  "2189-2555ms 239KB /arsann-website/basis/basis_transcoder.wasm",
+  "2681-4642ms 3907KB /arsann-website/textures/scene01/day_global_4096.ktx2",
+  "2681-5115ms 2244KB /arsann-website/textures/scene01/night_global_4096.ktx2"
+ ],
+ "totalTransferKB": 8662,
+ "rafKinds": [
+  [
+   "function t(e){var i,s,v,_,y=u()-p,w=!0===e;if((y>h",
+   12881
+  ],
+  [
+   "function t(){return n2&&requestAnimationFrame(t)}",
+   12880
+  ],
+  [
+   "t=>{let r;ep=requestAnimationFrame(ew);let n=w(e.c",
+   11409
+  ],
+  [
+   "function e2(e){for(let n of(a=requestAnimationFram",
+   5163
+  ],
+  [
+   "()=>{if(u=0,!l||!h)return;let e=Math.min(173,Math.",
+   2045
+  ],
+  [
+   "() => {\n              if (aborted)\n               ",
+   191
+  ],
+  [
+   "function(t){if(2===t||!nQ&&!nq){ov.isUpdating=!0,n",
+   144
+  ],
+  [
+   "function m(t){var o,h=t-s;for(o=0;o<i;o+=1)e[o].an",
+   119
+  ]
+ ]
+}

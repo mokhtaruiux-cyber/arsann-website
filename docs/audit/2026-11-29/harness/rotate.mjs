@@ -1,0 +1,10 @@
+import { chromium } from '@playwright/test';
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--ignore-gpu-blocklist'] });
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }); const page = await ctx.newPage();
+await page.goto('https://mokhtaruiux-cyber.github.io/arsann-website/en/'); await page.waitForFunction(() => !document.querySelector('.arsann-loader') && window.__scrollToTotal, null, { timeout: 90000 });
+const P = () => page.evaluate(() => ({ P: +(scrollY / (document.documentElement.scrollHeight - innerHeight)).toFixed(3), sy: Math.round(scrollY), max: document.documentElement.scrollHeight - innerHeight, ih: innerHeight }));
+await page.evaluate(() => window.__scrollToTotal(0.2)); await page.waitForTimeout(1500); const a = await P();
+await page.setViewportSize({ width: 844, height: 390 }); await page.waitForTimeout(1500); const b = await P();
+await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(1500); const c = await P();
+console.log(JSON.stringify({ portrait: a, afterRotateToLandscape: b, afterRotateBack: c }));
+await browser.close();
