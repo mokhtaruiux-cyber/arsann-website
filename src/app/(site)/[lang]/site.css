@@ -8,7 +8,10 @@
 /* ARSANN Scene 01 — layout. Brand tokens come from globals.css (Brand Guidelines V1.0).
    TEMPORARY TYPOGRAPHY: General Sans and 29LT Zarid Slab are not bundled (files/licence pending) — system stacks stand in and are flagged on screen. */
 :root{
-  --m: clamp(20px, 6.25vw, 120px);
+  --m: max(clamp(20px, 6.25vw, 120px), env(safe-area-inset-left), env(safe-area-inset-right));   /* landscape phones: never under the notch (viewport-fit=cover) */
+  /* Height difference between the large and the small viewport (mobile browser toolbars). The canvas fills 100lvh (no uncovered strip when the toolbars collapse);
+     bottom-anchored copy and UI are lifted by this gap so they stay inside the always-visible 100svh area. 0 on desktop. */
+  --vh-gap: 0px;
   --f-en: "General Sans", "Helvetica Neue", "Avenir Next", ui-sans-serif, system-ui, sans-serif;
   --f-ar: "Zarid Sans AL", "General Sans", "Geeza Pro", "Noto Naskh Arabic", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
 }
@@ -36,6 +39,7 @@ a{ color:inherit; }
 .s01-skip:focus{ top:12px; }
 
 /* stage */
+@supports (height: 100lvh){ :root{ --vh-gap: calc(100lvh - 100svh); } }
 /* Fixed from the first paint (ARS-008): no pin switching to position:fixed after scrolling starts. Full-bleed: the large viewport height (ARS-007). */
 .s01-stage{ position:fixed; top:0; left:0; width:100%; height:100vh; height:100lvh; overflow:hidden; background:var(--arsann-charcoal); }
 /* The scroll length (ScrollController sets --len in vh units of the small viewport). */
@@ -58,7 +62,7 @@ html:has(.s01-root), html:has(.s01-root) body{ overscroll-behavior-y:none; }   /
 .s01-scrim[data-scrim="top"]{ background:linear-gradient(to bottom, rgba(var(--scrim),.84) 0, rgba(var(--scrim),.72) 68px, rgba(var(--scrim),0) 156px); }
 
 /* copy blocks: all stacked, cross-faded by the timeline */
-.s01-block{ position:absolute; bottom:max(13vh, 96px); inset-inline-start:var(--m); width:min(1000px, 52.08vw); visibility:hidden; opacity:0; display:flex; flex-direction:column; gap:clamp(12px,1.2vw,24px); }
+.s01-block{ position:absolute; bottom:calc(max(13svh, 96px) + var(--vh-gap)); inset-inline-start:var(--m); width:min(1000px, 52.08vw); visibility:hidden; opacity:0; display:flex; flex-direction:column; gap:clamp(12px,1.2vw,24px); }
 .s01-block[data-narrow="true"]{ width:min(520px, 40vw); }
 .s01-block[data-state="0"]{ visibility:visible; opacity:1; }
 .s01-word-mask{ display:inline-block; overflow:clip; overflow-clip-margin:.16em; }
@@ -81,7 +85,7 @@ html[dir="rtl"] .s01-block[data-zone="safe"]{ inset-inline-start:auto; left:var(
 .s01-body{ max-width:34em; }
 .s01-eyebrow{ margin-bottom:4px; }
 .s01-note{ margin:6px 0 0; color:var(--arsann-light-gold); text-transform:none; letter-spacing:0; opacity:.85; }
-.s01-cue{ position:absolute; bottom:clamp(30px, 4.45vh, 48px); left:50%; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:10px; visibility:hidden; opacity:0; }
+.s01-cue{ position:absolute; bottom:calc(clamp(30px, 4.45svh, 48px) + var(--vh-gap)); left:50%; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:10px; visibility:hidden; opacity:0; }
 .s01-cue[data-cue="scroll"]{ visibility:visible; opacity:1; }
 .s01-cue .t-caption{ text-transform:none; letter-spacing:0; }
 .s01-cue i{ display:block; width:1px; height:clamp(28px, 4.5vh, 48px); background:linear-gradient(var(--arsann-light-gold), transparent); }
@@ -113,7 +117,7 @@ html[dir="rtl"] .s01-block[data-zone="safe"]{ inset-inline-start:auto; left:var(
 .s01-menu-note{ color:var(--arsann-light-gold); font-size:14px; margin:0; }
 
 /* progress */
-.s01-progress{ position:absolute; z-index:40; inset-inline-end:var(--m); bottom:max(36px, env(safe-area-inset-bottom)); display:flex; flex-direction:row; align-items:center; gap:6px; }
+.s01-progress{ position:absolute; z-index:40; inset-inline-end:var(--m); bottom:calc(max(36px, env(safe-area-inset-bottom)) + var(--vh-gap)); display:flex; flex-direction:row; align-items:center; gap:6px; }
 .s01-progress-num{ font-size:13px; letter-spacing:.08em; color:var(--arsann-stone); font-weight:500; margin-inline-end:4px; }
 .s01-ticks{ display:flex; flex-direction:row; }
 .s01-ticks button{ width:32px; height:44px; padding:0 4px; background:transparent; border:0; cursor:pointer; display:grid; place-items:center; }
@@ -150,11 +154,11 @@ html[dir="rtl"] .s01-block[data-zone="safe"]{ inset-inline-start:auto; left:var(
   .s01-block, .s01-block[data-narrow="true"]{ width:min(560px, calc(100vw - var(--m) * 2 - 56px)); }
 }
 @media (max-width: 640px){
-  :root{ --m:20px; }
+  :root{ --m:max(20px, env(safe-area-inset-left), env(safe-area-inset-right)); }
   .s01-logo img{ height:36px; }
-  .s01-block, .s01-block[data-narrow="true"]{ width:calc(100vw - 40px - 52px); bottom:calc(env(safe-area-inset-bottom) + 92px); gap:10px; }
+  .s01-block, .s01-block[data-narrow="true"]{ width:calc(100vw - 40px - 52px); bottom:calc(env(safe-area-inset-bottom) + 92px + var(--vh-gap)); gap:10px; }
   html[dir="rtl"] .s01-block[data-zone="safe"]{ left:auto; inset-inline-start:var(--m); width:calc(100vw - 40px - 52px); }
-  .s01-progress{ inset-inline-end:auto; left:50%; transform:translateX(-50%); bottom:max(28px, env(safe-area-inset-bottom)); }
+  .s01-progress{ inset-inline-end:auto; left:50%; transform:translateX(-50%); bottom:calc(max(28px, env(safe-area-inset-bottom)) + var(--vh-gap)); }
   .s01-ticks button{ width:26px; } .s01-ticks i{ width:16px; } .s01-ticks button[data-active="true"] i{ width:32px; }
   .s01-cue{ display:none; }
     .t-display{ font-size:44px; } [dir="rtl"] .t-display{ font-size:48px; }
@@ -186,11 +190,11 @@ html[dir="rtl"] .s01-block[data-zone="safe"]{ inset-inline-start:auto; left:var(
 .s03-horse-canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; will-change:opacity; pointer-events:none; }
 .s03-scrim{ position:absolute; inset:0; opacity:0; background:linear-gradient(to right, rgba(var(--scrim),.78) 0%, rgba(var(--scrim),.5) 34%, rgba(var(--scrim),0) 62%), linear-gradient(to top, rgba(var(--scrim),.7) 0%, rgba(var(--scrim),0) 38%), linear-gradient(to bottom, rgba(var(--scrim),.84) 0, rgba(var(--scrim),.72) 68px, rgba(var(--scrim),0) 156px); }
 [dir="rtl"] .s03-scrim{ background:linear-gradient(to left, rgba(var(--scrim),.78) 0%, rgba(var(--scrim),.5) 34%, rgba(var(--scrim),0) 62%), linear-gradient(to top, rgba(var(--scrim),.7) 0%, rgba(var(--scrim),0) 38%), linear-gradient(to bottom, rgba(var(--scrim),.84) 0, rgba(var(--scrim),.72) 68px, rgba(var(--scrim),0) 156px); }
-.s03-block{ position:absolute; bottom:max(13vh, 96px); inset-inline-start:var(--m); width:min(1000px, 52.08vw); display:flex; flex-direction:column; gap:clamp(12px,1.2vw,24px); will-change:transform,opacity; }
+.s03-block{ position:absolute; bottom:calc(max(13svh, 96px) + var(--vh-gap)); inset-inline-start:var(--m); width:min(1000px, 52.08vw); display:flex; flex-direction:column; gap:clamp(12px,1.2vw,24px); will-change:transform,opacity; }
 .s03-block[data-left="true"]{ inset-inline-start:auto; left:var(--m); }
-.s03-ui{ position:absolute; inset-inline-end:var(--m); bottom:max(36px, env(safe-area-inset-bottom)); display:flex; align-items:center; gap:14px; opacity:0; }
+.s03-ui{ position:absolute; inset-inline-end:var(--m); bottom:calc(max(36px, env(safe-area-inset-bottom)) + var(--vh-gap)); display:flex; align-items:center; gap:14px; opacity:0; }
 .s03-ticks{ display:flex; gap:6px; align-items:center; } .s03-ticks i{ display:block; width:34px; height:2px; background:rgba(var(--edge),.35); transition:width .3s ease, background .3s ease; } .s03-ticks i[data-active="true"]{ width:56px; background:var(--arsann-pearl); }
-@media (max-width:640px){ .s03-block{ width:calc(100% - 2 * var(--m)); bottom:max(15vh, 110px); } .s03-ticks i{ width:20px; } .s03-ticks i[data-active="true"]{ width:34px; } }
+@media (max-width:640px){ .s03-block{ width:calc(100% - 2 * var(--m)); bottom:calc(max(15svh, 110px) + var(--vh-gap)); } .s03-ticks i{ width:20px; } .s03-ticks i[data-active="true"]{ width:34px; } }
 
 /* daylight edit: logo asset is a white 'reverse' lockup -> darken on the light sky */
 html[data-sky="day"] .s01-logo img{ filter:brightness(0) saturate(100%); opacity:.88; }

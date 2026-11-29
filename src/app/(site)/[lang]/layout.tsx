@@ -1,6 +1,6 @@
 import { asset } from '@/lib/asset';
 import { BUILD_SHA } from '@/lib/buildInfo';
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { notFound } from 'next/navigation';
 import { DICT, LANGS, isLang } from '@/content/scene01';
 import '../../globals.css';
@@ -14,6 +14,8 @@ const PHONE_KTX2_PRELOADS = [asset('/textures/scene01/day_global_4096.etc1s.ktx2
 const PRELOAD_KTX2_JS = `(function(){try{var q=new URLSearchParams(location.search),f=q.get('fmt'),c=navigator.connection,slow=!!c&&(!!c.saveData||['slow-2g','2g','3g'].indexOf(c.effectiveType||'')>=0||(c.downlink==null?10:c.downlink)<3),ktx=f?f==='ktx2':!(slow&&q.get('tier')===null);if(!ktx||!matchMedia('(max-aspect-ratio: 4/5)').matches)return;${JSON.stringify(PHONE_KTX2_PRELOADS)}.forEach(function(u){var l=document.createElement('link');l.rel='preload';l.as='fetch';l.href=u;l.crossOrigin='anonymous';l.setAttribute('fetchpriority','low');document.head.appendChild(l)})}catch(e){}})()`;
 /** The live Earth camera zooms in on narrow/short phones (EarthScene portraitZoom); the baked poster is a 390×844 capture, so it is scaled (empirical fit of the live framing at 640–844px heights, measured on the deployed site) before first paint — no size jump when the live canvas takes over. */
 const POSTER_ZOOM_JS = `(function(){function z(){var w=innerWidth,h=innerHeight,v=1;if(w/h<0.8){v=h<=667?Math.max(0.75,0.83+(h-640)*0.00075):h>=844?1.045:0.849+(h-667)*0.00111}document.documentElement.style.setProperty('--pz',v.toFixed(4))}z();addEventListener('resize',z)})()`;
+/** viewport-fit=cover: the cinematic canvas reaches under notches and the home indicator; copy and UI keep clear of them with env(safe-area-inset-*) (ARS-007). Zoom stays allowed. */
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover' };
 export function generateStaticParams() { return LANGS.map(lang => ({ lang })); }
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
   const { lang } = await params; if (!isLang(lang)) return {}; const d = DICT[lang];
