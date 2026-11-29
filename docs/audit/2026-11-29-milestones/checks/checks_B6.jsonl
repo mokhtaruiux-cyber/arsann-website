@@ -1,0 +1,4 @@
+{"tag":"B6","check":"surface","mode":"baked","report":{"mode":"baked","calls":1420,"fallbacks":0,"maxDelta":0,"checked":1420},"console":[]}
+{"tag":"B6","check":"shots","name":"desk","lang":"en","dir":"/private/tmp/claude-501/-Users-mokhtar--claude-spares-spare-sQ4vyw/2f5d8bf6-8360-4115-a596-b92486d639f8/scratchpad/perf/shots_B6/desk_en"}
+{"tag":"B6","check":"shots","name":"desk","lang":"ar","dir":"/private/tmp/claude-501/-Users-mokhtar--claude-spares-spare-sQ4vyw/2f5d8bf6-8360-4115-a596-b92486d639f8/scratchpad/perf/shots_B6/desk_ar"}
+{"tag":"B6","check":"shots","name":"phone","lang":"en","dir":"/private/tmp/claude-501/-Users-mokhtar--claude-spares-spare-sQ4vyw/2f5d8bf6-8360-4115-a596-b92486d639f8/scratchpad/perf/shots_B6/phone_en"}

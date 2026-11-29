@@ -1,0 +1,1 @@
+{"tag":"C3fix","check":"rotate","phone":[{"p0":0.2,"portrait":0.2,"landscape":0,"back":0,"maxDelta":0.2},{"p0":0.5,"portrait":0.5001,"landscape":0,"back":0,"maxDelta":0.5001},{"p0":0.8,"portrait":0.8,"landscape":0,"back":0,"maxDelta":0.8}],"desktop":[{"p0":0.3,"wide":0.3,"narrow800":0,"short700":0,"maxDelta":0.3},{"p0":0.7,"wide":0.7,"narrow800":0,"short700":0,"maxDelta":0.7}]}

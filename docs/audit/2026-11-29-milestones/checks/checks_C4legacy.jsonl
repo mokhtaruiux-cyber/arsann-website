@@ -1,0 +1,2 @@
+{"tag":"C4legacy","check":"step","input":"3 real wheel notches x 100px (CDP)","eventTimestampSkewMs":68,"finalDelta":0.01422,"t10":97,"t50":296,"t95":797,"t99":1113}
+{"tag":"C4legacy","check":"step","input":"3 real wheel notches x 100px (CDP)","eventTimestampSkewMs":30,"finalDelta":0.01422,"t10":117,"t50":300,"t95":784,"t99":1101}

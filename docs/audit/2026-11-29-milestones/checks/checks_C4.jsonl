@@ -1,0 +1,6 @@
+{"tag":"C4","check":"rotate","phone":[{"p0":0.2,"portrait":0.2,"landscape":0.2,"back":0.2,"maxDelta":0},{"p0":0.5,"portrait":0.5001,"landscape":0.5,"back":0.5001,"maxDelta":0.0001},{"p0":0.8,"portrait":0.8,"landscape":0.8,"back":0.8,"maxDelta":0}],"desktop":[{"p0":0.3,"wide":0.3,"narrow800":0.3,"short700":0.3001,"maxDelta":0.0001},{"p0":0.7,"wide":0.7,"narrow800":0.7,"short700":0.7,"maxDelta":0}]}
+{"tag":"C4","check":"step","input":"3 real wheel notches x 100px (CDP)","eventTimestampSkewMs":57,"finalDelta":0.01422,"t10":34,"t50":192,"t95":645,"t99":976}
+{"tag":"C4","check":"step","input":"3 real wheel notches x 100px (CDP)","eventTimestampSkewMs":56,"finalDelta":0.01422,"t10":44,"t50":193,"t95":646,"t99":977}
+{"tag":"C4","check":"shots","name":"desk","lang":"en","dir":"/private/tmp/claude-501/-Users-mokhtar--claude-spares-spare-sQ4vyw/2f5d8bf6-8360-4115-a596-b92486d639f8/scratchpad/perf/shots_C4/desk_en"}
+{"tag":"C4","check":"shots","name":"desk","lang":"ar","dir":"/private/tmp/claude-501/-Users-mokhtar--claude-spares-spare-sQ4vyw/2f5d8bf6-8360-4115-a596-b92486d639f8/scratchpad/perf/shots_C4/desk_ar"}
+{"tag":"C4","check":"shots","name":"phone","lang":"en","dir":"/private/tmp/claude-501/-Users-mokhtar--claude-spares-spare-sQ4vyw/2f5d8bf6-8360-4115-a596-b92486d639f8/scratchpad/perf/shots_C4/phone_en"}
