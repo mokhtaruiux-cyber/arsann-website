@@ -184,6 +184,7 @@ export function Scene03HorseCanvas({ diveProgressRef = scene02Progress.ref, heri
     };
     const actors = new THREE.Group(); scene.add(actors); let ready = false, dead = false, loading = false; let horseRoot: THREE.Group | null = null, manRoot: THREE.Group | null = null; const paths: THREE.Mesh[] = [];
     const reinDissolve = { value: 0 }, tailDissolve = { value: 0 }, reinGold = { value: 1 }; let leatherMaps: { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } | null = null; let eyeTexture: THREE.Texture | null = null;
+    const yieldNow = () => new Promise<void>(r => setTimeout(r, 0));
     const load = async () => {
       if (loading || ready || dead) return; loading = true;
       try {
@@ -193,6 +194,7 @@ export function Scene03HorseCanvas({ diveProgressRef = scene02Progress.ref, heri
         // Keep the handler behind and left of the horse so the close shot reads as horse + hand,
         // not a portrait of the man. The lead terminates at the visible right-hand grip.
         manRoot = m.scene; manRoot.scale.setScalar(1.8); manRoot.position.set(-.72, .9, -2.85); manRoot.rotation.y = Math.PI;
+        await yieldNow();
         for (const [root,kind] of [[horseRoot,'horse'],[manRoot,'man']] as const) root.traverse(o => { const mesh = o as THREE.Mesh; if (!mesh.isMesh) return; mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
           finishOrganicGeometry(mesh.geometry,kind);
           const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]; for (const mat of mats) { const std = mat as THREE.MeshStandardMaterial; if (std.isMeshStandardMaterial) {
@@ -213,9 +215,11 @@ export function Scene03HorseCanvas({ diveProgressRef = scene02Progress.ref, heri
           } } });
         actors.add(horseRoot, manRoot);
         const eyes = makeHorseEyes(horseRoot, characterEnvironment.texture); actors.add(eyes.group); eyeTexture=eyes.map;
+        await yieldNow();
         leatherMaps = leatherTexture();
         const leather = new THREE.MeshPhysicalMaterial({ color: 0x985b38, map: leatherMaps?.map, bumpMap: leatherMaps?.bump, bumpScale: .0012, roughness: .47, metalness: 0, clearcoat: .25, clearcoatRoughness: .33, envMap:characterEnvironment.texture,envMapIntensity:.65 });
         const strapLeather = leather.clone(); strapLeather.color.setHex(0x895639); strapLeather.side = THREE.DoubleSide;
+        await yieldNow();
         const { tack, leadStart } = makeHorseHalter(horseRoot, strapLeather); actors.add(tack);
         tack.traverse(o=>{const mesh=o as THREE.Mesh;if(mesh.isMesh){const mats=Array.isArray(mesh.material)?mesh.material:[mesh.material];for(const mat of mats){const m=mat as THREE.MeshStandardMaterial;if(m.isMeshStandardMaterial){m.envMap=characterEnvironment.texture;m.envMapIntensity=.9;m.needsUpdate=true;}}}});
         // Actual hand surface is at (-.46, .79, -2.96), measured from the imported man mesh and skin texture.
@@ -227,8 +231,12 @@ export function Scene03HorseCanvas({ diveProgressRef = scene02Progress.ref, heri
         const tail = new THREE.CatmullRomCurve3([handGrip, new THREE.Vector3(-.45,.70,-2.95), new THREE.Vector3(-.42,.53,-2.91), new THREE.Vector3(-.44,.34,-2.87)], false, 'centripetal');
         actors.add(makeBraidedRein(tail, goldLeather, tailDissolve, reinGold));
         goldLeather.dispose();
+        await yieldNow();
         const pathMat = new THREE.MeshStandardMaterial({ color: 0xffe7b4, emissive: 0xc59749, emissiveIntensity: .22, roughness: .48 });
         for (const x of [-2.2, -5.2]) { const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(x + 1.4, .17, 20), new THREE.Vector3(x + .5, .12, 8), new THREE.Vector3(x, .08, -8), new THREE.Vector3(x + .8, .28, -34)]); const path = new THREE.Mesh(new THREE.TubeGeometry(curve, 112, .055, 8, false), pathMat.clone()); path.castShadow = true; paths.push(path); scene.add(path); }
+        await yieldNow();
+        try { await renderer.compileAsync(scene, camera); } catch { /* compile is an optimisation */ }
+        if (dead) return;
         ready = true; el.dataset.glbReady = 'true';
       } catch { loading = false; /* keep the scene shell; browser fallback owns WebGL failures */ }
     };
