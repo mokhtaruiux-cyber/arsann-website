@@ -1,4 +1,5 @@
 import { asset } from '@/lib/asset';
+import { BUILD_SHA } from '@/lib/buildInfo';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { DICT, LANGS, isLang } from '@/content/scene01';
@@ -18,7 +19,7 @@ export default async function SiteLayout({ children, params }: { children: React
   const { lang } = await params; if (!isLang(lang)) notFound();
   return (
     <html lang={lang} dir={DICT[lang].dir} data-site="arsann" suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: POSTER_ZOOM_JS }} />
+      <head><meta name="arsann-build" content={BUILD_SHA} /><script dangerouslySetInnerHTML={{ __html: POSTER_ZOOM_JS }} />
         {EARTH_PRELOADS.map(u => <link key={u} rel="preload" as="fetch" href={(u)} crossOrigin="anonymous" fetchPriority={/\.(ktx2|webp|wasm|js)$/.test(u) ? 'low' : 'auto'} media={/\.(ktx2|webp|wasm|js)$/.test(u) ? '(max-aspect-ratio: 4/5)' : undefined} />)}{(lang === 'ar' ? ['ZaridSansAL-Regular.ttf', 'ZaridSansAL-Medium.ttf'] : ['GeneralSans-Regular.otf', 'GeneralSans-Medium.otf']).map(f => <link key={f} rel="preload" href={`/fonts/${f}`} as="font" type={f.endsWith('.ttf') ? 'font/ttf' : 'font/otf'} crossOrigin="anonymous" />)}</head>
       <body suppressHydrationWarning>{children}</body>
     </html>

@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "build:pages": "EXPORT=1 next build",
+    "build:pages": "EXPORT=1 next build && node scripts/write-build-info.mjs out",
+    "verify:deploy": "node scripts/verify-deploy.mjs",
     "preview:pages": "npx serve out"
   },
   "dependencies": {

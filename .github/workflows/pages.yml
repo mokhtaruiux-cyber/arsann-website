@@ -27,6 +27,7 @@ jobs:
         run: |
           npm run build
           node scripts/prefix-css-urls.mjs out "$NEXT_PUBLIC_BASE_PATH"
+          node scripts/write-build-info.mjs out
       - uses: actions/upload-pages-artifact@v3
         with:
           path: out
