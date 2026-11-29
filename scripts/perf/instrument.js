@@ -31,7 +31,11 @@
       if (a[0] === 4) { const count = n === 'drawArrays' || n === 'drawArraysInstanced' ? a[2] : n === 'drawRangeElements' ? a[3] : a[1]; const inst = n === 'drawElementsInstanced' ? a[4] : n === 'drawArraysInstanced' ? a[3] : 1; A.tris.set(i, (A.tris.get(i) || 0) + count / 3 * inst); }
       return o.apply(this, a);
     });
-    wrap('linkProgram', function (o, a) { const i = cid(this); A.shader.links++; (A.shader.linkLog ||= []).push({ at: Math.round(now()), ctx: i, sy: Math.round(scrollY), phase: A.label || 'load' }); return o.apply(this, a); });
+    // program names in the link log: SHADER_NAME, the first custom uniforms and the variant defines that decide three's program cache key
+    const shaderName = new WeakMap(), progNames = new WeakMap();
+    wrap('shaderSource', function (o, a) { const src = String(a[1]); const m = /#define SHADER_NAME (\S+)/.exec(src); const u = [...src.matchAll(/uniform \w+ (u[A-Z]\w*)/g)].map(x => x[1]).slice(0, 4).join('+'); const defs = ['USE_SHADOWMAP', 'USE_FOG', 'DEPTH_PACKING'].filter(d => src.includes('#define ' + d)).join(','); shaderName.set(a[0], (m ? m[1] : 'ShaderMaterial') + (u ? `[${u}]` : '') + (defs ? `{${defs}}` : '')); return o.apply(this, a); });
+    wrap('attachShader', function (o, a) { const l = progNames.get(a[0]) || []; l.push(shaderName.get(a[1]) || '?'); progNames.set(a[0], l); return o.apply(this, a); });
+    wrap('linkProgram', function (o, a) { const i = cid(this); A.shader.links++; (A.shader.linkLog ||= []).push({ at: Math.round(now()), ctx: i, sy: Math.round(scrollY), phase: A.label || 'load', name: (progNames.get(a[0]) || ['?']).join(' | ') }); return o.apply(this, a); });
     wrap('compileShader', function (o, a) { A.shader.compiles++; return o.apply(this, a); });
     for (const n of ['getProgramParameter', 'getShaderParameter', 'getProgramInfoLog']) wrap(n, function (o, a) { const t = now(); const r = o.apply(this, a); const d = now() - t; if (d > 2) A.shader.stalls.push({ at: Math.round(t), ms: +d.toFixed(1), fn: n, ctx: ids.get(this), sy: Math.round(scrollY) }); return r; });
     wrap('activeTexture', function (o, a) { cid(this); st.get(this).unit = a[0] - 0x84C0; return o.apply(this, a); });

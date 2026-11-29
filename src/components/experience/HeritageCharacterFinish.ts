@@ -1,41 +1,56 @@
 import * as THREE from 'three';
 import { liveSurfaceHit, type SurfaceHit } from '../../lib/scene03/surfaceHits';
 
-/** Runtime-only cleanup of the imported static meshes. Never overwrite the source GLBs. */
+/** Runtime-only cleanup of the imported static meshes. Never overwrite the source GLBs.
+ *  ARS-031: flat typed arrays instead of per-vertex Vector3s, string edge keys and Sets. The arithmetic and its order are unchanged
+ *  (the result is bit-identical to the previous implementation for horse.glb and man.glb), at about half the main-thread time. */
 export function finishOrganicGeometry(geometry: THREE.BufferGeometry, kind: 'horse' | 'man') {
   const p = geometry.getAttribute('position'), index = geometry.getIndex();
   if (!index || !p || geometry.userData.heritageFinished) return;
   geometry.userData.heritageFinished = true;
-  const groups: { ids: number[]; original: THREE.Vector3; neighbors: Set<number>; boundary: boolean }[] = [];
-  const keys = new Map<string, number>(), membership = new Int32Array(p.count);
-  for (let i = 0; i < p.count; i++) {
-    const xyz = new THREE.Vector3().fromBufferAttribute(p, i), key = xyz.toArray().map(v => Math.round(v * 1e6)).join(',');
-    let id = keys.get(key); if (id === undefined) { id = groups.length; keys.set(key, id); groups.push({ ids: [], original: xyz, neighbors: new Set(), boundary: false }); }
-    groups[id].ids.push(i); membership[i] = id;
+  // Weld by position rounded to 1e-6 (first occurrence defines the group order).
+  const n = p.count, keys = new Map<string, number>(), membership = new Int32Array(n);
+  const ox: number[] = [], oy: number[] = [], oz: number[] = [], members: number[][] = [];
+  for (let i = 0; i < n; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), key = `${Math.round(x * 1e6)},${Math.round(y * 1e6)},${Math.round(z * 1e6)}`;
+    let id = keys.get(key); if (id === undefined) { id = ox.length; keys.set(key, id); ox.push(x); oy.push(y); oz.push(z); members.push([]); }
+    members[id].push(i); membership[i] = id;
   }
-  const edges = new Map<string, [number, number, number]>();
-  for (let i = 0; i < index.count; i += 3) {
-    const ids = [membership[index.getX(i)], membership[index.getX(i + 1)], membership[index.getX(i + 2)]];
-    for (let j = 0; j < 3; j++) { const a = ids[j], b = ids[(j + 1) % 3]; if (a === b) continue; groups[a].neighbors.add(b); groups[b].neighbors.add(a); const lo = Math.min(a,b), hi = Math.max(a,b), key = `${lo}:${hi}`; const e = edges.get(key); if (e) e[2]++; else edges.set(key, [lo, hi, 1]); }
-  }
-  for (const [a,b,count] of edges.values()) if (count !== 2) { groups[a].boundary = true; groups[b].boundary = true; }
+  // Neighbours keep their first-insertion order: the averages below add them in that order.
+  const G = ox.length, neighbors: number[][] = Array.from({ length: G }, () => []), boundary = new Uint8Array(G), edges = new Map<number, number>();
+  const link = (a: number, b: number) => { if (a === b) return; const na = neighbors[a]; if (!na.includes(b)) na.push(b); const nb = neighbors[b]; if (!nb.includes(a)) nb.push(a); const key = a < b ? a * G + b : b * G + a; edges.set(key, (edges.get(key) ?? 0) + 1); };
+  for (let i = 0; i < index.count; i += 3) { const a = membership[index.getX(i)], b = membership[index.getX(i + 1)], c = membership[index.getX(i + 2)]; link(a, b); link(b, c); link(c, a); }
+  for (const [key, count] of edges) if (count !== 2) { const lo = Math.floor(key / G); boundary[lo] = 1; boundary[key - lo * G] = 1; }
   // Protect the eye, muzzle, ears, hooves, mane/tail, human face, fingers, and open boundaries.
-  const weights = groups.map(g => { const { x,y,z } = g.original; if (g.boundary || g.neighbors.size < 3) return 0;
-    if (kind === 'horse') return y > -.24 && y < .29 && z > -.31 && z < .26 ? 1 : 0;
-    return y > -.37 && y < .13 && Math.abs(x) < .125 ? .7 : 0;
-  });
-  let positions = groups.map(g => g.original.clone());
+  const w = new Float64Array(G);
+  for (let i = 0; i < G; i++) { if (boundary[i] || neighbors[i].length < 3) continue; const x = ox[i], y = oy[i], z = oz[i];
+    w[i] = kind === 'horse' ? (y > -.24 && y < .29 && z > -.31 && z < .26 ? 1 : 0) : (y > -.37 && y < .13 && Math.abs(x) < .125 ? .7 : 0); }
   // Two gentle opposite passes limit shrinkage. Welded positions are used only for the calculation; UV vertices remain separate.
-  for (const factor of [.16,-.08]) positions = positions.map((point, i) => {
-    if (!weights[i]) return point.clone(); const average = new THREE.Vector3(); for (const id of groups[i].neighbors) average.add(positions[id]); average.divideScalar(groups[i].neighbors.size);
-    const proposed = point.clone().lerp(average, factor * weights[i]), delta = proposed.sub(groups[i].original);
-    return groups[i].original.clone().add(delta.clampLength(0, kind === 'horse' ? .0012 : .0009));
-  });
-  groups.forEach((g,i) => g.ids.forEach(id => p.setXYZ(id,positions[i].x,positions[i].y,positions[i].z))); p.needsUpdate = true;
+  // Same operations as Vector3 lerp / sub / clampLength / add, in float64.
+  let px = Float64Array.from(ox), py = Float64Array.from(oy), pz = Float64Array.from(oz); const maxLen = kind === 'horse' ? .0012 : .0009;
+  for (const factor of [.16, -.08]) {
+    const nx = new Float64Array(G), ny = new Float64Array(G), nz = new Float64Array(G);
+    for (let i = 0; i < G; i++) {
+      if (!w[i]) { nx[i] = px[i]; ny[i] = py[i]; nz[i] = pz[i]; continue; }
+      const nb = neighbors[i]; let ax = 0, ay = 0, az = 0; for (const id of nb) { ax += px[id]; ay += py[id]; az += pz[id]; }
+      const inv = 1 / nb.length; ax *= inv; ay *= inv; az *= inv;
+      const alpha = factor * w[i]; let dx = px[i], dy = py[i], dz = pz[i]; dx += (ax - dx) * alpha; dy += (ay - dy) * alpha; dz += (az - dz) * alpha;
+      dx -= ox[i]; dy -= oy[i]; dz -= oz[i];
+      const len = Math.sqrt(dx * dx + dy * dy + dz * dz), invLen = 1 / (len || 1), clamped = Math.max(0, Math.min(maxLen, len));
+      dx *= invLen; dy *= invLen; dz *= invLen; dx *= clamped; dy *= clamped; dz *= clamped;
+      nx[i] = ox[i] + dx; ny[i] = oy[i] + dy; nz[i] = oz[i] + dz;
+    }
+    px = nx; py = ny; pz = nz;
+  }
+  for (let g = 0; g < G; g++) for (const id of members[g]) p.setXYZ(id, px[g], py[g], pz[g]); p.needsUpdate = true;
   geometry.computeVertexNormals();
-  const normals = geometry.getAttribute('normal'), originalNormals = Array.from({length:p.count},(_,i)=>new THREE.Vector3().fromBufferAttribute(normals,i));
   // Smooth UV seams without merging vertices or averaging opposing/sharp normals.
-  groups.forEach(g => g.ids.forEach(id => { const original = originalNormals[id], result = new THREE.Vector3(); for (const other of g.ids) if (original.dot(originalNormals[other]) > .48) result.add(originalNormals[other]); if (result.lengthSq() > 1e-8) { result.normalize(); normals.setXYZ(id,result.x,result.y,result.z); } }));
+  const normals = geometry.getAttribute('normal'), on = new Float64Array(n * 3);
+  for (let i = 0; i < n; i++) { on[i * 3] = normals.getX(i); on[i * 3 + 1] = normals.getY(i); on[i * 3 + 2] = normals.getZ(i); }
+  for (let g = 0; g < G; g++) { const ids = members[g];
+    for (const id of ids) { const x = on[id * 3], y = on[id * 3 + 1], z = on[id * 3 + 2]; let rx = 0, ry = 0, rz = 0;
+      for (const o of ids) { const qx = on[o * 3], qy = on[o * 3 + 1], qz = on[o * 3 + 2]; if (x * qx + y * qy + z * qz > .48) { rx += qx; ry += qy; rz += qz; } }
+      if (rx * rx + ry * ry + rz * rz > 1e-8) { const inv = 1 / (Math.sqrt(rx * rx + ry * ry + rz * rz) || 1); rx *= inv; ry *= inv; rz *= inv; normals.setXYZ(id, rx, ry, rz); } } }
   normals.needsUpdate = true; geometry.computeBoundingBox(); geometry.computeBoundingSphere();
 }
 

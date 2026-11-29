@@ -59,6 +59,19 @@ for (const check of checks) {
     const vis = await page.evaluate(() => { const A = window.__audit; A.stop(); const d = A.frames.map(f => f.dt); return { lt: A.lt.map(l => l.ms), links: (A.shader.linkLog || []).length, stalls: Math.round(A.shader.stalls.reduce((s, x) => s + x.ms, 0)), worstFrame: Math.round(Math.max(...d)), uploadWorst: A.upload.worst.slice(0, 3) }; });
     out({ check, viewport: opts.viewport.width, cpu, mount, visible: vis }); await ctx.close();
   }
+  if (check === 'prep') for (const opts of [desk, phone]) {   // E1: every desert preparation stage, mount-time long tasks, first visible frames
+    const { ctx, page } = await open(opts); await ready(page); await page.waitForTimeout(1500);
+    await page.evaluate(() => { const A = window.__audit; A.lt = []; A.loaf = []; A.shader.stalls = []; A.shader.linkLog = []; A.upload.worst = []; A.upload.ms = 0; A.label = 'mount'; performance.clearMeasures(); A.start('mount'); });
+    await page.evaluate(() => (window.__arsann?.jump ?? window.__scrollToTotal)(0.2)); await page.waitForFunction(() => document.querySelector('[data-glb-ready="true"]'), null, { timeout: 120000 }); await page.waitForTimeout(2500);
+    const mount = await page.evaluate(() => { const A = window.__audit; A.stop(); const d = A.frames.map(f => f.dt); return { worstFrame: Math.round(Math.max(0, ...d)), framesOver50: d.filter(x => x > 50).length, longTasks: A.loaf.filter(l => l.ms >= 50).map(l => ({ ms: l.ms, s: l.scripts.slice(0, 2).map(x => x.ms + ' ' + x.inv) })), links: (A.shader.linkLog || []).map(l => l.name), stallMs: Math.round(A.shader.stalls.reduce((s, x) => s + x.ms, 0)), uploadsOver4ms: A.upload.worst.map(u => `${u.fn} ${u.ms}`) }; });
+    await page.evaluate(() => { const A = window.__audit; A.lt = []; A.loaf = []; A.shader.stalls = []; A.shader.linkLog = []; A.upload.worst = []; A.label = 'visible'; A.start('visible'); });
+    for (const p of [0.338, 0.36, 0.42, 0.5, 0.58, 0.64]) { await page.evaluate(x => (window.__arsann?.jump ?? window.__scrollToTotal)(x), p); await page.waitForTimeout(900); }
+    const vis = await page.evaluate(() => { const A = window.__audit; A.stop(); const d = A.frames.map(f => f.dt); return { worstFrame: Math.round(Math.max(0, ...d)), framesOver50: d.filter(x => x > 50).length, longTasks: A.loaf.filter(l => l.ms >= 50).map(l => l.ms), links: (A.shader.linkLog || []).map(l => l.name), stallMs: Math.round(A.shader.stalls.reduce((s, x) => s + x.ms, 0)), uploadsOver4ms: A.upload.worst.map(u => `${u.fn} ${u.ms}`) }; });
+    const stages = await page.evaluate(() => performance.getEntriesByType('measure').filter(m => m.name.startsWith('arsann:')).map(m => [m.name.slice(14), +m.duration.toFixed(1)]));
+    const mem = await page.evaluate(() => window.__audit.gpuMem());
+    const agg = {}; for (const [n, d] of stages) { const a = agg[n]; agg[n] = a === undefined ? d : typeof a === 'number' ? { max: Math.max(a, d), n: 2 } : { max: Math.max(a.max, d), n: a.n + 1 }; }   // repeated stages (slices, per-mesh): max and count
+    out({ check, viewport: opts.viewport.width, cpu, stages: agg, mount, visible: vis, gpuMB: mem }); await ctx.close();
+  }
   if (check === 'surface') { // baked surface hits vs live ray casts in the real browser pipeline
     const { ctx, page, cons } = await open(desk, { url: base + 'en/?surfacecheck=1', instrument: false }); await ready(page); await page.evaluate(() => window.__scrollToTotal(0.2));
     await page.waitForFunction(() => document.querySelector('[data-glb-ready="true"]'), null, { timeout: 120000 }); await page.waitForTimeout(500);

@@ -165,7 +165,9 @@ export function EarthScene(p: ReconProps & { tier: Tier; qualityRef: React.RefOb
     let active = true;
     void (async () => {
       const t0 = performance.now();
-      try { await gl.compileAsync(scene, camState); } catch { /* The first frame compiles the shaders. */ }
+      // Every Earth layer renders into the half-float HDR target (Composer), so compile with a render target bound: otherwise the programs are built
+      // for the screen variant (tone mapping + sRGB output) and the real ones link later, while visible (the cloud cover linked at P≈0.28, ARS-035).
+      try { const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }); const prev = gl.getRenderTarget(); gl.setRenderTarget(rt); const pc = gl.compileAsync(scene, camState); gl.setRenderTarget(prev); await pc; rt.dispose(); } catch { /* The first frame compiles the shaders. */ }
       if (!active) return;
       timings.current.compileMs = Math.round(performance.now() - t0);
       setRef(qualityRef, assets.quality);
