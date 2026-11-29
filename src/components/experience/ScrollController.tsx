@@ -27,7 +27,7 @@ export function ScrollController({ lengthVh, split = 1, split2 = 1, split3 = 1, 
     const legacySmoothing = new URLSearchParams(window.location.search).get('smooth') === 'legacy';
     const damp = (_t: number, dtMs: number) => { if (!started || reduce) return;
       const rate = touch ? 16 : legacySmoothing || Math.abs(target - cur) > 0.02 ? 9 : 0;
-      if (!rate) { if (cur !== target) { cur = target; publishAll(cur); } return; }
+      if (!rate) { cur = target; if (cur !== lastPub) publishAll(cur); return; }
       const k = 1 - Math.exp(-Math.min(0.05, dtMs / 1000) * rate); const nxt = cur + (target - cur) * k; cur = Math.abs(target - nxt) < 2e-5 ? target : nxt; if (cur !== lastPub) publishAll(cur); };
     gsap.ticker.add(damp);
     // Story length in px from the SMALL viewport height (100svh): it does not change when mobile browser toolbars collapse or expand, so the story position cannot drift with them.
@@ -37,11 +37,13 @@ export function ScrollController({ lengthVh, split = 1, split2 = 1, split3 = 1, 
     // The story position is a fraction of the scroll length, not a pixel offset (ARS-009). Lengths are in vh, so a resize or a phone rotation
     // changes the pixel length; ScrollTrigger keeps the pixel offset by default, which teleported the story. Keep the fraction instead.
     let keepP: number | null = null;
-    const toFraction = (p: number) => { if (!st) return; lenis.scrollTo(st.start + p * (st.end - st.start), { immediate: true, force: true }); };
-    const onRefreshInit = () => { if (st && started) keepP = st.progress; };
+    // lenis.resize() first: Lenis measures the document asynchronously and would otherwise clamp to the previous scroll limit.
+    const toFraction = (p: number) => { if (!st) return; lenis.resize(); lenis.scrollTo(st.start + p * (st.end - st.start), { immediate: true, force: true }); };
+    const onRefreshInit = () => { if (started && keepP === null) keepP = target; };   // `target` = last progress delivered by onUpdate (st.progress is not kept up to date for a trigger without pin or animation)
     const onRefresh = () => { if (keepP === null) return; const p = keepP; keepP = null; toFraction(p); };
     ScrollTrigger.addEventListener('refreshInit', onRefreshInit); ScrollTrigger.addEventListener('refresh', onRefresh);
-    if (carried && carried.path === location.pathname) { const p = carried.p; carried = null; toFraction(p); }
+    // Re-created on the same page (layout switch): restore only after ScrollTrigger has measured the new layout (a fresh trigger has no start/end yet).
+    if (carried && carried.path === location.pathname) { keepP = carried.p; carried = null; ScrollTrigger.refresh(); }
     scene01Progress.api = { scrollTo: (p, immediate = false) => { if (!st) return; lenis.scrollTo(st.start + p * split * (st.end - st.start), { immediate, force: true }); }, stop: () => lenis.stop(), start: () => lenis.start() };
     scene01Progress.publish(0); scene02Progress.publish(0); scene03Progress.publish(0); scene04Progress.publish(0); scene04Progress.publish(0);
     (window as unknown as { __scrollToTotal?: (P: number) => void }).__scrollToTotal = P => { if (st) lenis.scrollTo(st.start + P * (st.end - st.start), { immediate: true, force: true }); };
@@ -55,7 +57,7 @@ export function ScrollController({ lengthVh, split = 1, split2 = 1, split3 = 1, 
         for (const ms of [0, 80, 250, 600]) timers.push(window.setTimeout(() => { if (Math.abs(scene01Progress.ref.current - target) > 0.01) scene01Progress.api?.scrollTo(target, true); }, ms));
       }
     } catch { /* Continue when storage is unavailable. */ }
-    return () => { if (st && started) carried = { path: location.pathname, p: st.progress }; ScrollTrigger.removeEventListener('refreshInit', onRefreshInit); ScrollTrigger.removeEventListener('refresh', onRefresh); probe.remove(); delete (window as unknown as { __arsann?: unknown }).__arsann; timers.forEach(clearTimeout); ctx.revert(); gsap.ticker.remove(tick); gsap.ticker.remove(damp); lenis.destroy(); history.scrollRestoration = prevRestoration; scene01Progress.api = null; };
+    return () => { if (started) carried = { path: location.pathname, p: target }; ScrollTrigger.removeEventListener('refreshInit', onRefreshInit); ScrollTrigger.removeEventListener('refresh', onRefresh); probe.remove(); delete (window as unknown as { __arsann?: unknown }).__arsann; timers.forEach(clearTimeout); ctx.revert(); gsap.ticker.remove(tick); gsap.ticker.remove(damp); lenis.destroy(); history.scrollRestoration = prevRestoration; scene01Progress.api = null; };
   }, [lengthVh, split, split2, split3, touch, onTimelineProgress]);
   return <div className="s01-root" inert={locked}><div ref={stage} className="s01-stage">{children}</div><div ref={spacer} className="s01-spacer" aria-hidden="true" style={{ '--len': lengthVh } as React.CSSProperties} /></div>;
 }

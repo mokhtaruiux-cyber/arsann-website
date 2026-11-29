@@ -14,7 +14,7 @@ const P = { desk2x: { viewport: { width: 1728, height: 1117 }, deviceScaleFactor
 const touch = !!P.hasTouch; const phases = String(flag('phases', 'idle,forward,reverse,rapid,jump,cycles')).split(',');
 const launchArgs = ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu-rasterization', '--enable-precise-memory-info'];
 const ctxOpts = { ...P, cpu: undefined, userAgent: touch ? 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36' : undefined, ...(flag('video') ? { recordVideo: { dir: path.join(OUT, outName + '_video'), size: P.viewport } } : {}) };
-const udd = flag('user-data-dir'); let browser = null, ctx;
+const udd = flag('user-data-dir'); let browser = null, ctx; const coldProfile = !udd || !fs.existsSync(path.join(path.resolve(udd), 'Default'));
 if (udd) ctx = await chromium.launchPersistentContext(path.resolve(udd), { channel: 'chrome', headless: true, args: launchArgs, ...ctxOpts });
 else { browser = await chromium.launch({ channel: 'chrome', headless: true, args: launchArgs }); ctx = await browser.newContext(ctxOpts); }
 await ctx.addInitScript({ path: path.join(path.dirname(new URL(import.meta.url).pathname), 'instrument.js') });
@@ -27,7 +27,7 @@ const net = flag('net'); if (net) { await cdp.send('Network.enable'); await cdp.
 const errors = []; page.on('pageerror', e => errors.push('pageerror: ' + e.message)); page.on('console', m => { if (['error', 'warning'].includes(m.type())) errors.push(m.type() + ': ' + m.text().slice(0, 200)); });
 const responses = []; page.on('response', r => { const h = r.headers(); responses.push({ url: r.url().replace(/^https?:\/\/[^/]+/, ''), status: r.status(), enc: h['content-encoding'] || '', len: +(h['content-length'] || 0), fromCache: r.fromServiceWorker?.() ?? false }); });
 const metrics = async () => { await cdp.send('HeapProfiler.collectGarbage').catch(() => {}); const { metrics } = await cdp.send('Performance.getMetrics'); const m = Object.fromEntries(metrics.map(x => [x.name, x.value])); return { heapMB: +(m.JSHeapUsedSize / 1048576).toFixed(1), nodes: m.Nodes, layouts: m.LayoutCount, styleRecalcs: m.RecalcStyleCount, layoutMs: Math.round(m.LayoutDuration * 1000), styleMs: Math.round(m.RecalcStyleDuration * 1000), scriptMs: Math.round(m.ScriptDuration * 1000), taskMs: Math.round(m.TaskDuration * 1000) }; };
-const R = { url, profile, outName, cold: !udd || !fs.existsSync(path.join(path.resolve(udd), 'Default')), userDataDir: udd ?? null, netinfo: ni, net, startedAt: new Date().toISOString(), errors, phases: {} };
+const R = { url, profile, outName, cold: coldProfile, userDataDir: udd ?? null, netinfo: ni, net, startedAt: new Date().toISOString(), errors, phases: {} };
 const t0 = Date.now();
 await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
 await page.waitForFunction(() => window.__audit?.marks.earthReady && window.__audit?.marks.loaderGone, null, { timeout: 120000 }).catch(e => errors.push('timeout waiting ready: ' + e.message));
