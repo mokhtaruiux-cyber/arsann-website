@@ -75,7 +75,7 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
     const camera = new THREE.PerspectiveCamera(35, 1, .03, 1000);
     let mixer: THREE.AnimationMixer | null = null, ground: THREE.Object3D | null = null, printUniforms: { uShift: { value: number }; uP: { value: THREE.Vector4[] } } | null = null, loopLen = 1, ready = false, dead = false; const clock = new THREE.Clock();
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    loader.loadAsync(asset('/models/scene03/heritage-blender.glb') + '?v=20261202e').then(g => {
+    loader.loadAsync(asset('/models/scene03/heritage-blender.glb') + '?v=20261202g').then(g => {
       if (dead) return;
       g.scene.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = !/dunes/i.test(m.name); m.receiveShadow = true; } });
       applyBraid(g.scene); fixSkin(g.scene); fixLooks(g.scene); scene.add(g.scene);
@@ -87,7 +87,8 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
     const back = V(0, 0, 1), right = V(1, 0, 0), up = V(0, 1, 0);
     const sm = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
     const draw = (p: number, dive: number) => {
-      const o = sample(p), az = o.az * Math.PI / 180, el_ = o.el * Math.PI / 180;
+      const o = sample(p);
+      const az = o.az * Math.PI / 180, el_ = o.el * Math.PI / 180;
       const dir = back.clone().multiplyScalar(Math.cos(az)).addScaledVector(right, Math.sin(az)).multiplyScalar(Math.cos(el_)).addScaledVector(up, Math.sin(el_));
       camera.position.copy(o.T).addScaledVector(dir, o.R);
       // The dive lands on this scene: same descent law as the previous canvas (12 km above the first frame, ^2.7 ease), ending at the rail's first view.

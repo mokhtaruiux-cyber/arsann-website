@@ -39,7 +39,7 @@ export function fixLooks(root: THREE.Object3D){root.traverse((o: any)=>{if(!o.is
      sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vOP;').replace('#include <map_fragment>',
       'vec3 q=floor(vOP*48.);float ck=mod(q.x+q.y+q.z,2.);vec3 red=vec3(.62,.015,.03),wht=vec3(.92,.90,.88);diffuseColor.rgb=mix(wht,red,ck);')};
    m.needsUpdate=true}
- if(m.name==='horse.hair.export'){m.transparent=false;m.alphaTest=.38;m.alphaToCoverage=true;m.depthWrite=true;m.side=THREE.DoubleSide;m.roughness=.72;m.metalness=0;m.needsUpdate=true}
+ if(m.name==='horse.hair.export'||m.name==='horse.hair.export.tail'){m.transparent=false;m.alphaTest=.38;m.alphaToCoverage=true;m.depthWrite=true;m.side=THREE.DoubleSide;m.roughness=.72;m.metalness=0;m.needsUpdate=true}
  if(m.name==='horse_hooves'){m.map=null;m.color.setRGB(.02,.02,.02);m.roughness=.45;m.needsUpdate=true}
  if(m.name==='horse.body.pattern'){m.transparent=false;m.alphaTest=0;m.alphaMap=null;m.opacity=1;m.depthWrite=true;m.side=THREE.FrontSide;m.map=null;m.bumpMap=null;m.normalMap=null;m.roughnessMap=null;m.vertexColors=false;m.color.setRGB(1,1,1);m.roughness=.85;m.metalness=0;
    m.onBeforeCompile=(sh: any)=>{sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWp;').replace('#include <skinning_vertex>','#include <skinning_vertex>\nvWp=(modelMatrix*vec4(transformed,1.)).xyz;');
