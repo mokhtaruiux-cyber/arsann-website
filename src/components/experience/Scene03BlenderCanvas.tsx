@@ -75,7 +75,7 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
     const camera = new THREE.PerspectiveCamera(35, 1, .03, 1000);
     let mixer: THREE.AnimationMixer | null = null, ground: THREE.Object3D | null = null, printUniforms: { uShift: { value: number }; uP: { value: THREE.Vector4[] } } | null = null, loopLen = 1, ready = false, dead = false; const clock = new THREE.Clock();
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    loader.loadAsync(asset('/models/scene03/heritage-blender.glb') + '?v=20261202b').then(g => {
+    loader.loadAsync(asset('/models/scene03/heritage-blender.glb') + '?v=20261202c').then(g => {
       if (dead) return;
       g.scene.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = !/dunes/i.test(m.name); m.receiveShadow = true; } });
       applyBraid(g.scene); fixSkin(g.scene); fixLooks(g.scene); scene.add(g.scene);
