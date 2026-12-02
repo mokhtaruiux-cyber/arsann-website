@@ -67,7 +67,8 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
       const dir = back.clone().multiplyScalar(Math.cos(az)).addScaledVector(right, Math.sin(az)).multiplyScalar(Math.cos(el_)).addScaledVector(up, Math.sin(el_));
       camera.position.copy(o.T).addScaledVector(dir, o.R);
       // The dive lands on this scene: same descent law as the previous canvas (12 km above the first frame, ^2.7 ease), ending at the rail's first view.
-      if (!standalone && dive < 1 && p === 0) camera.position.y += (12000 - camera.position.y) * Math.pow(1 - sm((dive - .05) / .95), 2.7);
+      if (!standalone && dive < 1 && p === 0) camera.position.y += (110 - camera.position.y) * Math.pow(1 - sm((dive - .5) / .5), 1.6);   // clouds hide the altitude: start 110 m up, not 12 km, so the desert is never a flat beige frame
+      const fogK = Math.max(1, camera.position.y / 75); (scene.fog as THREE.Fog).near = 60 * fogK; (scene.fog as THREE.Fog).far = 320 * fogK;
       camera.near = Math.max(.03, camera.position.y * .001); camera.far = Math.max(1000, camera.position.y * 5); camera.fov = o.fov * Math.max(1, 1.3 / camera.aspect); camera.updateProjectionMatrix(); camera.lookAt(o.T);
       if (camera.position.y < .25) camera.position.y = .25;
       sky.position.copy(camera.position); sky.scale.setScalar(camera.far / 400 * .8);
