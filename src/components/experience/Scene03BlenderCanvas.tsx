@@ -1,0 +1,75 @@
+'use client';
+/** Scene 03 from the Blender v10 work copy (one GLB: horse, man, rein, rings, thobe, shemagh, dunes with hoof/foot prints, skinned tail/mane hair).
+ *  Selected with ?scene03=blender (see Scene01Experience); the previous Scene03HorseCanvas stays the default until the owner approves the swap.
+ *  Camera path = the preview-approved rail (descend from above, orbit horse + man, rein, ring at 100%). The walk loop plays in place. */
+import { useEffect, useRef, type RefObject } from 'react';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { asset } from '@/lib/asset';
+import { scene03Progress } from '@/lib/scene01/progress';
+import { scheduler } from '@/lib/engine/scheduler';
+import { applyBraid, fixLooks, fixSkin } from './Scene03BlenderFinish';
+
+type Key = { p: number; T: THREE.Vector3; az: number; el: number; R: number; fov: number };
+const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+const C = V(0.45, 0.9, -1.2), HEAD = V(0.87, 1.45, -1.3);
+const K: Key[] = [
+  { p: 0.00, T: C, az: 0, el: 84, R: 75, fov: 35 },
+  { p: 0.15, T: C, az: 8, el: 48, R: 26, fov: 35 },
+  { p: 0.30, T: C, az: 14, el: 15, R: 9.5, fov: 35 },
+  { p: 0.40, T: V(0.45, 1.0, -2.2), az: 4, el: 6, R: 5.0, fov: 38 },
+  { p: 0.50, T: C, az: -55, el: 8, R: 4.2, fov: 35 },
+  { p: 0.58, T: HEAD, az: -85, el: 6, R: 2.6, fov: 32 },
+  { p: 0.65, T: HEAD, az: -72, el: 5, R: 1.5, fov: 28 },
+  { p: 0.75, T: V(0.7, 1.4, -1.5), az: -175, el: 5, R: 1.5, fov: 28 },
+  { p: 0.85, T: V(0.5, 1.42, -2.3), az: -262, el: 8, R: 1.1, fov: 28 },
+  { p: 1.00, T: V(0.55, 1.35, -1.45), az: -100, el: 3, R: 1.7, fov: 30 },
+];
+const cr = (a: number, b: number, c: number, d: number, t: number) => { const t2 = t * t, t3 = t2 * t; return .5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3); };
+const ease = (x: number) => x * x * (3 - 2 * x);
+function sample(p: number) {
+  p = Math.min(1, Math.max(0, p)); let i = 0; while (i < K.length - 2 && p > K[i + 1].p) i++;
+  const k = (j: number) => K[Math.min(K.length - 1, Math.max(0, j))], t = ease((p - K[i].p) / (K[i + 1].p - K[i].p)), a = k(i - 1), b = k(i), c = k(i + 1), d = k(i + 2);
+  const f = (n: 'az' | 'el' | 'R' | 'fov') => cr(a[n], b[n], c[n], d[n], t);
+  return { az: f('az'), el: f('el'), R: f('R'), fov: f('fov'), T: V(cr(a.T.x, b.T.x, c.T.x, d.T.x, t), cr(a.T.y, b.T.y, c.T.y, d.T.y, t), cr(a.T.z, b.T.z, c.T.z, d.T.z, t)) };
+}
+
+export function Scene03BlenderCanvas({ heritageProgressRef, standalone }: { diveProgressRef?: RefObject<number>; heritageProgressRef?: RefObject<number>; standalone?: boolean }) {
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = host.current; if (!el) return;
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.domElement.style.cssText = 'width:100%;height:100%;display:block'; el.appendChild(renderer.domElement);
+    const scene = new THREE.Scene();
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 v;void main(){float h=clamp(v.y,0.,1.);vec3 top=vec3(.12,.30,.62),hz=vec3(.80,.86,.92);vec3 c=mix(hz,top,pow(h,.5));if(v.y<0.)c=hz*.95;gl_FragColor=vec4(c,1.);}' }));
+    scene.add(sky); scene.background = new THREE.Color(0xc9d6e0); scene.fog = new THREE.Fog(0xd8d4c4, 60, 320);
+    scene.add(new THREE.HemisphereLight(0xcfe3ff, 0xb98f55, 1.1));
+    const sun = new THREE.DirectionalLight(0xfff1d6, 3.2); sun.position.set(-8, 9, 6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 40 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sun.target.position.copy(C); scene.add(sun, sun.target);
+    const camera = new THREE.PerspectiveCamera(35, 1, .03, 1000);
+    let mixer: THREE.AnimationMixer | null = null, ready = false, dead = false; const clock = new THREE.Clock();
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    loader.loadAsync(asset('/models/scene03/heritage-blender.glb')).then(g => {
+      if (dead) return;
+      g.scene.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = !/dunes/i.test(m.name); m.receiveShadow = true; } });
+      applyBraid(g.scene); fixSkin(g.scene); fixLooks(g.scene); scene.add(g.scene);
+      mixer = new THREE.AnimationMixer(g.scene); g.animations.forEach(a => mixer!.clipAction(a).play()); ready = true; el.dataset.glbReady = 'true';
+    }).catch(() => { /* the default canvas remains available without the flag */ });
+    const resize = () => { const w = Math.max(2, el.clientWidth), h = Math.max(2, el.clientHeight); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+    const ro = new ResizeObserver(resize); ro.observe(el); resize();
+    const back = V(0, 0, 1), right = V(1, 0, 0), up = V(0, 1, 0);
+    const draw = (p: number) => {
+      const o = sample(p), az = o.az * Math.PI / 180, el_ = o.el * Math.PI / 180;
+      const dir = back.clone().multiplyScalar(Math.cos(az)).addScaledVector(right, Math.sin(az)).multiplyScalar(Math.cos(el_)).addScaledVector(up, Math.sin(el_));
+      camera.position.copy(o.T).addScaledVector(dir, o.R); camera.fov = o.fov * Math.max(1, 1.3 / camera.aspect); camera.updateProjectionMatrix(); camera.lookAt(o.T);
+      if (camera.position.y < .25) camera.position.y = .25;
+      renderer.render(scene, camera);
+    };
+    const read = () => Math.min(1, Math.max(0, heritageProgressRef?.current ?? (standalone ? 0 : scene03Progress.ref.current)));
+    const off = scheduler.add('render', () => { const dt = Math.min(clock.getDelta(), .1); if (!ready || el.parentElement?.style.visibility === 'hidden') return; mixer?.update(dt); draw(read()); }, 21, 'desert-blender');
+    return () => { dead = true; off(); ro.disconnect(); delete el.dataset.glbReady; renderer.dispose(); scene.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach(x => x?.dispose()); }); renderer.domElement.remove(); };
+  }, [heritageProgressRef, standalone]);
+  return <div ref={host} className="s03-horse-canvas" style={{ position: 'absolute', inset: 0 }} aria-hidden="true" />;
+}

@@ -14,6 +14,7 @@ import { scene01Progress, scene02Progress, scene04Progress } from '@/lib/scene01
 import { Scene03Content } from './Scene03Content';
 import { Scene02Content } from './Scene02Content';
 import { Scene03HorseCanvas } from './Scene03HorseCanvas';
+import { Scene03BlenderCanvas } from './Scene03BlenderCanvas';
 import { readVariant } from '@/lib/recon/variant';
 import { StudioMount } from '../studio/StudioMount';
 
@@ -77,7 +78,8 @@ function Scene01Live({ lang, enabled, onFallback }: { lang: Lang; enabled: boole
   const onLost = useCallback(() => onFallback('webgl'), [onFallback]);
   const onAssetError = useCallback(() => onFallback('assets'), [onFallback]);
   useEffect(() => { (window as unknown as { __scrollTo?: (p: number) => void }).__scrollTo = p => scene01Progress.api?.scrollTo(p, true); return () => { delete (window as unknown as { __scrollTo?: unknown }).__scrollTo; }; }, []);
-  const [mount2, setMount2] = useState(false); const s2box = useRef<HTMLDivElement>(null); // Scenes 02 and 03 share one desert renderer.
+  const [mount2, setMount2] = useState(false); const s2box = useRef<HTMLDivElement>(null); const s3box = useRef<HTMLDivElement>(null);
+  const [blender, setBlender] = useState(false); useEffect(() => { setBlender(new URLSearchParams(window.location.search).get('scene03') === 'blender'); }, []); // opt-in: Blender v10 heritage scene (owner approval pending for default) // Scenes 02 and 03 share one desert renderer.
   useEffect(() => {
     if (!ready || !enabled || loading) return;
     const c = (navigator as Navigator & { connection?: { downlink?: number; effectiveType?: string; saveData?: boolean } }).connection;
@@ -102,9 +104,9 @@ function Scene01Live({ lang, enabled, onFallback }: { lang: Lang; enabled: boole
     const labFade = (p: number) => { const t = Math.min(1, Math.max(0, (p - 0.86) / 0.09)); root.style.setProperty('--labels-o', String(1 - t * t * (3 - 2 * t))); };   // city labels fade out as the clouds cover the globe
     const offLab = scene01Progress.subscribe(labFade);
     const offSky1 = scene01Progress.subscribe(updSky), offSky2 = scene02Progress.subscribe(updSky), offSky3 = scene04Progress.subscribe(updSky); const offSky = () => { offSky1(); offSky2(); offSky3(); };
-    const off2 = scene02Progress.subscribe(p => { const el = s2box.current; if (!el) return; el.style.opacity = String(ss_(0, 0.05, p)); el.style.visibility = p > 0 ? 'visible' : 'hidden'; const st = el.parentElement; st?.setAttribute('data-s2', String(p > 0)); st?.style.setProperty('--s2-scrim', String(1 - ss_(0.02, 0.40, p))); st?.style.setProperty('--s2-text', String(1 - ss_(0, 0.06, p))); });
+    const off2 = scene02Progress.subscribe(p => { const el = s2box.current; if (!el) return; const landed = blender ? ss_(0.97, 1, p) : 0; el.style.opacity = String(ss_(0, 0.05, p) * (1 - landed)); el.style.visibility = p > 0 && landed < 1 ? 'visible' : 'hidden'; const b = s3box.current; if (b) { b.style.opacity = String(landed); b.style.visibility = landed > 0 ? 'visible' : 'hidden'; } const st = el.parentElement; st?.setAttribute('data-s2', String(p > 0)); st?.style.setProperty('--s2-scrim', String(1 - ss_(0.02, 0.40, p))); st?.style.setProperty('--s2-text', String(1 - ss_(0, 0.06, p))); });
     return () => { off2(); offSky(); offLab(); root.style.removeProperty('--labels-o'); offPause(); delete root.dataset.sky; };
-  }, [enabled]);
+  }, [enabled, blender]);
   return (
     <>
     {loading && <ArsannLoader lang={lang} ready={ready} onDismiss={dismissLoader} />}
@@ -115,6 +117,7 @@ function Scene01Live({ lang, enabled, onFallback }: { lang: Lang; enabled: boole
       </div>
       <div className="s01-sun" aria-hidden="true" />
       {enabled && <div ref={s2box} className="s02-canvas" aria-hidden="true">{mount2 && <Scene03HorseCanvas />}</div>}
+      {enabled && blender && <div ref={s3box} className="s02-canvas" aria-hidden="true" style={{ visibility: 'hidden', opacity: 0 }}>{mount2 && <Scene03BlenderCanvas />}</div>}
       {enabled && <Scene02Content lang={lang} />}
       {enabled && ready && !loading && mount2 && <Scene03Content lang={lang} />}
       <SceneLabels projection={projection} lang={lang} variant={variant} />
