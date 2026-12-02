@@ -50,7 +50,7 @@ class CanvasBoundary extends Component<{ children: ReactNode; onError: () => voi
 }
 
 /** Orchestrates Scene 01: persistent canvas + scroll owner + HTML layers. Decides live vs still-image fallback from device capability (never from user-agent sniffing). */
-const noSub = () => () => {}; const readBlenderFlag = () => new URLSearchParams(window.location.search).get('scene03') === 'blender';
+const noSub = () => () => {}; const readBlenderFlag = () => new URLSearchParams(window.location.search).get('scene03') !== 'old';
 export function Scene01Experience({ lang }: { lang: Lang }) {
   const env = useSyncExternalStore(subscribeMotion, envSnapshot, (): Mode => 'pending');
   const [forced, setForced] = useState<FallbackReason | null>(null);
@@ -61,7 +61,7 @@ export function Scene01Experience({ lang }: { lang: Lang }) {
 }
 
 function Scene01Live({ lang, enabled, onFallback }: { lang: Lang; enabled: boolean; onFallback: (reason: FallbackReason) => void }) {
-  const compact = useSyncExternalStore(subscribeCompact, isCompact, () => false); const L = lengths(compact); const [ready, setReady] = useState(false); const [shell, setShell] = useState(false); const [earthPaused, setEarthPaused] = useState(false); const [variant] = useState(() => readVariant());
+  const compact = useSyncExternalStore(subscribeCompact, isCompact, () => true); const L = lengths(compact); const [ready, setReady] = useState(false); const [shell, setShell] = useState(false); const [earthPaused, setEarthPaused] = useState(false); const [variant] = useState(() => readVariant());
   const projection = useRef<ProjectedCity[]>([]); const lowFps = useRef(0);
   const onStats = useCallback((s: ReconStats) => {
     if (!document.hidden && s.quality === 'low' && s.tier === 'low' && s.frames >= 30 && s.fps < 20) {
@@ -80,7 +80,7 @@ function Scene01Live({ lang, enabled, onFallback }: { lang: Lang; enabled: boole
   const onAssetError = useCallback(() => onFallback('assets'), [onFallback]);
   useEffect(() => { (window as unknown as { __scrollTo?: (p: number) => void }).__scrollTo = p => scene01Progress.api?.scrollTo(p, true); return () => { delete (window as unknown as { __scrollTo?: unknown }).__scrollTo; }; }, []);
   const [mount2, setMount2] = useState(false); const s2box = useRef<HTMLDivElement>(null); const s3box = useRef<HTMLDivElement>(null);
-  const blender = useSyncExternalStore(noSub, readBlenderFlag, () => false); // opt-in: Blender v10 heritage scene (owner approval pending for default) // Scenes 02 and 03 share one desert renderer.
+  const blender = useSyncExternalStore(noSub, readBlenderFlag, () => true); // default since owner approval; ?scene03=old restores the previous canvas // Scenes 02 and 03 share one desert renderer.
   useEffect(() => {
     if (!ready || !enabled || loading) return;
     const c = (navigator as Navigator & { connection?: { downlink?: number; effectiveType?: string; saveData?: boolean } }).connection;

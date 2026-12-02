@@ -1,6 +1,6 @@
 'use client';
 /** Scene 03 from the Blender v10 work copy (one GLB: horse, man, rein, rings, thobe, shemagh, dunes with hoof/foot prints, skinned tail/mane hair).
- *  Selected with ?scene03=blender (see Scene01Experience); the previous Scene03HorseCanvas stays the default until the owner approves the swap.
+ *  Default heritage scene (owner approved). ?scene03=old falls back to the previous Scene03HorseCanvas.
  *  Camera path = the preview-approved rail (descend from above, orbit horse + man, rein, ring at 100%). The walk loop plays in place. */
 import { useEffect, useRef, type RefObject } from 'react';
 import * as THREE from 'three';

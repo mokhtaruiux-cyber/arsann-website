@@ -4,9 +4,9 @@ import { Scene03HorseCanvas } from '@/components/experience/Scene03HorseCanvas';
 import { Scene03BlenderCanvas } from '@/components/experience/Scene03BlenderCanvas';
 
 /** Standalone review: ?p=0.5 for the dive, ?heritage=0.5 for the horse camera rail. */
-const noSub = () => () => {}; const readBlenderFlag = () => new URLSearchParams(window.location.search).get('scene03') === 'blender';
+const noSub = () => () => {}; const readBlenderFlag = () => new URLSearchParams(window.location.search).get('scene03') !== 'old';
 export default function Scene02Page() {
-  const pr = useRef(0), landed = useRef(1); const playing = useRef(true); const [p, setP] = useState(0); const [on, setOn] = useState(true); const [heritage, setHeritage] = useState(false); const blender = useSyncExternalStore(noSub, readBlenderFlag, () => false);
+  const pr = useRef(0), landed = useRef(1); const playing = useRef(true); const [p, setP] = useState(0); const [on, setOn] = useState(true); const [heritage, setHeritage] = useState(false); const blender = useSyncExternalStore(noSub, readBlenderFlag, () => true);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search); const h = q.get('heritage'); setHeritage(h !== null); const fixed = h ?? q.get('p'); if (fixed !== null) { pr.current = +fixed; playing.current = false; setOn(false); setP(+fixed); } else if (q.get('autoplay') === '0') { playing.current = false; setOn(false); }
     let last = performance.now(), raf = 0; const tick = () => { raf = requestAnimationFrame(tick); const n = performance.now(), dt = (n - last) / 1000; last = n; if (playing.current) { pr.current += dt / 15; if (pr.current > 1.05) pr.current = 0; setP(Math.min(1, pr.current)); } }; tick();
