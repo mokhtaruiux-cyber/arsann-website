@@ -26,6 +26,7 @@ const K: Key[] = [
   { p: 0.85, T: V(0.5, 1.42, -2.3), az: -262, el: 8, R: 1.1, fov: 28 },
   { p: 1.00, T: V(0.55, 1.35, -1.45), az: -100, el: 3, R: 1.7, fov: 30 },
 ];
+const STRIDE = 1.3;   // metres between successive prints of the same foot (sculpted in Blender)
 const cr = (a: number, b: number, c: number, d: number, t: number) => { const t2 = t * t, t3 = t2 * t; return .5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3); };
 const ease = (x: number) => x * x * (3 - 2 * x);
 function sample(p: number) {
@@ -50,12 +51,13 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
     const sun = new THREE.DirectionalLight(0xfff1d6, 3.2); sun.position.set(-8, 9, 6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 40 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sun.target.position.copy(C); scene.add(sun, sun.target);
     const camera = new THREE.PerspectiveCamera(35, 1, .03, 1000);
-    let mixer: THREE.AnimationMixer | null = null, ready = false, dead = false; const clock = new THREE.Clock();
+    let mixer: THREE.AnimationMixer | null = null, ground: THREE.Object3D | null = null, groundZ0 = 0, loopLen = 1, ready = false, dead = false; const clock = new THREE.Clock();
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     loader.loadAsync(asset('/models/scene03/heritage-blender.glb')).then(g => {
       if (dead) return;
       g.scene.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = !/dunes/i.test(m.name); m.receiveShadow = true; } });
       applyBraid(g.scene); fixSkin(g.scene); fixLooks(g.scene); scene.add(g.scene);
+      g.scene.traverse(o => { if (!ground && /dunes/i.test(o.name)) { ground = o; groundZ0 = o.position.z; } }); loopLen = Math.max(...g.animations.map(a => a.duration), 1 / 24);
       mixer = new THREE.AnimationMixer(g.scene); g.animations.forEach(a => mixer!.clipAction(a).play()); ready = true; el.dataset.glbReady = 'true';
     }).catch(() => { /* the default canvas remains available without the flag */ });
     const resize = () => { const w = Math.max(2, el.clientWidth), h = Math.max(2, el.clientHeight); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
@@ -75,7 +77,9 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
       renderer.render(scene, camera);
     };
     const read = () => Math.min(1, Math.max(0, heritageProgressRef?.current ?? (standalone ? 0 : scene03Progress.ref.current)));
-    const off = scheduler.add('render', () => { const dt = Math.min(clock.getDelta(), .1); if (!ready || el.parentElement?.style.visibility === 'hidden') return; mixer?.update(dt); draw(read(), standalone ? 1 : Math.min(1, Math.max(0, diveProgressRef.current ?? 0))); }, 21, 'desert-blender');
+    const off = scheduler.add('render', () => { const dt = Math.min(clock.getDelta(), .1); if (!ready || el.parentElement?.style.visibility === 'hidden') return; mixer?.update(dt);
+      // The walk cycle plays in place; the ground (with its hoof and foot prints, period = one stride) slides back so planted feet stay on the prints.
+      if (ground && mixer) ground.position.z = groundZ0 + ((mixer.time % loopLen) / loopLen) * STRIDE; draw(read(), standalone ? 1 : Math.min(1, Math.max(0, diveProgressRef.current ?? 0))); }, 21, 'desert-blender');
     return () => { dead = true; off(); ro.disconnect(); delete el.dataset.glbReady; renderer.dispose(); scene.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach(x => x?.dispose()); }); renderer.domElement.remove(); };
   }, [diveProgressRef, heritageProgressRef, standalone]);
   return <div ref={host} className="s03-horse-canvas" style={{ position: 'absolute', inset: 0 }} aria-hidden="true" />;
