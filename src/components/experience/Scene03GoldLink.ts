@@ -1,7 +1,7 @@
 /** Gold digital link: the lead turns to neon gold from the man's hand to the horse, breaks into gold pixels behind the
  *  front, and the halter lights up. Everything is a function of scroll progress, so scrolling back rewinds it. */
 import * as THREE from 'three';
-import { GOLD, goldAnchor } from '@/lib/scene01/goldLink';
+import { GOLD } from '@/lib/scene01/goldLink';
 
 const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const PIXELS = 900;
@@ -93,7 +93,7 @@ export function createGoldLink(root: THREE.Object3D, scene: THREE.Scene) {
     fragmentShader: 'varying float vA; varying float vS; void main(){ vec2 d = abs(gl_PointCoord - 0.5); if (vA <= 0.01) discard; float core = step(max(d.x, d.y), 0.3); gl_FragColor = vec4(mix(vec3(1.0, 0.66, 0.08), vec3(1.0, 0.93, 0.62), core * step(0.6, vS)), vA * mix(0.45, 1.0, core)); }' });
   const pixels = new THREE.Points(pg, pixelMat); pixels.frustumCulled = false; pixels.renderOrder = 4; scene.add(pixels);
 
-  const nodes = bones.map(() => new THREE.Vector3()), p = new THREE.Vector3(), glow = new THREE.Color(1, .55, .06), clip = new THREE.Vector3();
+  const nodes = bones.map(() => new THREE.Vector3()), p = new THREE.Vector3(), glow = new THREE.Color(1, .55, .06);
   const update = (progress: number, time: number, camera: THREE.PerspectiveCamera, heightPx: number) => {
     const ig = ss(GOLD.ignite[0], GOLD.ignite[1], progress), br = ss(GOLD.breakUp[0], GOLD.breakUp[1], progress);
     u.uFront.value = ig <= 0 ? -1 : tailEnd - .05 + (1.1 - tailEnd) * ig;
@@ -104,8 +104,6 @@ export function createGoldLink(root: THREE.Object3D, scene: THREE.Scene) {
     brass.forEach(m => { m.emissive.copy(glow); m.emissiveIntensity = flare * (3.2 + .6 * Math.sin(time * 6)); });
     straps.forEach(m => { m.emissive.copy(glow); m.emissiveIntensity = flare * (.75 + .15 * Math.sin(time * 6 - 1)); });
     bones.forEach((b, i) => b.getWorldPosition(nodes[i]));
-    clip.copy(nodes[0]).project(camera);   // keep the corridor's opening on the halter clip
-    if (clip.z < 1) { goldAnchor.x = Math.min(.85, Math.max(.15, clip.x * .5 + .5)); goldAnchor.y = Math.min(.8, Math.max(.2, .5 - clip.y * .5)); }
     if (!pixels.visible) return;
     pixelMat.uniforms.uPx.value = heightPx;
     seeds.forEach((seed, i) => {

@@ -4,12 +4,11 @@ import { DICT, type Lang } from '@/content/scene01';
 import { SCENE3_EYEBROW, SCENE3_NUM, SCENE3_SHOTS } from '@/content/scene03';
 import { scene03Progress, scene04Progress } from '@/lib/scene01/progress';
 import { Scene04Car } from './Scene04Car';
-import { GoldCorridor } from './GoldCorridor';
 
 const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** Scene 03 + 04 text and car overlay. The shared desert canvas is mounted by Scene01Experience.
- *  The desert hands off to the Tesla drive through the gold digital link (lead, halter, corridor). "Where the horse walked, the corridor runs." carries across the transition; "2026 — The same road." follows the car, and ARSANN appears when it parks. One block per shot, one set of ticks for the whole story.
+ *  The desert hands off to the Tesla drive through the gold digital link: the lead and halter light up, then the scene cross-fades into the car. "Where the horse walked, the corridor runs." carries across the transition; "2026 — The same road." follows the car, and ARSANN appears when it parks. One block per shot, one set of ticks for the whole story.
  *  Everything is written straight to the DOM from the progress stores (no React re-render while scrolling). */
 export function Scene03Content({ lang }: { lang: Lang }) {
   const root = useRef<HTMLDivElement>(null); const d = DICT[lang];
@@ -38,7 +37,6 @@ export function Scene03Content({ lang }: { lang: Lang }) {
   return (
     <div ref={root} className="s03-root" dir={d.dir} lang={lang} style={{ visibility: 'hidden' }}>
       <Scene04Car />
-      <GoldCorridor />
       <div data-sun className="s04-sun" aria-hidden="true" style={{ opacity: 0 }} />
       <div data-scrim className="s03-scrim" aria-hidden="true" />
       {SCENE3_SHOTS.map(s => {
