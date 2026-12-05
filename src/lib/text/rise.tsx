@@ -30,18 +30,20 @@ export function riseController(block: HTMLElement, part: 'head' | 'sub' | 'all' 
   const headCh = part === 'sub' ? [] : sweepOf('head'), subCh = part === 'head' ? [] : sweepOf('sub'), chars = [...headCh, ...subCh];
   const step = (list: HTMLElement[]) => list.length && list[0].textContent!.length > 1 ? SWEEP.word : SWEEP.letter;
   const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // GSAP warns "target not found" for an empty list (Arabic blocks have no letter spans, some blocks have no sub line)
+  const to = (t: HTMLElement[], v: gsap.TweenVars) => { if (t.length) gsap.to(t, v); }, set = (t: HTMLElement[], v: gsap.TweenVars) => { if (t.length) gsap.set(t, v); }, kill = (t: HTMLElement[]) => { if (t.length) gsap.killTweensOf(t); };
   let shown = false;
-  if (!reduce) { gsap.set(all, { yPercent: RISE.from }); gsap.set(chars, { opacity: SWEEP.from }); }
+  if (!reduce) { set(all, { yPercent: RISE.from }); set(chars, { opacity: SWEEP.from }); }
   return {
     set(visible: boolean) {
       if (visible === shown || reduce || !all.length) return; shown = visible;
-      gsap.killTweensOf(all); gsap.killTweensOf(chars);
-      if (!visible) { gsap.set(all, { yPercent: RISE.from }); gsap.set(chars, { opacity: SWEEP.from }); return; }
-      gsap.to(headCh, { opacity: 1, duration: SWEEP.duration, ease: SWEEP.ease, stagger: step(headCh), delay: 0.08 });
-      gsap.to(subCh, { opacity: 1, duration: SWEEP.duration, ease: SWEEP.ease, stagger: step(subCh), delay: 0.08 + (head.length ? RISE.subDelay : 0) });
-      gsap.to(head, { yPercent: 0, duration: RISE.duration, ease: RISE.ease, stagger: RISE.stagger });
-      gsap.to(sub, { yPercent: 0, duration: RISE.duration, ease: RISE.ease, stagger: RISE.stagger, delay: head.length ? RISE.subDelay : 0 });
+      kill(all); kill(chars);
+      if (!visible) { set(all, { yPercent: RISE.from }); set(chars, { opacity: SWEEP.from }); return; }
+      to(headCh, { opacity: 1, duration: SWEEP.duration, ease: SWEEP.ease, stagger: step(headCh), delay: 0.08 });
+      to(subCh, { opacity: 1, duration: SWEEP.duration, ease: SWEEP.ease, stagger: step(subCh), delay: 0.08 + (head.length ? RISE.subDelay : 0) });
+      to(head, { yPercent: 0, duration: RISE.duration, ease: RISE.ease, stagger: RISE.stagger });
+      to(sub, { yPercent: 0, duration: RISE.duration, ease: RISE.ease, stagger: RISE.stagger, delay: head.length ? RISE.subDelay : 0 });
     },
-    kill() { gsap.killTweensOf(all); gsap.killTweensOf(chars); },
+    kill() { kill(all); kill(chars); },
   };
 }
