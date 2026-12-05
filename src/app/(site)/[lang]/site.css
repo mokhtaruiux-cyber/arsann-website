@@ -107,6 +107,7 @@ html[dir="rtl"] .s01-block[data-zone="safe"]{ inset-inline-start:auto; left:var(
 .s01-lang{ display:inline-flex; align-items:center; min-height:44px; min-width:44px; padding:0 14px; gap:6px; border:1px solid rgba(var(--edge),.35); border-radius:999px; text-decoration:none; font-weight:500; font-size:14px; color:var(--arsann-stone); }
 .s01-lang span{ opacity:.55; } .s01-lang span[data-active="true"]{ opacity:1; color:var(--arsann-pearl); }
 .s01-lang:hover{ border-color:var(--arsann-light-gold); }
+.s03-sound{ background:transparent; font:inherit; font-weight:500; font-size:14px; cursor:pointer; white-space:nowrap; }
 .s01-menu-btn{ display:none; min-height:44px; min-width:44px; padding:0 16px; border-radius:999px; border:1px solid rgba(var(--edge),.35); background:transparent; color:var(--arsann-stone); font:inherit; font-weight:500; font-size:14px; cursor:pointer; }
 .s01-menu{ position:fixed; inset:0; z-index:200; width:100%; height:100%; max-width:none; max-height:none; margin:0; border:0; background:var(--arsann-charcoal); color:var(--arsann-stone); padding:max(24px,env(safe-area-inset-top)) var(--m) 32px; flex-direction:column; gap:24px; overflow:auto; }
 .s01-menu[open]{ display:flex; }
@@ -243,3 +244,8 @@ html:has(.arsann-loader){ overflow:hidden; overscroll-behavior:none; }
 
 /* Phones: the planet shell (dark sun-lit sphere, same camera as the final frame) shows as soon as the GLB is in; the textures then fade onto it. */
 @media (max-aspect-ratio: 4/5){ .s01-canvas[data-shell="true"]{ opacity:1; } }
+
+/* Shown only while the story waits for the next scene (scroll gate). */
+.scene-hold { position: fixed; z-index: 40; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 999px; background: rgba(23, 23, 15, .78); color: #fff; font-size: 14px; white-space: nowrap; pointer-events: none; }
+.scene-hold::before { content: ''; width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; animation: scene-hold-spin .8s linear infinite; }
+@keyframes scene-hold-spin { to { transform: rotate(360deg); } }

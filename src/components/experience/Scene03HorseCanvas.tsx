@@ -1,4 +1,5 @@
 'use client';
+import { readiness } from '@/lib/engine/readiness';
 import { asset } from '@/lib/asset';
 import { useEffect, useRef, type RefObject } from 'react';
 import * as THREE from 'three';
@@ -339,7 +340,7 @@ export function Scene03HorseCanvas({ diveProgressRef = scene02Progress.ref, heri
         // Budgeted GPU upload: every texture in the scene is uploaded in its own idle slot before the desert can become visible (ARS-031).
         { const seen = new Set<THREE.Texture>(); scene.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; for (const mat of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshStandardMaterial[]) for (const k of ['map', 'normalMap', 'roughnessMap', 'emissiveMap', 'bumpMap', 'metalnessMap', 'alphaMap', 'aoMap'] as const) { const t = mat[k] as THREE.Texture | null | undefined; if (t && t.image && !seen.has(t)) { seen.add(t); upload(t); } } }); preparedTextures = true; }
         if (dead) return;
-        ready = true; dirty = true; el.dataset.glbReady = 'true';
+        ready = true; dirty = true; el.dataset.glbReady = 'true'; readiness.mark('dive');
       } catch { loading = false; /* keep the scene shell; browser fallback owns WebGL failures */ }
     };
     const resize = () => { const w = Math.max(2, el.clientWidth), h = Math.max(2, el.clientHeight); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); dirty = true; };
@@ -402,7 +403,7 @@ export function Scene03HorseCanvas({ diveProgressRef = scene02Progress.ref, heri
         lastSig = sig; dirty = false; draw(dive, u, f.ambient); scheduler.markRender('desert');
       }, 20, 'desert');
     }
-    return () => { dead = true; offFrame(); offRegistry(); ktx2Handle?.release(); depthProxies.forEach(m => m.dispose()); delete el.dataset.glbReady; ro.disconnect(); cancelAnimationFrame(raf); renderer.dispose(); ground.geometry.dispose(); (ground.material as THREE.Material).dispose(); textures.forEach(t => t.dispose()); leatherMaps?.map.dispose(); leatherMaps?.bump.dispose(); eyeTexture?.dispose(); characterEnvironment?.dispose(); scene.traverse(o => { const mesh = o as THREE.Mesh; if (mesh !== ground) mesh.geometry?.dispose(); mesh.customDepthMaterial?.dispose(); const ms = Array.isArray(mesh.material) ? mesh.material : [mesh.material]; ms.forEach(m => m?.dispose()); }); renderer.domElement.remove(); };
+    return () => { dead = true; offFrame(); offRegistry(); ktx2Handle?.release(); depthProxies.forEach(m => m.dispose()); delete el.dataset.glbReady; readiness.unmark('dive'); ro.disconnect(); cancelAnimationFrame(raf); renderer.dispose(); ground.geometry.dispose(); (ground.material as THREE.Material).dispose(); textures.forEach(t => t.dispose()); leatherMaps?.map.dispose(); leatherMaps?.bump.dispose(); eyeTexture?.dispose(); characterEnvironment?.dispose(); scene.traverse(o => { const mesh = o as THREE.Mesh; if (mesh !== ground) mesh.geometry?.dispose(); mesh.customDepthMaterial?.dispose(); const ms = Array.isArray(mesh.material) ? mesh.material : [mesh.material]; ms.forEach(m => m?.dispose()); }); renderer.domElement.remove(); };
     }
   }, [diveProgressRef, heritageProgressRef, standalone]);
   return <div style={{ position: 'absolute', inset: 0 }} aria-hidden="true">

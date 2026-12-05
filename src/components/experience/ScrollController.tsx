@@ -12,7 +12,7 @@ let carried: { path: string; p: number } | null = null;
 /** Owns smooth scrolling (Lenis), the story progress and its publication. One scroll owner: Lenis is driven by gsap.ticker and feeds ScrollTrigger.
  *  The stage is position:fixed in CSS from the first paint (no pin that switches to fixed once scrolling starts); a spacer element provides the scroll length (ARS-008).
  *  Everything is created inside a gsap.context and torn down on unmount (route change / language switch / fallback). */
-export function ScrollController({ lengthVh, split = 1, split2 = 1, split3 = 1, touch = false, locked = false, children, onTimelineProgress }: { lengthVh: number; /** end of Scene 02's share (Scene 03 takes the rest) */ split2?: number; /** end of Scene 03's share (Scene 04 takes the rest) */ split3?: number; /** phone / touch: snappier damping */ touch?: boolean; /** share of the scroll length that belongs to Scene 01 (the rest drives Scene 02) */ split?: number; locked?: boolean; children: ReactNode; onTimelineProgress?: (p: number) => void }) {
+export function ScrollController({ lengthVh, split = 1, split2 = 1, split3 = 1, touch = false, locked = false, children, onTimelineProgress, gate }: { lengthVh: number; /** end of Scene 02's share (Scene 03 takes the rest) */ split2?: number; /** end of Scene 03's share (Scene 04 takes the rest) */ split3?: number; /** phone / touch: snappier damping */ touch?: boolean; /** share of the scroll length that belongs to Scene 01 (the rest drives Scene 02) */ split?: number; locked?: boolean; children: ReactNode; onTimelineProgress?: (p: number) => void; /** furthest story fraction that may be shown now, given where the visitor has scrolled to (1 = no limit) */ gate?: (wanted: number) => number }) {
   const stage = useRef<HTMLDivElement>(null); const spacer = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = stage.current, sp = spacer.current; if (!el || !sp) return; gsap.registerPlugin(ScrollTrigger);
@@ -30,9 +30,10 @@ export function ScrollController({ lengthVh, split = 1, split2 = 1, split3 = 1, 
     // not smoothed by Lenis) and for discontinuities Lenis does not animate (scrollbar drag, keyboard, find-in-page), so the camera never teleports. ?smooth=legacy restores the previous double smoothing.
     const legacySmoothing = new URLSearchParams(window.location.search).get('smooth') === 'legacy';
     const damp = (_t: number, dtMs: number) => { if (!started || reduce) return;
-      const rate = touch ? 16 : legacySmoothing || Math.abs(target - cur) > 0.02 ? 9 : 0;
-      if (!rate) { cur = target; if (cur !== lastPub) publishAll(cur); return; }
-      const k = 1 - Math.exp(-Math.min(0.05, dtMs / 1000) * rate); const nxt = cur + (target - cur) * k; cur = Math.abs(target - nxt) < 2e-5 ? target : nxt; if (cur !== lastPub) publishAll(cur); };
+      const goal = gate ? Math.min(target, gate(target)) : target;
+      const rate = touch ? 16 : legacySmoothing || Math.abs(goal - cur) > 0.02 ? 9 : 0;
+      if (!rate) { cur = goal; if (cur !== lastPub) publishAll(cur); return; }
+      const k = 1 - Math.exp(-Math.min(0.05, dtMs / 1000) * rate); const nxt = cur + (goal - cur) * k; cur = Math.abs(goal - nxt) < 2e-5 ? goal : nxt; if (cur !== lastPub) publishAll(cur); };
     const offDamp = legacyLoop ? (gsap.ticker.add(damp), () => gsap.ticker.remove(damp)) : scheduler.add('progress', f => damp(f.time, f.dt * 1000), 0, 'progress');
     // Story length in px from the SMALL viewport height (100svh): it does not change when mobile browser toolbars collapse or expand, so the story position cannot drift with them.
     const probe = document.createElement('div'); probe.setAttribute('aria-hidden', 'true'); probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:100vh;height:100svh;visibility:hidden;pointer-events:none'; document.body.appendChild(probe);
@@ -64,6 +65,6 @@ export function ScrollController({ lengthVh, split = 1, split2 = 1, split3 = 1, 
       }
     } catch { /* Continue when storage is unavailable. */ }
     return () => { if (started) carried = { path: location.pathname, p: target }; ScrollTrigger.removeEventListener('refreshInit', onRefreshInit); ScrollTrigger.removeEventListener('refresh', onRefresh); probe.remove(); delete (window as unknown as { __arsann?: unknown }).__arsann; timers.forEach(clearTimeout); ctx.revert(); offTick(); offDamp(); lenis.destroy(); history.scrollRestoration = prevRestoration; scene01Progress.api = null; };
-  }, [lengthVh, split, split2, split3, touch, onTimelineProgress]);
+  }, [lengthVh, split, split2, split3, touch, onTimelineProgress, gate]);
   return <div className="s01-root" inert={locked}><div ref={stage} className="s01-stage">{children}</div><div ref={spacer} className="s01-spacer" aria-hidden="true" style={{ '--len': lengthVh } as React.CSSProperties} /></div>;
 }

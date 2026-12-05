@@ -1,4 +1,5 @@
 'use client';
+import { readiness } from '@/lib/engine/readiness';
 import { asset } from '@/lib/asset';
 import { useEffect, useRef } from 'react';
 import { scene02Progress, scene03Progress, scene04Progress } from '@/lib/scene01/progress';
@@ -37,16 +38,17 @@ export function Scene04Car() {
     const resize = () => { const dpr = Math.min(1.5, window.devicePixelRatio || 1); w = Math.max(2, Math.round(canvas.clientWidth * dpr)); h = Math.max(2, Math.round(canvas.clientHeight * dpr)); canvas.width = w; canvas.height = h; schedule(); };
     const ro = new ResizeObserver(resize); ro.observe(canvas); resize();
     const load = async () => {
-      if (started) return; started = true; const order = [...Array(N).keys()].sort((a, b) => ((a % 6 === 0 ? 0 : 1) - (b % 6 === 0 ? 0 : 1)) || a - b); let k = 0;
-      const worker = async () => { while (!dead && k < order.length) { const i = order[k++]; for (let attempt = 0; attempt < 3 && !dead; attempt++) { try { const r = await fetch(url(i), { priority: 'low' }); if (r.ok) { blobs[i] = await r.blob(); if (Math.abs(i - cur) < 12) { ensure(); } break; } } catch { /* retry */ } await new Promise(res => setTimeout(res, 400 * (attempt + 1))); }   /* GitHub Pages can answer 503 under bursts: retry, then skip the frame */ } };
+      if (started) return; started = true; const order = [...Array(N).keys()].sort((a, b) => ((a % 6 === 0 ? 0 : 1) - (b % 6 === 0 ? 0 : 1)) || a - b); let k = 0, fetched = 0; const coarse = Math.ceil(N / 6);   /* the coarse set alone can already scrub the whole drive */
+      const worker = async () => { while (!dead && k < order.length) { const i = order[k++]; for (let attempt = 0; attempt < 3 && !dead; attempt++) { try { const r = await fetch(url(i), { priority: 'low' }); if (r.ok) { blobs[i] = await r.blob(); if (++fetched >= coarse) { readiness.mark('car'); } if (Math.abs(i - cur) < 12) { ensure(); } break; } } catch { /* retry */ } await new Promise(res => setTimeout(res, 400 * (attempt + 1))); }   /* GitHub Pages can answer 503 under bursts: retry, then skip the frame */ } };
       const c = (navigator as Navigator & { connection?: { downlink?: number; effectiveType?: string; saveData?: boolean } }).connection;
       const slow = c?.saveData || ['slow-2g', '2g', '3g'].includes(c?.effectiveType ?? '') || (c?.downlink ?? 10) < 3;
       await Promise.all(Array.from({ length: slow ? 1 : 4 }, worker)); ensure(); schedule();
     };
     const onP4 = (p: number) => { cur = Math.max(0, (p-handoffFade)/(1-handoffFade)) * (N - 1); vis = ss(0, handoffFade, p); canvas.style.opacity = String(vis); canvas.style.visibility = vis > 0 ? 'visible' : 'hidden'; if (vis > 0) { void load(); ensure(); schedule(); } };
-    const early = () => { if (scene02Progress.ref.current > 0.4 || scene03Progress.ref.current > 0) void load(); };
+    const early = () => { if (readiness.has('desert') || scene02Progress.ref.current > 0.4 || scene03Progress.ref.current > 0) void load(); };   // story order: the car follows the desert
+    const offReady = readiness.subscribe(early);
     const off1 = scene04Progress.subscribe(onP4), off2 = scene02Progress.subscribe(early), off3 = scene03Progress.subscribe(early); onP4(scene04Progress.ref.current); early();
-    return () => { dead = true; offRegistry(); offFrame(); off1(); off2(); off3(); ro.disconnect(); if (raf) cancelAnimationFrame(raf); bmps.forEach(b => b.close()); bmps.clear(); };
+    return () => { dead = true; offReady(); readiness.unmark('car'); offRegistry(); offFrame(); off1(); off2(); off3(); ro.disconnect(); if (raf) cancelAnimationFrame(raf); bmps.forEach(b => b.close()); bmps.clear(); };
   }, []);
   return <canvas ref={cv} className="s04-car" aria-hidden="true" style={{ opacity: 0, visibility: 'hidden' }} />;
 }

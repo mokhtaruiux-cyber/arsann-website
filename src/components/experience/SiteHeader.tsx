@@ -2,6 +2,7 @@
 import { asset } from '@/lib/asset';
 import { useEffect, useRef, useState } from 'react';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { Scene03Sound } from './Scene03Sound';
 import { scene01Progress } from '@/lib/scene01/progress';
 import { DICT, type Lang } from '@/content/scene01';
 import { NAV_LINKS } from '@/content/nav';
@@ -35,6 +36,7 @@ export function SiteHeader({ lang }: { lang: Lang }) {
       <a href={`/${lang}`} className="s01-logo" aria-label={d.brand}><img src={asset("/brand/arsann-lockup-reverse.provisional.svg")} alt={d.brand} width={121} height={48} data-provisional="true" /></a>
       <nav aria-label={lang === 'en' ? 'Main' : 'الرئيسية'} className="s01-nav"><ul>{items}</ul></nav>
       <div className="s01-header-end">
+        <Scene03Sound lang={lang} />
         <LanguageSwitcher lang={lang} />
         <button type="button" className="s01-menu-btn" aria-expanded={open} aria-controls="s01-menu" onClick={() => setOpen(true)}>{d.menu}</button>
       </div>

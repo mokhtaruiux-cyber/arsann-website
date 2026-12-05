@@ -1,4 +1,5 @@
 'use client';
+import { GATE_TIMEOUT_MS, readiness } from '@/lib/engine/readiness';
 import { Component, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ArsannLoader } from './ArsannLoader';
 import { ExperienceCanvas } from './ExperienceCanvas';   // static import: three.js + the canvas ride in the first parallel JS download instead of a second, later request (the canvas only ever renders on the client: `enabled` is false on the server)
@@ -87,16 +88,28 @@ function Scene01Live({ lang, enabled, onFallback }: { lang: Lang; enabled: boole
     const slow = c?.saveData || ['slow-2g', '2g', '3g'].includes(c?.effectiveType ?? '') || (c?.downlink ?? 10) < 3;
     let idleId: number | undefined;
     const mount = () => setMount2(true);
-    // On constrained links skip eager loading; approaching the next scene still mounts it.
-    const timer = slow ? undefined : window.setTimeout(() => {
+    // Every link preloads the next scene; constrained links just start later so the Earth keeps the bandwidth first.
+    const timer = window.setTimeout(() => {
       if (window.requestIdleCallback) idleId = window.requestIdleCallback(mount, { timeout: 1500 });
       else mount();
-    }, 2500);
+    }, slow ? 8000 : 1200);
     const approaching = (p: number) => { if (p > 0.55) mount(); };
     const off = scene01Progress.subscribe(approaching);
     approaching(scene01Progress.ref.current);
     return () => { clearTimeout(timer); if (idleId !== undefined) window.cancelIdleCallback(idleId); off(); };
   }, [ready, enabled, loading]);
+  // Scroll gate: the story holds at a hand-off until the next scene can draw, and never longer than GATE_TIMEOUT_MS.
+  const [holding, setHolding] = useState(false); const heldSince = useRef(0); const split = L.split, split3 = L.split3;
+  const gate = useCallback((wanted: number) => {
+    let limit = 1;
+    if (!readiness.has('dive') || (blender && !readiness.has('desert'))) limit = split * 0.995;   // under Scene 01's cloud cover
+    else if (!readiness.has('car')) limit = split3;
+    if (wanted <= limit) { heldSince.current = 0; setHolding(false); return 1; }
+    setMount2(true);
+    heldSince.current ||= performance.now();
+    if (performance.now() - heldSince.current > GATE_TIMEOUT_MS) { setHolding(false); return 1; }
+    setHolding(true); return limit;
+  }, [blender, split, split3]);
   useEffect(() => {
     if (!enabled) return; const ss_ = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     const root = document.documentElement; root.dataset.sky = 'space';
@@ -111,7 +124,7 @@ function Scene01Live({ lang, enabled, onFallback }: { lang: Lang; enabled: boole
   return (
     <>
     {loading && <ArsannLoader lang={lang} ready={ready} onDismiss={dismissLoader} />}
-    <ScrollController lengthVh={L.total} split={L.split} split2={L.split2} split3={L.split3} touch={compact} locked={loading}>
+    <ScrollController gate={enabled ? gate : undefined} lengthVh={L.total} split={L.split} split2={L.split2} split3={L.split3} touch={compact} locked={loading}>
       <div className="s01-poster" data-hidden={ready} aria-hidden="true" />
       <div className="s01-canvas" data-ready={ready} data-shell={shell}>
         {enabled && <CanvasBoundary onError={onAssetError}><ExperienceCanvas onShell={onShell} paused={earthPaused} variant={variant} progressRef={scene01Progress.ref} projection={projection} onReady={onReady} onContextLost={onLost} onAssetError={onAssetError} onStats={onStats} /></CanvasBoundary>}
@@ -125,6 +138,7 @@ function Scene01Live({ lang, enabled, onFallback }: { lang: Lang; enabled: boole
       <Scene01Content lang={lang} />
       <SiteHeader lang={lang} />
       <SceneProgress lang={lang} />
+      {holding && <div className="scene-hold" role="status">{lang === 'ar' ? 'جارٍ تجهيز المشهد التالي' : 'Preparing the next scene'}</div>}
     </ScrollController>
     <StudioMount />
     </>
