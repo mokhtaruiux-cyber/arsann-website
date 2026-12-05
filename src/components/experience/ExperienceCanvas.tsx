@@ -57,7 +57,7 @@ export function ExperienceCanvas(props: ReconProps) {
       <color attach="background" args={['#1E1E14']} />
       {tier && <EarthStars count={tier === 'low' ? 5000 : 9000} />}
       {tier && fmt && <Suspense fallback={null}><EarthScene {...props} format={fmt} tier={tier} qualityRef={qualityRef} /></Suspense>}
-      {tier && <Composer exposure={props.exposure ?? 1} samples={flags.msaa ?? (tier === 'low' ? 0 : 2)} />}
+      {tier && <Composer exposure={props.exposure ?? 1} samples={flags.msaa ?? (tier === 'low' ? 0 : 2)} glow={props.sunGlow} />}
       {tier && <Probe onStats={props.onStats} tier={tier} qualityRef={qualityRef} />}
     </Canvas>
   );

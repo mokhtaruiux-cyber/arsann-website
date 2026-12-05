@@ -203,6 +203,8 @@ html[data-sky="day"] .s01-logo img{ filter:brightness(0) saturate(100%); opacity
 .s01-labels[data-variant="v3"] li span{ -webkit-text-stroke:.3px rgba(90,55,0,.35); }
 
 /* sun light layer: a soft warm light raking across the globe's upper-left limb (no visible sun disc) */
+/* Until the live Earth draws the glow itself (EarthScene SUN_GLOW_GLSL), over the poster only: a screen-blended full-screen layer over the canvas cost a whole extra blend every frame. */
+.s01-canvas[data-ready="true"] ~ .s01-sun{ display:none; }
 .s01-sun{ position:absolute; inset:0; pointer-events:none; mix-blend-mode:screen;
   background: radial-gradient(ellipse 30% 34% at 62% 24%, rgba(255,214,140,.20) 0%, rgba(255,205,120,.09) 45%, rgba(255,205,120,0) 78%); }
 

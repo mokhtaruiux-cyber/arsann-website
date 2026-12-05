@@ -26,7 +26,7 @@ declare global { interface Window { __recon?: { stats: () => ReconStats | null; 
 export type ProjectedCity = { id: string; x: number; y: number; facing: number; inFront: boolean };
 export type ReconProps = {
   stage?: number; tier?: string | null; format?: string | null; progress?: number | null; progressRef?: React.RefObject<number>; still?: boolean; progressive?: boolean; exposure?: number; /** the planet shell is on screen (before any texture is ready) */ onShell?: () => void; /** stop rendering (Scene 02 fully covers the Earth canvas) */ paused?: boolean;
-  registry?: React.RefObject<Map<string, HTMLElement>>; /** New: raw projection output for the HTML label layer. */ projection?: React.RefObject<ProjectedCity[]>; onContextLost?: () => void; onAssetError?: () => void; onReady?: () => void; onStatus?: (s: string) => void; onStats?: (s: ReconStats) => void; sunI?: number; /** Look variant: v3 (default) or legacy fallback. */ variant?: Variant;
+  registry?: React.RefObject<Map<string, HTMLElement>>; /** New: raw projection output for the HTML label layer. */ projection?: React.RefObject<ProjectedCity[]>; onContextLost?: () => void; onAssetError?: () => void; onReady?: () => void; onStatus?: (s: string) => void; onStats?: (s: ReconStats) => void; sunI?: number; /** Look variant: v3 (default) or legacy fallback. */ variant?: Variant; /** the opening's warm sun glow, drawn in the final pass */ sunGlow?: boolean;
 };
 const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Mutation helper (kept outside components so refs passed down as props can be updated). */
@@ -289,15 +289,22 @@ export function EarthScene(p: ReconProps & { tier: Tier; qualityRef: React.RefOb
 
 
 /** Scene-referred pipeline like Blender: render every layer in linear HDR (additive glows sum correctly), then ONE AgX tone-map + sRGB pass to the screen. */
-export function Composer({ exposure, samples }: { exposure: number; samples: number }) {
+/** The warm sun glow of the opening (was the full-screen CSS layer .s01-sun with mix-blend-mode:screen, which made the browser blend the whole
+ *  canvas once more every frame). Same gradient (ellipse 30% x 34% at 62% / 24%) and the same screen formula, in display (sRGB) values. */
+const SUN_GLOW_GLSL = `if (uGlow > 0.0) { vec2 q = vec2((vUv.x - 0.62) / 0.30, (1.0 - vUv.y - 0.24) / 0.34); float d = length(q);
+  vec3 c0 = vec3(1.0, 0.839, 0.549) * 0.20, c1 = vec3(1.0, 0.804, 0.471) * 0.09;
+  vec3 g = d < 0.45 ? mix(c0, c1, d / 0.45) : mix(c1, vec3(0.0), clamp((d - 0.45) / 0.33, 0.0, 1.0));
+  gl_FragColor.rgb += g * uGlow * (1.0 - gl_FragColor.rgb); }`;
+export function Composer({ exposure, samples, glow = false }: { exposure: number; samples: number; /** draw the opening's sun glow in this pass */ glow?: boolean }) {
   const gl = useThree(s => s.gl); const size = useThree(s => s.size); const dpr = useThree(s => s.viewport.dpr);
   const rt = useMemo(() => new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples, depthBuffer: true, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }), [samples]);
-  const pass = useMemo(() => { const mat = new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: null as THREE.Texture | null }, uExp: { value: 1 } }, depthTest: false, depthWrite: false,
+  const pass = useMemo(() => { const mat = new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: null as THREE.Texture | null }, uExp: { value: 1 }, uGlow: { value: 0 } }, depthTest: false, depthWrite: false,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: 'uniform sampler2D tDiffuse; uniform float uExp; varying vec2 vUv; void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb * uExp; gl_FragColor = vec4(c, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
+    fragmentShader: 'uniform sampler2D tDiffuse; uniform float uExp; uniform float uGlow; varying vec2 vUv; void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb * uExp; gl_FragColor = vec4(c, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n' + SUN_GLOW_GLSL + '}' });
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); quad.frustumCulled = false; const sc = new THREE.Scene(); sc.add(quad); return { mat, sc, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1) }; }, []);
   useEffect(() => { rt.setSize(Math.max(2, Math.floor(size.width * dpr)), Math.max(2, Math.floor(size.height * dpr))); }, [rt, size, dpr]);
   useEffect(() => { setUniform(pass.mat, 'uExp', exposure); }, [pass, exposure]);
+  useEffect(() => { setUniform(pass.mat, 'uGlow', glow ? 1 : 0); }, [pass, glow]);
   useEffect(() => () => { rt.dispose(); pass.mat.dispose(); pass.sc.children.forEach(c => (c as THREE.Mesh).geometry.dispose()); }, [rt, pass]);
   const tm = useRef(true);
   useFrame(({ scene, camera }) => { applyComposerOverrides(gl, pass.mat, exposure, tm); renderHdr(gl, rt, scene, camera, pass); drawDeck(gl, size.width / size.height); }, 1);
