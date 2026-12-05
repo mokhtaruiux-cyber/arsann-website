@@ -93,6 +93,13 @@ html[dir="rtl"] .s01-block[data-zone="safe"]{ inset-inline-start:auto; left:var(
 .s01-cue .t-caption{ text-transform:none; letter-spacing:0; }
 .s01-cue i{ display:block; width:1px; height:clamp(28px, 4.5vh, 48px); background:linear-gradient(var(--arsann-light-gold), transparent); }
 .s01-cue[data-cue="continue"] i{ display:none; }
+/* Scroll cue (owner 2026-12-05): the classic mouse with a rolling wheel, and an arrow pointing up (the trackpad gesture) */
+.s01-mouse{ position:relative; display:block; width:22px; height:34px; border:1.5px solid currentColor; border-radius:12px; opacity:.85; }
+.s01-mouse b{ position:absolute; left:50%; top:6px; width:2px; height:7px; margin-left:-1px; border-radius:2px; background:var(--arsann-light-gold); animation:s01-wheel 1.6s cubic-bezier(.65,0,.35,1) infinite; }
+.s01-cue-arrow{ display:block; width:8px; height:8px; margin-top:-2px; border-left:1.5px solid currentColor; border-top:1.5px solid currentColor; transform:rotate(45deg); opacity:.7; animation:s01-arrow 1.6s ease-in-out infinite; }
+@keyframes s01-wheel{ 0%{ transform:translateY(0); opacity:0; } 20%{ opacity:1; } 70%{ transform:translateY(9px); opacity:0; } 100%{ transform:translateY(9px); opacity:0; } }
+@keyframes s01-arrow{ 0%,100%{ transform:translateY(3px) rotate(45deg); opacity:.25; } 50%{ transform:translateY(-3px) rotate(45deg); opacity:.85; } }
+@media (prefers-reduced-motion: reduce){ .s01-mouse b, .s01-cue-arrow{ animation:none; } }
 
 /* header */
 .s01-header{ position:absolute; z-index:40; inset:0 0 auto 0; display:flex; align-items:center; justify-content:space-between; gap:24px; padding:max(clamp(24px, 2.7vw, 52px), env(safe-area-inset-top)) var(--m) 0; pointer-events:auto; }

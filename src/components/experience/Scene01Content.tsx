@@ -40,7 +40,7 @@ export function Scene01Content({ lang }: { lang: Lang }) {
           {s.note && <p className="t-caption s01-note">{s.note}</p>}
         </section>
       ))}
-      <div className="s01-cue" data-cue="scroll" aria-hidden="true"><span className="t-caption">{d.scroll}</span><i /></div>
+      <div className="s01-cue" data-cue="scroll" aria-hidden="true"><span className="s01-mouse"><b /></span><span className="s01-cue-arrow" /><span className="t-caption">{d.scroll}</span></div>
       <div className="s01-cue" data-cue="continue" aria-hidden="true"><span className="t-caption">{d.cont}</span><i /></div>
       <main className="s01-sr" id="s01-main" tabIndex={-1}><h2>{d.outlineTitle}</h2><ol>{headStates.filter(s => s.head).map(s => <li key={s.at}>{s.head}{s.body ? ` — ${s.body}` : ''}</li>)}</ol></main>
     </div>
