@@ -1,9 +1,10 @@
 'use client';
 /** Desert sound for Scene 03: wind loop, hoof beats timed to the horse's footfalls, and an occasional horse breath.
- *  Off by default; nothing is fetched until the visitor turns it on. The button only shows while the desert is on screen.
+ *  On by default (owner request, 2026-12-05). Browsers only allow sound after the visitor's first click, tap or key press, so it starts
+ *  then (scrolling alone does not count). The visitor's "off" is remembered for the visit. The button only shows while the desert is on screen.
  *  Recordings (all CC0, BigSoundBank): "Wind in Tall Grass" and "Horse Walking on a Path" (Joseph Sardin),
  *  "Breath of a horse" #1 and #2 (DenisChardonnet). Files in public/audio/scene03/ are filtered and trimmed copies. */
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { asset } from '@/lib/asset';
 import { desertWalk } from '@/lib/scene01/desertWalk';
 import { scene02Progress, scene04Progress } from '@/lib/scene01/progress';
@@ -63,19 +64,36 @@ function startEngine(onFail: () => void): Engine {
   return { ctx, stop: () => { dead = true; cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', hidden); void ctx.close(); } };
 }
 
+const KEY = 'arsann-sound';
+const wanted = () => { try { return sessionStorage.getItem(KEY) !== 'off'; } catch { return true; } };
+const remember = (on: boolean) => { try { sessionStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* no storage */ } };
+
 export function Scene03Sound({ lang }: { lang: Lang }) {
   const [shown, setShown] = useState(false), [on, setOn] = useState(false);
   const engine = useRef<Engine | null>(null);
+  const start = useCallback(() => {
+    if (engine.current) return;
+    engine.current = startEngine(() => { engine.current?.stop(); engine.current = null; setOn(false); });
+    setOn(true);
+  }, []);
   useEffect(() => {
     const update = () => setShown(presence() > 0.05);
     const off2 = scene02Progress.subscribe(update), off4 = scene04Progress.subscribe(update);
     update();
-    return () => { off2(); off4(); engine.current?.stop(); engine.current = null; };
-  }, []);
+    // sound on by default: start with the first gesture the browser accepts (the engine stays silent until the desert is on screen)
+    const gestures = ['pointerdown', 'keydown', 'touchend'] as const;
+    const first = (e: Event) => {
+      if ((e.target as Element | null)?.closest?.('.s03-sound')) return;   // the button handles its own click
+      if (wanted()) start();
+      gestures.forEach(g => window.removeEventListener(g, first, true));
+    };
+    if (wanted() && (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive) start();
+    else gestures.forEach(g => window.addEventListener(g, first, true));
+    return () => { off2(); off4(); gestures.forEach(g => window.removeEventListener(g, first, true)); engine.current?.stop(); engine.current = null; };
+  }, [start]);
   const toggle = () => {
-    if (engine.current) { engine.current.stop(); engine.current = null; setOn(false); return; }
-    engine.current = startEngine(() => { engine.current?.stop(); engine.current = null; setOn(false); });
-    setOn(true);
+    if (engine.current) { engine.current.stop(); engine.current = null; setOn(false); remember(false); return; }
+    start(); remember(true);
   };
   if (!shown) return null;
   return <button type="button" className="s01-lang s03-sound" aria-pressed={on} onClick={toggle}>{LABEL[lang][on ? 'on' : 'off']}</button>;
