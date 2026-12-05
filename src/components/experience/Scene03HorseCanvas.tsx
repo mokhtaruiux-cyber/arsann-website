@@ -176,12 +176,6 @@ function addReinPathAttribute(geometry: THREE.BufferGeometry) {
   geometry.setAttribute('aReinPath', new THREE.BufferAttribute(path, 1));
 }
 
-function addLeatherCurve(parent: THREE.Object3D, points: THREE.Vector3[], radius: number, material: THREE.Material, closed = false) {
-  const curve = new THREE.CatmullRomCurve3(points, closed, 'centripetal', .5);
-  const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(32, points.length * 10), radius, 10, closed), material);
-  mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh;
-}
-
 /** A single desert world and camera for the aerial dive and the six heritage views. */
 export function Scene03HorseCanvas({ diveProgressRef = scene02Progress.ref, heritageProgressRef, standalone = false }: { diveProgressRef?: RefObject<number>; heritageProgressRef?: RefObject<number>; standalone?: boolean } = {}) {
   const host = useRef<HTMLDivElement>(null), label = useRef<HTMLDivElement>(null);
