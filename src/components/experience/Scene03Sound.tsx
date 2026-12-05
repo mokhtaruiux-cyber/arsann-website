@@ -1,15 +1,16 @@
 'use client';
-/** Desert sound for Scene 03: wind loop, hoof beats timed to the horse's footfalls, and an occasional horse breath.
+/** Site sound: Scene 03 desert (wind loop; hoof beats timed to the horse's footfalls and an occasional breath, only near the horse) and Scene 04 (electric car and city, lib/sound/carLayer).
  *  On by default (owner request, 2026-12-05). The engine is armed as soon as the page is ready and plays at once where the browser allows it;
  *  where it does not (most browsers until the visitor's first click, tap or key press; scrolling never counts), it resumes on that first
  *  gesture anywhere on the page, and the button says "Tap for sound" meanwhile instead of looking switched off.
- *  The visitor's "off" is remembered for the visit. The button only shows while the desert is on screen.
+ *  The visitor's "off" is remembered for the visit. The button shows while the desert or the car scene is on screen.
  *  Recordings (all CC0, BigSoundBank): "Wind in Tall Grass" and "Horse Walking on a Path" (Joseph Sardin),
  *  "Breath of a horse" #1 and #2 (DenisChardonnet). Files in public/audio/scene03/ are filtered and trimmed copies. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { asset } from '@/lib/asset';
 import { desertWalk } from '@/lib/scene01/desertWalk';
 import { scene02Progress, scene04Progress } from '@/lib/scene01/progress';
+import { createCarLayer } from '@/lib/sound/carLayer';
 import type { Lang } from '@/content/scene01';
 
 const WIND = { start: 0.5, end: 40.5 };              // seamless 40 s loop inside the file
@@ -20,6 +21,10 @@ const LABEL = { en: { on: 'Sound: on', off: 'Sound: off', blocked: 'Tap for soun
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** 0..1: how much of the desert is on screen. */
 const presence = () => smooth(0.5, 0.65, scene02Progress.ref.current) * (1 - smooth(0, 0.04, scene04Progress.ref.current));
+/** 0..1: the horse and man are close (ARS-073): the wind is heard from high above, the hooves and breaths only once the camera has come down to them. */
+const nearHorse = () => 1 - smooth(12, 40, desertWalk.dist);
+/** 0..1: the car scene is on screen (ARS-074). */
+const carPresence = () => smooth(0, 0.06, scene04Progress.ref.current);
 
 type Engine = { ctx: AudioContext; stop: () => void };
 
@@ -27,7 +32,10 @@ function startEngine(onFail: () => void, onState: (running: boolean) => void): E
   const ctx = new AudioContext();                     // may start suspended until the visitor's first gesture
   ctx.onstatechange = () => onState(ctx.state === 'running');
   const master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
-  let raf = 0, dead = false;
+  const horse = ctx.createGain(); horse.gain.value = 0; horse.connect(master);   // hooves and breaths, by distance to the horse
+  const car = createCarLayer(ctx, ctx.destination);
+  let raf = 0, carRaf = 0, dead = false, desertTicking = false;
+  const carTick = () => { carRaf = requestAnimationFrame(carTick); if (!desertTicking) car.update(carPresence()); }; carTick();
   const load = async (name: string) => {
     const res = await fetch(asset(`/audio/scene03/${name}.mp3`));
     if (!res.ok) throw new Error(`${name}: ${res.status}`);
@@ -35,7 +43,7 @@ function startEngine(onFail: () => void, onState: (running: boolean) => void): E
   };
   const play = (buffer: AudioBuffer, volume: number, offset = 0, length?: number, rate = 1) => {
     const source = ctx.createBufferSource(), gain = ctx.createGain();
-    source.buffer = buffer; source.playbackRate.value = rate; gain.gain.value = volume; source.connect(gain).connect(master);
+    source.buffer = buffer; source.playbackRate.value = rate; gain.gain.value = volume; source.connect(gain).connect(horse);
     source.start(0, offset, length);
   };
   Promise.all(['wind', 'hoofsteps', 'breath', 'snort'].map(load)).then(([wind, steps, breath, snort]) => {
@@ -43,11 +51,11 @@ function startEngine(onFail: () => void, onState: (running: boolean) => void): E
     const bed = ctx.createBufferSource(), bedGain = ctx.createGain();
     bed.buffer = wind; bed.loop = true; bed.loopStart = WIND.start; bed.loopEnd = WIND.end; bedGain.gain.value = LEVEL.wind;
     bed.connect(bedGain).connect(master); bed.start(0, WIND.start);
-    let last = desertWalk.time, nextBreath = ctx.currentTime + 3;
+    let last = desertWalk.time, nextBreath = ctx.currentTime + 3; desertTicking = true;
     const tick = () => {
       raf = requestAnimationFrame(tick);
-      const near = presence(), now = ctx.currentTime;
-      master.gain.setTargetAtTime(near, now, 0.25);
+      const here = presence(), near = here * nearHorse(), now = ctx.currentTime;
+      master.gain.setTargetAtTime(here, now, 0.25); horse.gain.setTargetAtTime(nearHorse(), now, 0.3); car.update(carPresence());
       const t = desertWalk.time, { loop, hooves } = desertWalk;
       if (near > 0.2 && loop > 0 && t > last && t - last < 0.25) {
         hooves.forEach(at => {
@@ -64,7 +72,7 @@ function startEngine(onFail: () => void, onState: (running: boolean) => void): E
   const hidden = () => { if (document.hidden) void ctx.suspend(); else void ctx.resume(); };
   document.addEventListener('visibilitychange', hidden);
   void ctx.resume().then(() => onState(ctx.state === 'running'));
-  return { ctx, stop: () => { dead = true; ctx.onstatechange = null; cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', hidden); void ctx.close(); } };
+  return { ctx, stop: () => { dead = true; ctx.onstatechange = null; cancelAnimationFrame(raf); cancelAnimationFrame(carRaf); document.removeEventListener('visibilitychange', hidden); void ctx.close(); } };
 }
 
 const KEY = 'arsann-sound';
@@ -80,7 +88,7 @@ export function Scene03Sound({ lang }: { lang: Lang }) {
     setOn(true);
   }, []);
   useEffect(() => {
-    const update = () => setShown(presence() > 0.05);
+    const update = () => setShown(presence() > 0.05 || carPresence() > 0.05);
     const off2 = scene02Progress.subscribe(update), off4 = scene04Progress.subscribe(update);
     update();
     // on by default: arm now (plays at once where allowed), and resume with the first gesture the browser accepts

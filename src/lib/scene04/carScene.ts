@@ -2,6 +2,7 @@
  *  and scripts/pack_car.mjs) drawn as a pure function of story progress. Golden-hour sky and long ground shadows are baked
  *  (scripts/bake_car_web.py); geometry arrives in three stages; off-screen and far detail is skipped. */
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { carAudio } from './carAudio';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { carFiles } from './carFiles';
@@ -526,6 +527,9 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const last = data.frames.length - 1;
     const a = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() }, b = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() };
     const carPos = new THREE.Vector3(), ma = new THREE.Matrix4();
+    // the car's speed in the film (m/s, 24 fps), for the drive sound (ARS-074); the frame matrices are row-major, translation at 3, 7, 11
+    const speeds = Array.from({ length: last + 1 }, (_, i) => { const g = data.frames[Math.min(last, i + 1)], h = data.frames[Math.max(0, i - 1)];
+        return Math.hypot(g.car[3] - h.car[3], g.car[7] - h.car[7], g.car[11] - h.car[11]) / Math.max(1, Math.min(last, i + 1) - Math.max(0, i - 1)) * 24; });
     /** Position everything for a (fractional) film frame, 0 … last. */
     const apply = (frame: number) => {
         const i = Math.min(last, Math.max(0, Math.floor(frame))), j = Math.min(last, i + 1), t = Math.min(1, Math.max(0, frame - i));
@@ -614,6 +618,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     };
     const render = (frame: number, time = performance.now() / 1000) => {
         lastFrame = frame; apply(frame); makeTrails();
+        carAudio.frame = frame; carAudio.speed = speeds[Math.min(last, Math.max(0, Math.round(frame)))] ?? 0; carAudio.gap = camera.position.distanceTo(carPos); carAudio.height = camera.position.y; carAudio.garage = frame >= GARAGE_FROM ? 1 : 0; carAudio.ready = true;
         renderer.getDrawingBufferSize(buffer);
         trailsLive = trails ? trails.update(frame, time, buffer.x, buffer.y, renderer.getPixelRatio()) : false;
         renderer.render(scene, camera);
