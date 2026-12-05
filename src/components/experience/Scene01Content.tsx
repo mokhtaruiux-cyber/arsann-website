@@ -3,6 +3,7 @@ import { useEffect, useRef, type CSSProperties } from 'react';
 import { DICT, type Lang } from '@/content/scene01';
 import { buildScene01Timeline } from '@/lib/scene01/timeline';
 import { scene01Progress } from '@/lib/scene01/progress';
+import { RiseWords, riseController } from '@/lib/text/rise';
 
 function HeroWords({ text }: { text: string }) {
   return text.split(/(\s+)/u).map((part, index) => part.trim() ? (
@@ -20,8 +21,11 @@ export function Scene01Content({ lang }: { lang: Lang }) {
   const d = DICT[lang]; const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = root.current; if (!el) return; const tl = buildScene01Timeline(el, d.dir);
-    tl.progress(scene01Progress.ref.current); const off = scene01Progress.subscribe(p => { tl.progress(p); });
-    return () => { off(); tl.kill(); };
+    // later states: words rise when their block fades in (the opening state keeps its own CSS entrance)
+    const blocks = Array.from(el.querySelectorAll<HTMLElement>('.s01-block')).filter(b => b.dataset.state !== '0').map(b => [b, riseController(b)] as const);
+    const check = () => blocks.forEach(([b, r]) => r.set(b.style.visibility !== 'hidden' && Number(b.style.opacity || 0) > 0.01));
+    tl.progress(scene01Progress.ref.current); check(); const off = scene01Progress.subscribe(p => { tl.progress(p); check(); });
+    return () => { off(); tl.kill(); blocks.forEach(([, r]) => r.kill()); };
   }, [d.dir]);
   const headStates = d.states;
   return (
@@ -31,8 +35,8 @@ export function Scene01Content({ lang }: { lang: Lang }) {
       {headStates.map((s, i) => (
         <section key={s.at} data-state={s.at} data-zone={s.zone} data-narrow={s.narrow ? 'true' : 'false'} className="s01-block">
           <p className="t-caption s01-eyebrow">{i === 0 ? <HeroWords text={d.eyebrow} /> : d.eyebrow}</p>
-          {s.head && (i === 0 ? <h1 className="t-display"><HeroWords text={s.head} /></h1> : <h2 className="t-h1">{s.head}</h2>)}
-          {s.body && <p className="t-body s01-body">{i === 0 ? <HeroWords text={s.body} /> : s.body}</p>}
+          {s.head && (i === 0 ? <h1 className="t-display"><HeroWords text={s.head} /></h1> : <h2 className="t-h1"><RiseWords text={s.head} /></h2>)}
+          {s.body && <p className="t-body s01-body">{i === 0 ? <HeroWords text={s.body} /> : <RiseWords text={s.body} part="sub" />}</p>}
           {s.note && <p className="t-caption s01-note">{s.note}</p>}
         </section>
       ))}
