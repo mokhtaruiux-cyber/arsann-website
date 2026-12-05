@@ -1,10 +1,10 @@
 /* Embedded brand typography (public/fonts). Arabic faces only download when a page contains Arabic characters. */
-@font-face{ font-family:"General Sans"; src:url(/fonts/GeneralSans-Regular.otf) format("opentype"); font-weight:400; font-style:normal; font-display:swap; }
-@font-face{ font-family:"General Sans"; src:url(/fonts/GeneralSans-Medium.otf) format("opentype"); font-weight:500; font-style:normal; font-display:swap; }
-@font-face{ font-family:"General Sans"; src:url(/fonts/GeneralSans-Semibold.otf) format("opentype"); font-weight:600; font-style:normal; font-display:swap; }
-@font-face{ font-family:"Zarid Sans AL"; src:url(/fonts/ZaridSansAL-Regular.ttf) format("truetype"); font-weight:400; font-style:normal; font-display:swap; unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F,U+066A-066D; }
-@font-face{ font-family:"Zarid Sans AL"; src:url(/fonts/ZaridSansAL-Medium.ttf) format("truetype"); font-weight:500; font-style:normal; font-display:swap; unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F,U+066A-066D; }
-@font-face{ font-family:"Zarid Sans AL"; src:url(/fonts/ZaridSansAL-SemiBold.ttf) format("truetype"); font-weight:600; font-style:normal; font-display:swap; unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F,U+066A-066D; }
+@font-face{ font-family:"General Sans"; src:url(../../../../public/fonts/GeneralSans-Regular.otf) format("opentype"); font-weight:400; font-style:normal; font-display:swap; }
+@font-face{ font-family:"General Sans"; src:url(../../../../public/fonts/GeneralSans-Medium.otf) format("opentype"); font-weight:500; font-style:normal; font-display:swap; }
+@font-face{ font-family:"General Sans"; src:url(../../../../public/fonts/GeneralSans-Semibold.otf) format("opentype"); font-weight:600; font-style:normal; font-display:swap; }
+@font-face{ font-family:"Zarid Sans AL"; src:url(../../../../public/fonts/ZaridSansAL-Regular.ttf) format("truetype"); font-weight:400; font-style:normal; font-display:swap; unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F,U+066A-066D; }
+@font-face{ font-family:"Zarid Sans AL"; src:url(../../../../public/fonts/ZaridSansAL-Medium.ttf) format("truetype"); font-weight:500; font-style:normal; font-display:swap; unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F,U+066A-066D; }
+@font-face{ font-family:"Zarid Sans AL"; src:url(../../../../public/fonts/ZaridSansAL-SemiBold.ttf) format("truetype"); font-weight:600; font-style:normal; font-display:swap; unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F,U+066A-066D; }
 /* ARSANN Scene 01 — layout. Brand tokens come from globals.css (Brand Guidelines V1.0).
    TEMPORARY TYPOGRAPHY: General Sans and 29LT Zarid Slab are not bundled (files/licence pending) — system stacks stand in and are flagged on screen. */
 :root{
@@ -45,11 +45,11 @@ a{ color:inherit; }
 /* The scroll length (ScrollController sets --len in vh units of the small viewport). */
 .s01-spacer{ height:calc(100vh + var(--len, 0) * 1vh); height:calc(100lvh + var(--len, 0) * 1svh); pointer-events:none; }
 html:has(.s01-root), html:has(.s01-root) body{ overscroll-behavior-y:none; }   /* no rubber-band or pull-to-refresh moving the cinematic stage */
-.s01-poster{ position:absolute; inset:0; background:#18170b url(/posters/s01_000.webp) 50% 50%/100% auto no-repeat; transition:opacity .9s ease .1s; }
+.s01-poster{ position:absolute; inset:0; background:#18170b url(../../../../public/posters/s01_000.webp) 50% 50%/100% auto no-repeat; transition:opacity .9s ease .1s; }
 /* The live camera keeps the 16:9 horizontal FOV on narrower screens (image spans the full width) and the 16:9 vertical FOV on wider ones (image spans the full height), so the poster does the same: no size jump when the live Earth fades in. */
 @media (min-aspect-ratio: 16/9){ .s01-poster{ background-size:auto 100%; background-position:100% 50%; } }
 /* Phones (narrower than 4:5): the live camera zooms in, so the poster is a capture of that live first frame and simply covers the screen */
-@media (max-aspect-ratio: 4/5){ .s01-poster{ background-image:url(/posters/s01_000_portrait.webp); background-size:calc(100% * var(--pz, 1)) auto; background-position:50% 50%; } }
+@media (max-aspect-ratio: 4/5){ .s01-poster{ background-image:url(../../../../public/posters/s01_000_portrait.webp); background-size:calc(100% * var(--pz, 1)) auto; background-position:50% 50%; } }
 .s01-poster[data-hidden="true"]{ opacity:0; }
 .s01-canvas{ position:absolute; inset:0; opacity:0; transition:opacity .9s ease; }
 .s01-canvas[data-ready="true"]{ opacity:1; }
