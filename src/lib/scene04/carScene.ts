@@ -81,10 +81,13 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
       return (1.0 - smoothstep(w*0.5, w*0.5+f, d)) * clamp(w/f*1.5, 0.0, 1.0); }
     float aa(vec3 p){ return clamp(1.5 - length(fwidth(p))*2.0, 0.0, 1.0); }   // fade detail smaller than a pixel`;
     // bump + tone noise; layers = [scale vec3, height in metres], tone = [scale, amount]
+    // ARS-076: junction mouths cut out of the boulevard's paving strips and kerbs (three.js world x/z ranges); filled by openJunction() below
+    const CUT = { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, CUTS = { value: 0 };
+    const CUTOUT = 'for (int i = 0; i < 16; i++) { if (i >= uCuts) break; vec4 r = uCut[i]; if (vP.x > r.x && vP.x < r.y && vP.z > r.z && vP.z < r.w) discard; }';
     const detail = (m: any, { layers, tone, space = 'position', extra = '' }: any) => {
         const bumps = layers.map(([sc, h]: any) => `{ vec3 q = vP*vec3(${sc.map((v: number) => v.toFixed(2)).join(',')}); H += (vnoise(q)-0.5)*${h.toFixed(5)}*aa(q); }`).join('\n');
         m.onBeforeCompile = (sh: any) => {
-            sh.uniforms.weaveMap = { value: weave };
+            sh.uniforms.weaveMap = { value: weave }; sh.uniforms.uCut = CUT; sh.uniforms.uCuts = CUTS;
             sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP; varying vec3 vN;')
                 .replace('#include <begin_vertex>', `#include <begin_vertex>
           vN = objectNormal;
@@ -99,7 +102,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
           #endif
           vN = normalize(mat3(modelMatrix)*on);` : 'vP = position;'}`);
             sh.fragmentShader = sh.fragmentShader
-                .replace('#include <common>', '#include <common>\nvarying vec3 vP; varying vec3 vN; uniform sampler2D weaveMap;' + NOISE)
+                .replace('#include <common>', '#include <common>\nvarying vec3 vP; varying vec3 vN; uniform sampler2D weaveMap; uniform vec4 uCut[16]; uniform int uCuts;' + NOISE)
                 .replace('#include <color_fragment>', `#include <color_fragment>
           ${tone ? `diffuseColor.rgb *= 1.0 + (vnoise(vP*${tone[0].toFixed(2)})*0.65 + vnoise(vP*${(tone[0] * 4).toFixed(2)})*0.35 - 0.5)*${tone[1].toFixed(3)};` : ''}
           ${extra}`)
@@ -118,11 +121,11 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     diffuseColor.rgb *= 0.84 + 0.32*h31(vec3(floor(g), 1.0));
     diffuseColor.rgb *= 1.0 - 0.55*max(jl(vP.x, ${s.toFixed(2)}, ${jw.toFixed(3)}), jl(vP.z, ${s.toFixed(2)}, ${jw.toFixed(3)})); }`;
     const GROUND: [RegExp, any][] = [
-        [/cement pavers/i, { layers: [[[70, 70, 70], 0.002]], tone: [0.5, 0.4], extra: pavers(0.6, 0.014) }],
+        [/cement pavers/i, { layers: [[[70, 70, 70], 0.002]], tone: [0.5, 0.4], extra: CUTOUT + pavers(0.6, 0.014) }],
         [/cement slabs/i, { layers: [[[60, 60, 60], 0.002]], tone: [0.5, 0.4], extra: pavers(1.5, 0.018) }],
         [/grass/i, { layers: [[[30, 30, 30], 0.02]], tone: [0.4, 0.8] }],
         [/road paint/i, { layers: [[[45, 45, 45], 0.002]], tone: [6.0, 0.5] }],
-        [/kerb stone/i, { layers: [[[60, 60, 60], 0.002]], tone: [2.0, 0.3], extra: 'diffuseColor.rgb *= 1.0 - 0.5*jl(vP.z, 1.0, 0.025);' }],
+        [/kerb stone/i, { layers: [[[60, 60, 60], 0.002]], tone: [2.0, 0.3], extra: CUTOUT + 'diffuseColor.rgb *= 1.0 - 0.5*jl(vP.z, 1.0, 0.025);' }],
         [/asphalt|road|tarmac|lane/i, { layers: [[[38, 38, 38], 0.012], [[7, 7, 7], 0.006]], tone: [0.35, 0.35] }],
         [/limestone|paver|sett|stone|marble|kerb|curb|concrete|cement|plaster|pavement|sidewalk|plaza/i, { layers: [[[60, 60, 60], 0.003], [[9, 9, 9], 0.004]], tone: [1.3, 0.22] }],
     ];
@@ -289,47 +292,68 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     let trails: ReturnType<typeof createTrails> | null = null;
     const casts = (mat: any) => !mat.transparent && !mat.emissive?.getHex() && !/grass blade|T leaf|road paint|T window|^ARSANN/.test(mat.name);
     let pending: [THREE.Mesh, string][] = [];
-    // ARS-075 (owner, 2026-12-05): the side street to the Smart Parking forecourt meets the boulevard across the 9 m paving strip
-    // ("this part must be road, not pavement"). Website-only fix, the Blender file is untouched: measure the strip and the side street
-    // as they load (Blender coordinates: x east, y north, z up) and lay the side street's own asphalt across the strip where they meet.
-    const J = { stripX: [Infinity, -Infinity], stripTop: -Infinity, streetY: [Infinity, -Infinity], streetTop: -Infinity, mat: -1, made: false };
-    /** Which sample points (x, y) fall inside the geometry's triangles seen from above, and the highest surface there. */
-    const cover = (geo: THREE.BufferGeometry, pts: [number, number][]) => {
-        const pos = geo.getAttribute('position'), idx = geo.getIndex(), hit = new Set<number>(); let top = -Infinity;
-        if (!pos?.array) return { hit, top };
+    // ARS-075/076 (owner, 2026-12-05): the boulevard's 9 m paving strips (both sides) ran across the mouths of the side streets
+    // ("this part must be road, not pavement"). Website-only fix, the Blender file is untouched: as the city loads, measure the strips and
+    // every side street that meets them (Blender coordinates: x east, y north, z up) and lay that street's own asphalt across the strip.
+    const STEP = 0.25, Y0 = -345, NY = 2921, PROBE = 38, KERB = 0.8;   // KERB: the kerb stones either side of a strip lie within 0.8 m of it   // sample lines run along the strips' length, 7 m outside each strip
+    const sides = [1, -1] as const;
+    const J = {
+        edge: new Map<number, number[][]>(),                                    // side → measured [inner, outer] strip edges (|x|)
+        stripTop: -Infinity,
+        street: new Map<number, { top: Float32Array; mat: Int16Array }>(sides.map(sd => [sd, { top: new Float32Array(NY).fill(-Infinity), mat: new Int16Array(NY).fill(-1) }])),
+        made: new Set<string>(),
+    };
+    /** Sample points (x, y) inside the geometry's triangles seen from above: index → surface height there. */
+    const cover = (geo: THREE.BufferGeometry, pts: [number, number][], each: (k: number, z: number) => void) => {
+        const pos = geo.getAttribute('position'), idx = geo.getIndex(); if (!pos?.array) return;
         geo.computeBoundingBox(); const b = geo.boundingBox!;
-        const live = pts.map((p, k) => [p, k] as const).filter(([[x, y]]) => x >= b.min.x && x <= b.max.x && y >= b.min.y && y <= b.max.y); if (!live.length) return { hit, top };
+        const live = pts.map((p, k) => [p, k] as const).filter(([[x, y]]) => x >= b.min.x && x <= b.max.x && y >= b.min.y && y <= b.max.y); if (!live.length) return;
         const n = idx ? idx.count : pos.count, v = (k: number) => idx ? idx.getX(k) : k;
         for (let t = 0; t < n; t += 3) {
             const a = v(t), c = v(t + 1), d = v(t + 2), ax = pos.getX(a), ay = pos.getY(a), bx = pos.getX(c), by = pos.getY(c), cx = pos.getX(d), cy = pos.getY(d);
             const den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy); if (Math.abs(den) < 1e-9) continue;
+            const x0 = Math.min(ax, bx, cx), x1 = Math.max(ax, bx, cx), y0 = Math.min(ay, by, cy), y1 = Math.max(ay, by, cy);
             for (const [[x, y], k] of live) {
+                if (x < x0 || x > x1 || y < y0 || y > y1) continue;
                 const l1 = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / den, l2 = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / den;
-                if (l1 >= -1e-6 && l2 >= -1e-6 && l1 + l2 <= 1 + 1e-6) { hit.add(k); top = Math.max(top, l1 * pos.getZ(a) + l2 * pos.getZ(c) + (1 - l1 - l2) * pos.getZ(d)); }
+                if (l1 >= -1e-6 && l2 >= -1e-6 && l1 + l2 <= 1 + 1e-6) each(k, l1 * pos.getZ(a) + l2 * pos.getZ(c) + (1 - l1 - l2) * pos.getZ(d));
             }
         }
-        return { hit, top };
     };
-    // sample lines (Blender metres): across the strip at the side street's middle, and along the side street just east of the strip
-    const ACROSS = Array.from({ length: 121 }, (_, i) => [12 + i * 0.25, -75] as [number, number]);
-    const ALONG = Array.from({ length: 161 }, (_, i) => [38, -100 + i * 0.25] as [number, number]);
+    const ACROSS = sides.flatMap(sd => [-150, -75, 0, 75, 150].flatMap(y => Array.from({ length: 121 }, (_, i) => [sd * (12 + i * STEP), y] as [number, number])));
+    const ALONG = new Map(sides.map(sd => [sd, Array.from({ length: NY }, (_, i) => [sd * PROBE, Y0 + i * STEP] as [number, number])]));
     const measure = (geo: THREE.BufferGeometry, m: number) => {
-        const name = materials[m].name, strip = /RZ cement pavers/.test(name), street = /RZ asphalt cross street/.test(name); if (!strip && !street) return;
-        const { hit, top } = cover(geo, strip ? ACROSS : ALONG); if (!hit.size) return;
-        const vals = [...hit].map(k => strip ? ACROSS[k][0] : ALONG[k][1]), lo = Math.min(...vals) - 0.125, hi = Math.max(...vals) + 0.125;
-        if (strip) { J.stripX = [lo, hi]; J.stripTop = top; } else { J.streetY = [lo, hi]; J.streetTop = top; J.mat = m; }
+        const name = materials[m].name;
+        if (/RZ cement pavers/.test(name)) {
+            const hits = new Map<string, number[]>();
+            cover(geo, ACROSS, (k, z) => { const [x, y] = ACROSS[k]; const key = `${Math.sign(x)}|${y}`; (hits.get(key) ?? hits.set(key, []).get(key)!).push(Math.abs(x)); J.stripTop = Math.max(J.stripTop, z); });
+            for (const [key, xs] of hits) { const sd = +key.split('|')[0]; (J.edge.get(sd) ?? J.edge.set(sd, []).get(sd)!).push([Math.min(...xs) - STEP / 2, Math.max(...xs) + STEP / 2]); }
+        }
+        else if (/RZ asphalt cross street/.test(name)) {
+            for (const sd of sides) { const st = J.street.get(sd)!; cover(geo, ALONG.get(sd)!, (k, z) => { if (z > st.top[k]) { st.top[k] = z; st.mat[k] = m; } }); }
+        }
     };
     const openJunction = () => {
-        if (J.made || J.mat < 0 || !isFinite(J.stripTop) || !isFinite(J.streetY[0])) return;
-        const w = J.stripX[1] - J.stripX[0], d = J.streetY[1] - J.streetY[0];
-        if (!(w > 4 && w < 14 && d > 6 && d < 30)) { console.warn('[scene04] junction not where expected, left as is', J); J.made = true; return; }
-        const geo = keep(new THREE.PlaneGeometry(w + 0.1, d)); const mesh = new THREE.Mesh(geo, materials[J.mat]);
-        mesh.position.set((J.stripX[0] + J.stripX[1]) / 2, (J.streetY[0] + J.streetY[1]) / 2, Math.max(J.stripTop, J.streetTop) + 0.004);
-        mesh.receiveShadow = true; mesh.name = 'junction road (ARS-075)'; pending.push([mesh, 'static']); J.made = true;
-        if (process.env.NODE_ENV !== 'production') console.info('[scene04] junction opened', { x: J.stripX, y: J.streetY, z: mesh.position.z });
+        for (const sd of sides) {
+            const edges = (J.edge.get(sd) ?? []).filter(([a, b]) => b - a > 4 && b - a < 14).sort((p, q) => p[0] - q[0]); if (!edges.length || !isFinite(J.stripTop)) continue;
+            const [inner, outer] = edges[edges.length >> 1], st = J.street.get(sd)!;
+            for (let k = 0; k < NY;) {                                          // each run of street samples is one side street's mouth
+                if (st.mat[k] < 0) { k++; continue; }
+                const k0 = k; let top = -Infinity; while (k < NY && st.mat[k] >= 0) top = Math.max(top, st.top[k++]);
+                const y0 = Y0 + k0 * STEP - STEP / 2, y1 = Y0 + (k - 1) * STEP + STEP / 2, key = `${sd}|${Math.round(y0)}`;
+                if (J.made.has(key) || k >= NY || k0 === 0) continue;                 // a run touching the ends may be cut off: leave it
+                J.made.add(key); if (!(y1 - y0 > 6 && y1 - y0 < 30)) continue;      // not a side street's width (a lot, a frontage road): leave it
+                if (CUTS.value >= 16) continue;
+                const a = inner - KERB, b = outer + KERB, mesh = new THREE.Mesh(keep(new THREE.PlaneGeometry(b - a, y1 - y0)), materials[st.mat[k0]]);
+                mesh.position.set(sd * (a + b) / 2, (y0 + y1) / 2, top + 0.004);   // level with the side street; the strip and kerbs are cut away here
+                CUT.value[CUTS.value++].set(sd > 0 ? a : -b, sd > 0 ? b : -a, -y1, -y0);   // three.js world: x = Blender x, z = -Blender y
+                mesh.receiveShadow = true; mesh.name = 'junction road (ARS-075)'; pending.push([mesh, 'static']);
+                if (process.env.NODE_ENV !== 'production') console.info('[scene04] junction opened', { side: sd, x: [inner, outer], y: [+y0.toFixed(2), +y1.toFixed(2)] });
+            }
+        }
     };
     const add = (geo: THREE.BufferGeometry, m: number, group: string, n: number) => {
-        if (!n && !J.made) measure(geo, m);
+        if (!n) measure(geo, m);
         const mesh = n ? new THREE.InstancedMesh(geo, materials[m], n) : new THREE.Mesh(geo, materials[m]);
         mesh.castShadow = group !== 'static' && casts(materials[m]);
         mesh.receiveShadow = true;
@@ -360,6 +384,16 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const detailed = new Set(materials.filter(m => m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile));
     still.forEach(i => { if (!moving.has(i)) bakeShadows(materials[i], true); });
     moving.forEach(i => { if (!still.has(i)) bakeShadows(materials[i], false); });
+    /** ARS-076: discard a (shadow-baked) material's fragments below 12 m inside the opened junction mouths. */
+    const cutOut = (m: any) => {
+        if (!m.userData.baked || m.userData.cut) return; m.userData.cut = true;
+        const before = m.onBeforeCompile, k0 = m.customProgramCacheKey();
+        m.onBeforeCompile = (sh: any, r: any) => { before.call(m, sh, r); sh.uniforms.uCut = CUT; sh.uniforms.uCuts = CUTS;
+            sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uCut[16]; uniform int uCuts;')
+                .replace('#include <lights_fragment_end>', `if (vBk.y < 12.0) { vec3 vP = vBk; ${CUTOUT} }\n#include <lights_fragment_end>`); };
+        m.customProgramCacheKey = () => k0 + '|cut';
+    };
+    materials.forEach((m: any) => { if (/^T lamp/.test(m.name)) cutOut(m); });   // street lamp heads (their poles are in the static palette)
     const palette = new Map<string, number>();
     const plain = (m: any) => m.type === 'MeshStandardMaterial' && !m.map && !m.transparent && !m.envMap && !m.emissive.getHex()
         && !detailed.has(m) && !/^ARSANN|^mirror|^T window|grass|T leaf|T roof|T water|T wall|road paint/.test(m.name) && !limitFor(m.name);
@@ -367,7 +401,9 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         const rough = Math.round(m.roughness * 4) / 4, metal = Math.round(m.metalness * 2) / 2, key = `${group}|${rough}|${metal}`;
         if (!palette.has(key)) {
             const p = new THREE.MeshStandardMaterial({ roughness: rough, metalness: metal, vertexColors: true, side: THREE.DoubleSide });
-            p.name = 'palette'; bakeShadows(p, group === 'static'); palette.set(key, materials.push(p) - 1);
+            p.name = 'palette'; bakeShadows(p, group === 'static');
+            if (group === 'static') cutOut(p);   // ARS-076: street furniture that stood on the paving strip goes with it inside an opened junction
+            palette.set(key, materials.push(p) - 1);
         }
         return palette.get(key)!;
     };
