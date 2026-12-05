@@ -289,7 +289,47 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     let trails: ReturnType<typeof createTrails> | null = null;
     const casts = (mat: any) => !mat.transparent && !mat.emissive?.getHex() && !/grass blade|T leaf|road paint|T window|^ARSANN/.test(mat.name);
     let pending: [THREE.Mesh, string][] = [];
+    // ARS-075 (owner, 2026-12-05): the side street to the Smart Parking forecourt meets the boulevard across the 9 m paving strip
+    // ("this part must be road, not pavement"). Website-only fix, the Blender file is untouched: measure the strip and the side street
+    // as they load (Blender coordinates: x east, y north, z up) and lay the side street's own asphalt across the strip where they meet.
+    const J = { stripX: [Infinity, -Infinity], stripTop: -Infinity, streetY: [Infinity, -Infinity], streetTop: -Infinity, mat: -1, made: false };
+    /** Which sample points (x, y) fall inside the geometry's triangles seen from above, and the highest surface there. */
+    const cover = (geo: THREE.BufferGeometry, pts: [number, number][]) => {
+        const pos = geo.getAttribute('position'), idx = geo.getIndex(), hit = new Set<number>(); let top = -Infinity;
+        if (!pos?.array) return { hit, top };
+        geo.computeBoundingBox(); const b = geo.boundingBox!;
+        const live = pts.map((p, k) => [p, k] as const).filter(([[x, y]]) => x >= b.min.x && x <= b.max.x && y >= b.min.y && y <= b.max.y); if (!live.length) return { hit, top };
+        const n = idx ? idx.count : pos.count, v = (k: number) => idx ? idx.getX(k) : k;
+        for (let t = 0; t < n; t += 3) {
+            const a = v(t), c = v(t + 1), d = v(t + 2), ax = pos.getX(a), ay = pos.getY(a), bx = pos.getX(c), by = pos.getY(c), cx = pos.getX(d), cy = pos.getY(d);
+            const den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy); if (Math.abs(den) < 1e-9) continue;
+            for (const [[x, y], k] of live) {
+                const l1 = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / den, l2 = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / den;
+                if (l1 >= -1e-6 && l2 >= -1e-6 && l1 + l2 <= 1 + 1e-6) { hit.add(k); top = Math.max(top, l1 * pos.getZ(a) + l2 * pos.getZ(c) + (1 - l1 - l2) * pos.getZ(d)); }
+            }
+        }
+        return { hit, top };
+    };
+    // sample lines (Blender metres): across the strip at the side street's middle, and along the side street just east of the strip
+    const ACROSS = Array.from({ length: 121 }, (_, i) => [12 + i * 0.25, -75] as [number, number]);
+    const ALONG = Array.from({ length: 161 }, (_, i) => [38, -100 + i * 0.25] as [number, number]);
+    const measure = (geo: THREE.BufferGeometry, m: number) => {
+        const name = materials[m].name, strip = /RZ cement pavers/.test(name), street = /RZ asphalt cross street/.test(name); if (!strip && !street) return;
+        const { hit, top } = cover(geo, strip ? ACROSS : ALONG); if (!hit.size) return;
+        const vals = [...hit].map(k => strip ? ACROSS[k][0] : ALONG[k][1]), lo = Math.min(...vals) - 0.125, hi = Math.max(...vals) + 0.125;
+        if (strip) { J.stripX = [lo, hi]; J.stripTop = top; } else { J.streetY = [lo, hi]; J.streetTop = top; J.mat = m; }
+    };
+    const openJunction = () => {
+        if (J.made || J.mat < 0 || !isFinite(J.stripTop) || !isFinite(J.streetY[0])) return;
+        const w = J.stripX[1] - J.stripX[0], d = J.streetY[1] - J.streetY[0];
+        if (!(w > 4 && w < 14 && d > 6 && d < 30)) { console.warn('[scene04] junction not where expected, left as is', J); J.made = true; return; }
+        const geo = keep(new THREE.PlaneGeometry(w + 0.1, d)); const mesh = new THREE.Mesh(geo, materials[J.mat]);
+        mesh.position.set((J.stripX[0] + J.stripX[1]) / 2, (J.streetY[0] + J.streetY[1]) / 2, Math.max(J.stripTop, J.streetTop) + 0.004);
+        mesh.receiveShadow = true; mesh.name = 'junction road (ARS-075)'; pending.push([mesh, 'static']); J.made = true;
+        if (process.env.NODE_ENV !== 'production') console.info('[scene04] junction opened', { x: J.stripX, y: J.streetY, z: mesh.position.z });
+    };
     const add = (geo: THREE.BufferGeometry, m: number, group: string, n: number) => {
+        if (!n && !J.made) measure(geo, m);
         const mesh = n ? new THREE.InstancedMesh(geo, materials[m], n) : new THREE.Mesh(geo, materials[m]);
         mesh.castShadow = group !== 'static' && casts(materials[m]);
         mesh.receiveShadow = true;
@@ -407,6 +447,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     };
     /** Add what build() made, after its shaders are ready so that nothing stutters when it appears. */
     const show = async () => {
+        openJunction();
         const list = pending; pending = [];
         const holder = new THREE.Group();
         list.forEach(([mesh]) => holder.add(mesh));

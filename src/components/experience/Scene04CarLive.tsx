@@ -77,6 +77,7 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
         const { createCarScene } = await import('@/lib/scene04/carScene');
         const made = await createCarScene(canvas, abort.signal, { onStage: () => { dirty = true; } });
         if (abort.signal.aborted) { made.dispose(); return; }
+        if (process.env.NODE_ENV !== 'production') (window as unknown as { __car?: CarScene }).__car = made;   // dev-only inspection hook
         car = made; car.resize(el.clientWidth, el.clientHeight); car.render(frame()); dirty = true; still.style.display = 'none'; show(); readiness.mark('car');
         made.complete.catch(err => { if (!abort.signal.aborted) console.warn('[scene04] some car scene detail did not load', err); });
         console.info('[scene04] car scene ready', car.timings);
