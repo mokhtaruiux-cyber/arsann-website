@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { readiness } from '@/lib/engine/readiness';
 import { registry } from '@/lib/engine/registry';
 import { scheduler } from '@/lib/engine/scheduler';
+import { adaptiveDpr } from '@/lib/engine/adaptiveDpr';
 import { scene02Progress, scene03Progress, scene04Progress } from '@/lib/scene01/progress';
 import type { CarScene } from '@/lib/scene04/carScene';
 import { CAR_STILLS, carFiles, prefetchCar } from '@/lib/scene04/carFiles';
@@ -62,7 +63,9 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
         e.style.opacity = ok ? String(p.on) : '0';
       }
     };
-    const draw = () => { if (!car || vis <= 0 || !(dirty || car.animating())) return; dirty = false; car.render(frame(), scheduler.ambient()); placeLabels(); scheduler.markRender('car'); };
+    let sharp: ReturnType<typeof adaptiveDpr> | null = null;   // ARS-072: phones lower sharpness (not detail) if the city cannot hold ~45 fps
+    const draw = () => { if (!car || vis <= 0 || !(dirty || car.animating())) return; dirty = false; car.render(frame(), scheduler.ambient()); placeLabels(); scheduler.markRender('car');
+      sharp ??= adaptiveDpr(d => { if (!car) return; car.renderer.setPixelRatio(d); car.resize(el.clientWidth, el.clientHeight); dirty = true; }, car.renderer.getPixelRatio(), 1); sharp.frame(); };
     const offFrame = scheduler.add('render', draw, 30, 'car');
     const ro = new ResizeObserver(() => { car?.resize(el.clientWidth, el.clientHeight); dirty = true; }); ro.observe(el);
     const offRegistry = registry.register({ id: 'car', label: 'Car drive (live three.js)', info: () => car ? { frame: +frame().toFixed(1), drawCalls: car.renderer.info.render.calls, triangles: car.renderer.info.render.triangles, geometries: car.renderer.info.memory.geometries, textures: car.renderer.info.memory.textures, ...car.timings } : { loading: started } });

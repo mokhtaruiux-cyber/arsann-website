@@ -1,4 +1,5 @@
 'use client';
+import { adaptiveDpr } from '@/lib/engine/adaptiveDpr';
 import { readiness } from '@/lib/engine/readiness';
 /** Scene 03 from the Blender v10 work copy (one GLB: horse, man, braided leather lead with snap clip, thobe, shemagh, dunes, strand tail/mane hair; live sand tracks from Scene03SandTracks).
  *  Default heritage scene (owner approved). ?scene03=old falls back to the previous Scene03HorseCanvas.
@@ -98,6 +99,7 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
       const fogK = Math.max(1, camera.position.y / 75); (scene.fog as THREE.Fog).near = 60 * fogK; (scene.fog as THREE.Fog).far = 320 * fogK;
       camera.near = Math.max(.03, camera.position.y * .001); camera.far = Math.max(1000, camera.position.y * 5); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(target);
       if (camera.position.y < .25) camera.position.y = .25;
+      desertWalk.dist = camera.position.distanceTo(C);
       altitude.value = sm((camera.position.y - 85) / 140); plants?.update(camera.position.y);
       sky.position.copy(camera.position); sky.scale.setScalar(camera.far / 400 * .8);
       camera.updateMatrixWorld(); gold?.update(p, performance.now() / 1000, camera, renderer.domElement.height);
@@ -136,9 +138,15 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
         finally { meshes.forEach(m => { m.visible = true; }); }
       } catch { /* warming is an optimisation: the scene still draws without it */ }
     };
-    const off = scheduler.add('render', () => { const dt = Math.min(clock.getDelta(), .1); if (!ready || el.parentElement?.style.visibility === 'hidden') return; mixer?.update(dt);
+    // ARS-071: skip the frame when nobody can see the desert. The hide flag is set on the scene wrapper (.s02-canvas), not on el's own parent,
+    // so the old check never fired and the desert rendered behind the Earth and behind the car the whole time (two full 3D scenes at once on a phone).
+    let car: HTMLElement | null = null;
+    const unseen = () => { for (let n: HTMLElement | null = el, k = 0; n && k < 4; n = n.parentElement, k++) if (n.style.visibility === 'hidden') return true;
+      car ??= document.querySelector<HTMLElement>('.s04-car'); return !!car && car.style.visibility === 'visible' && car.style.opacity === '1'; };
+    const sharp = adaptiveDpr(d => { renderer.setPixelRatio(d); resize(); }, renderer.getPixelRatio());
+    const off = scheduler.add('render', () => { const dt = Math.min(clock.getDelta(), .1); if (!ready || (!standalone && unseen())) return; mixer?.update(dt);
       // The walk cycle plays in place; each footfall presses a print that then travels back with the ground in the sand shader. The dunes themselves never move.
-      if (tracks && mixer) { tracks.update(mixer.time); desertWalk.time = mixer.time; } draw(read(), standalone ? 1 : Math.min(1, Math.max(0, diveProgressRef.current ?? 0))); }, 21, 'desert-blender');
+      if (tracks && mixer) { tracks.update(mixer.time); desertWalk.time = mixer.time; } draw(read(), standalone ? 1 : Math.min(1, Math.max(0, diveProgressRef.current ?? 0))); sharp.frame(); }, 21, 'desert-blender');
     return () => { dead = true; off(); ro.disconnect(); deck?.dispose(); plants?.dispose(); delete el.dataset.glbReady; if (!standalone) readiness.unmark('desert'); depthProxies.forEach(d => d.dispose()); renderer.dispose(); scene.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach(x => x?.dispose()); }); renderer.domElement.remove(); };
   }, [diveProgressRef, heritageProgressRef, standalone]);
   return <div style={{ position: 'absolute', inset: 0 }} aria-hidden="true">
