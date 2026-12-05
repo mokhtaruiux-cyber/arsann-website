@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { CITIES, R, lonLatToVec3 } from '@/lib/recon/config';
+import { TILE_GLSL } from '@/lib/scene01/cloudDeck';
+import type { EarthV4 } from '@/lib/scene01/earthV4';
 
 /** Scene 01 v3 live effects, matched to the approved Blender preview (scene01_origin_v3.blend):
  *  1. animated gold technology arcs between every city pair (soft opacity, travelling pulse, glow copy)
- *  2. billowing cloud cover that conquers the frame from the edges inward after the cities were shown */
+ *  2. the v4 fly-through: real cumulus sprites the camera passes through after the cities were shown */
 const ARC_VERT = 'attribute float aPhase; attribute float aStart; varying vec2 vUv; varying float vPhase; varying float vStart; void main(){ vUv = uv; vPhase = aPhase; vStart = aStart; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 const ARC_FRAG = `uniform float uTime; uniform float uProg; uniform float uGlow; uniform float uFade; varying vec2 vUv; varying float vPhase; varying float vStart;
 void main(){
@@ -16,30 +18,20 @@ void main(){
   vec3 col = vec3(1.0, 0.62, 0.10) * (1.6 + 10.0 * h);
   gl_FragColor = vec4(col, a);
 }`;
-const CLOUD_VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
-const CLOUD_FRAG = `uniform float uAmt; uniform float uTime; uniform float uScale; uniform float uSeed; uniform float uAspect; varying vec2 vUv;
-float hash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-float noise(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
-             mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z); }
-float fbm(vec3 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++){ s += a * noise(p); p *= 2.02; a *= 0.5; } return s; }
-void main(){
-  vec3 p = vec3(vUv * vec2(uAspect * 1.35, 1.1) * 0.8 * uScale + vec2(uSeed, uSeed * 0.7) + vec2(uTime * 0.02, 0.0), uTime * 0.25 + uSeed);   // noise space follows the screen, so clouds keep their shape on any aspect ratio
-  float n = fbm(p);
-  float st = clamp((n - 0.36) / 0.30, 0.0, 1.0);
-  float dens = st + length(vUv - 0.5) * 0.9;          // clouds build from the edges toward the centre
-  float th = 1.5 - 1.75 * uAmt;
-  float a = smoothstep(th, th + 0.22, dens);
-  vec3 col = mix(vec3(0.56, 0.63, 0.76), vec3(1.0), smoothstep(0.35, 0.9, st)) * 2.1;   // matched to Scene 02's opening clouds (hand-off)
-  gl_FragColor = vec4(col, a);
+/** v4 fly-through: camera-facing cumulus sprites at their positions in the approved Blender edit. */
+const PUFF_VERT = `${TILE_GLSL}
+attribute vec3 iPos; attribute vec3 iData; varying vec2 vUv; varying float vA;
+void main(){ vec2 q = uv; if (iData.x < 0.0) q.x = 1.0 - q.x; vUv = tileUv(q, iData.y);
+  vec4 mv = modelViewMatrix * vec4(iPos, 1.0); mv.xy += position.xy * abs(iData.x); vA = iData.z * smoothstep(0.02, 0.09, -mv.z); gl_Position = projectionMatrix * mv; }`;
+const PUFF_FRAG = `uniform sampler2D uMap; varying vec2 vUv; varying float vA;
+void main(){ vec4 t = texture2D(uMap, vUv); float a = t.a * vA; if (a < 0.004) discard; gl_FragColor = vec4(t.rgb * 1.12, a);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
 }`;
 const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-/** Linear cloud amount per layer j on the 0..100 scroll scale: 0 at 84+j, 0.5 at 93, 1 at 100. */
-const cloudAmt = (j: number, prog: number) => { const k = prog * 100, s = 84 + j; return k <= s ? 0 : k <= 93 ? 0.5 * (k - s) / (93 - s) : 0.5 + 0.5 * Math.min(1, (k - 93) / 7); };
+export type V3Fx = { update: (prog: number, time: number, cam: THREE.PerspectiveCamera | undefined, arcsOn: boolean) => void; addPuffs: (v4: EarthV4, atlas: THREE.Texture) => THREE.Mesh; dispose: () => void; /** for ARSANN Studio toggles */ group: THREE.Group; cloudLayers: THREE.Mesh[] };
 
-export type V3Fx = { update: (prog: number, time: number, cam: THREE.PerspectiveCamera | undefined, arcsOn: boolean) => void; dispose: () => void; /** for ARSANN Studio toggles */ group: THREE.Group; cloudLayers: THREE.Mesh[] };
-
-export function createV3Effects(root: THREE.Object3D, cam: THREE.PerspectiveCamera | undefined): V3Fx {
+export function createV3Effects(root: THREE.Object3D): V3Fx {
   // ---- arcs between every pair of cities (28), shared materials, per-vertex phase/start ----
   const group = new THREE.Group(); group.name = 'V3_ARCS';
   const mk = (glow: number) => new THREE.ShaderMaterial({ vertexShader: ARC_VERT, fragmentShader: ARC_FRAG, transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uProg: { value: 0 }, uGlow: { value: glow }, uFade: { value: 1 } } });
@@ -56,23 +48,39 @@ export function createV3Effects(root: THREE.Object3D, cam: THREE.PerspectiveCame
     }
   }
   group.visible = false; root.add(group);
-  // ---- cloud cover: three layers parented to the camera ----
-  const layers: { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; dist: number }[] = [];
-  if (cam) [[1.7, 2.2, 3.1], [1.35, 3.4, 7.7], [1.0, 5.0, 1.9]].forEach(([dist, scale, seed], j) => {
-    const mat = new THREE.ShaderMaterial({ vertexShader: CLOUD_VERT, fragmentShader: CLOUD_FRAG, transparent: true, depthTest: false, depthWrite: false, uniforms: { uAmt: { value: 0 }, uTime: { value: 0 }, uScale: { value: scale }, uSeed: { value: seed }, uAspect: { value: 1.78 } } });
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat); mesh.position.set(0, 0, -dist); mesh.renderOrder = 20 + j; mesh.frustumCulled = false; mesh.visible = false; cam.add(mesh); layers.push({ mesh, mat, dist });
-  });
+  // ---- fly-through clouds (added once the v4 data and sprite atlas have arrived) ----
+  const cloudLayers: THREE.Mesh[] = [];
+  let puffs: { mesh: THREE.Mesh; geo: THREE.InstancedBufferGeometry; mat: THREE.ShaderMaterial; map: THREE.Texture; list: number[][]; pos: THREE.InstancedBufferAttribute; data: THREE.InstancedBufferAttribute } | null = null;
+  const dropPuffs = () => { if (!puffs) return; puffs.mesh.removeFromParent(); puffs.geo.dispose(); puffs.mat.dispose(); puffs.map.dispose(); puffs = null; cloudLayers.length = 0; };
+  const addPuffs = (v4: EarthV4, atlas: THREE.Texture) => {
+    dropPuffs(); const n = v4.puffs.length; const quad = new THREE.PlaneGeometry(1, 1); const geo = new THREE.InstancedBufferGeometry();
+    geo.index = quad.index; geo.setAttribute('position', quad.attributes.position); geo.setAttribute('uv', quad.attributes.uv); geo.instanceCount = 0;
+    const pos = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage), data = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('iPos', pos); geo.setAttribute('iData', data);
+    const map = atlas.clone(); map.colorSpace = THREE.SRGBColorSpace; map.needsUpdate = true;   // lit in linear light like the Blender render
+    const mat = new THREE.ShaderMaterial({ vertexShader: PUFF_VERT, fragmentShader: PUFF_FRAG, transparent: true, depthWrite: false, uniforms: { uMap: { value: map } } });
+    const mesh = new THREE.Mesh(geo, mat); mesh.name = 'V4_CLOUD_PUFFS'; mesh.renderOrder = 10; mesh.frustumCulled = false; mesh.visible = false; root.add(mesh);
+    puffs = { mesh, geo, mat, map, list: v4.puffs, pos, data }; cloudLayers.push(mesh);
+    return mesh;
+  };
+  const eye = new THREE.Vector3();
+  const updatePuffs = (prog: number, c: THREE.PerspectiveCamera) => {
+    if (!puffs) return; const k = prog * 100;
+    const live = puffs.list.map(p => { const a = k <= p[5] ? 0 : p[7] * ss(p[5], p[6], k); return { p, a, d: 0 }; }).filter(x => x.a > 0.003);
+    puffs.mesh.visible = live.length > 0; if (!live.length) return;
+    c.getWorldPosition(eye); root.worldToLocal(eye);
+    for (const x of live) x.d = (x.p[0] - eye.x) ** 2 + (x.p[1] - eye.y) ** 2 + (x.p[2] - eye.z) ** 2;
+    live.sort((a, b) => b.d - a.d);
+    live.forEach((x, i) => { puffs!.pos.setXYZ(i, x.p[0], x.p[1], x.p[2]); puffs!.data.setXYZ(i, x.p[3], x.p[4], x.a); });
+    puffs.geo.instanceCount = live.length; puffs.pos.needsUpdate = puffs.data.needsUpdate = true;
+  };
   return {
     update(prog, time, c, arcsOn) {
       group.visible = arcsOn && prog > 0.6;
       if (group.visible) for (const m of [core, glow]) { m.uniforms.uTime.value = time; m.uniforms.uProg.value = prog; m.uniforms.uFade.value = 1 - ss(0.86, 0.95, prog); }
-      layers.forEach((l, j) => {
-        const a = cloudAmt(j, prog); l.mesh.visible = a > 0.001; if (!l.mesh.visible || !c) return;
-        l.mat.uniforms.uAmt.value = a; l.mat.uniforms.uTime.value = time; l.mat.uniforms.uAspect.value = c.aspect;
-        const h = 2 * l.dist * Math.tan(THREE.MathUtils.degToRad(c.fov) / 2); l.mesh.scale.set(h * c.aspect * 1.35, h * 1.1, 1);
-      });
+      if (c) updatePuffs(prog, c);
     },
-    group, cloudLayers: layers.map(l => l.mesh),
-    dispose() { core.dispose(); glow.dispose(); geos.forEach(g => g.dispose()); root.remove(group); layers.forEach(l => { l.mat.dispose(); l.mesh.geometry.dispose(); l.mesh.removeFromParent(); }); },
+    addPuffs, group, cloudLayers,
+    dispose() { core.dispose(); glow.dispose(); geos.forEach(g => g.dispose()); root.remove(group); dropPuffs(); },
   };
 }

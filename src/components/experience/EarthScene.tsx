@@ -5,13 +5,20 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { acquireKTX2 } from '@/lib/engine/ktx2';
-import { COL, CITIES, CAMERA_JSON, GLB_SECONDS, NOTEX_GLB, NOTEX_GLB_V3, R, REGION, TEX_BASE, TIER_SETS_KTX2, TIER_SETS_WEBP, lonLatToVec3, type Tier } from '@/lib/recon/config';
-import { ATMO_FRAG, BORDER_FRAG, BORDER_VERT, CLOUD_BAKE_FRAG, CLOUD_BAKE_VERT, CLOUD_FRAG, EARTH_FRAG, NIGHT_FRAG, OCEAN_FRAG, SHELL_FRAG, VERT } from '@/lib/recon/shaders';
+import { COL, CITIES, CAMERA_JSON, GLB_SECONDS, NOTEX_GLB, NOTEX_GLB_V3, R, REGION, REGION_V4, TEX_BASE, TIER_SETS_KTX2, TIER_SETS_V4, TIER_SETS_WEBP, lonLatToVec3, type Tier } from '@/lib/recon/config';
+import { ATMO_FRAG, BORDER_FRAG, BORDER_VERT, CLOUD_BAKE_FRAG, CLOUD_BAKE_VERT, CLOUD_FRAG, CLOUD_REAL_FRAG, EARTH_FRAG, NIGHT_FRAG, OCEAN_FRAG, SHELL_FRAG, VERT } from '@/lib/recon/shaders';
 import { drive, fitCamera, playAll } from '@/lib/glbOps';
 import { createV3Effects, type V3Fx } from './v3Effects';
 import { scheduler } from '@/lib/engine/scheduler';
 import { overrides, registry } from '@/lib/engine/registry';
 import type { Variant } from '@/lib/recon/variant';
+import { createCloudDeck, loadPuffAtlas, type CloudDeck } from '@/lib/scene01/cloudDeck';
+import { applyV4Camera, at100, loadEarthV4, type EarthV4 } from '@/lib/scene01/earthV4';
+
+/** The white-out the Earth ends on; the Composer draws it over the tone-mapped frame (same deck as the desert dive). */
+const earthDeck: { cover: number; travel: number; deck: CloudDeck | null; warm: boolean } = { cover: 0, travel: 0, deck: null, warm: false };
+/** After the screen pass. The first frame draws it once, invisibly, so the GPU builds its pipelines before the fly-through. */
+function drawDeck(gl: THREE.WebGLRenderer, aspect: number) { earthDeck.deck?.draw(gl, earthDeck.warm ? Math.max(earthDeck.cover, 0.003) : earthDeck.cover, earthDeck.travel, aspect); if (earthDeck.deck) earthDeck.warm = false; }
 
 export type ReconStats = { fps: number; avgMs: number; p95Ms: number; maxMs: number; spikes33: number; frames: number; calls: number; triangles: number; geometries: number; textures: number; programs: number; maxTex: number; gpu: string; camera: string; tier: string; quality: string };
 declare global { interface Window { __recon?: { stats: () => ReconStats | null; ready: boolean; timings: Record<string, number>; resetFrames: () => void; log: unknown[]; renderer?: THREE.WebGLRenderer } } }
@@ -47,7 +54,7 @@ async function loadTex(url: string, gl: THREE.WebGLRenderer, srgb: boolean, ktx2
   if (url.endsWith('.ktx2')) { const t = await ktx2.loadAsync(url); t.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy()); t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; return t; }
   return loadBitmapTex(url, gl, srgb);
 }
-type Assets = { day: THREE.Texture; night: THREE.Texture; mask: THREE.Texture; region: THREE.Texture | null; cloud: THREE.WebGLRenderTarget; quality: Tier };
+type Assets = { day: THREE.Texture; night: THREE.Texture; mask: THREE.Texture; region: THREE.Texture | null; cloud: THREE.Texture; cloudRT: THREE.WebGLRenderTarget | null; quality: Tier };
 
 function bakeClouds(gl: THREE.WebGLRenderer, size: number) {
   const rt = new THREE.WebGLRenderTarget(size, size / 2, { format: THREE.RGBAFormat, type: THREE.UnsignedByteType, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, depthBuffer: false });
@@ -77,13 +84,13 @@ export function EarthScene(p: ReconProps & { tier: Tier; qualityRef: React.RefOb
   const gl = useThree(s => s.gl); const scene = useThree(s => s.scene); const set = useThree(s => s.set); const size = useThree(s => s.size); const camState = useThree(s => s.camera);
   const [assets, setAssets] = useState<Assets | null>(null); const mats = useRef<Record<string, THREE.ShaderMaterial>>({}); const shift = useRef<number[] | null>(null);
   const objs = useRef<{ clouds?: THREE.Mesh; border?: THREE.Mesh; outline?: THREE.Mesh; markers?: THREE.Points; sunDir: THREE.Vector3; cam?: THREE.PerspectiveCamera; markerPos: THREE.Vector3[]; fx?: V3Fx; shell?: THREE.ShaderMaterial; fadeT0?: number }>({ sunDir: new THREE.Vector3(0, 0, 1), markerPos: [] });
-  const stageRef = useRef(6); const stageProp = p.stage ?? 6; useEffect(() => { setRef(stageRef, stageProp); }, [stageProp]); const timings = useRef<Record<string, number>>({});
+  const v4Ref = useRef<EarthV4 | null>(null); const [sprites, setSprites] = useState<{ data: EarthV4; atlas: THREE.Texture } | null>(null); const stageRef = useRef(6); const stageProp = p.stage ?? 6; useEffect(() => { setRef(stageRef, stageProp); }, [stageProp]); const timings = useRef<Record<string, number>>({});
   const origCam = useRef<THREE.Camera | null>(null); const [legacyLoop] = useState(() => scheduler.legacy);
   const { onAssetError, onReady, format, progressive, qualityRef, tier } = p;
 
   useEffect(() => {
     let active = true;
-    const set = format === 'webp' ? TIER_SETS_WEBP : TIER_SETS_KTX2;
+    const set = variant === 'v3' ? TIER_SETS_V4[format === 'webp' ? 'webp' : 'ktx2'] : format === 'webp' ? TIER_SETS_WEBP : TIER_SETS_KTX2;
     const t0 = performance.now();
     const { loader: ktx2, release: releaseKTX2 } = acquireKTX2(gl);   // shared with the desert (one transcoder, one worker pool)
     const textures = new Map<string, Promise<THREE.Texture>>();
@@ -99,17 +106,19 @@ export function EarthScene(p: ReconProps & { tier: Tier; qualityRef: React.RefOb
     };
     const load = async (quality: Tier) => {
       const spec = set[quality];
-      const [day, night, mask, region] = await Promise.all([
+      const clouds = 'clouds' in spec ? (spec.clouds as string) : null;
+      const [day, night, mask, region, real] = await Promise.all([
         loadSharedTexture(spec.day, true), loadSharedTexture(spec.night, true),
         loadSharedTexture(spec.mask, false), spec.region ? loadSharedTexture(spec.region, true) : null,
+        clouds ? loadSharedTexture(clouds, false) : null,
       ]);
       if (!active) return;
       if (region) { region.wrapS = THREE.ClampToEdgeWrapping; region.needsUpdate = true; }
       timings.current[`tex_${quality}_ms`] = Math.round(performance.now() - t0);
       const cloudStart = performance.now();
-      const cloud = bakeClouds(gl, spec.cloud);
+      const cloudRT = real ? null : bakeClouds(gl, spec.cloud);
       timings.current[`bake_${quality}_ms`] = Math.round(performance.now() - cloudStart);
-      setAssets({ day, night, mask, region, cloud, quality });
+      setAssets({ day, night, mask, region, cloud: real ?? cloudRT!.texture, cloudRT, quality });
     };
     const first = progressive === false ? tier : 'low';
     void (async () => {
@@ -133,23 +142,26 @@ export function EarthScene(p: ReconProps & { tier: Tier; qualityRef: React.RefOb
         releaseKTX2();
       });
     };
-  }, [gl, tier, progressive, onAssetError, format]);
+  }, [gl, tier, progressive, onAssetError, format, variant]);
 
   // ---------- build materials / hide the incorrectly-opaque layers ----------
   useEffect(() => {
     if (!assets) return; const g = gltf.scene; const o = objs.current; const find = (n: string) => g.getObjectByName(n) as THREE.Mesh | undefined;
     const sun = g.getObjectByName('SUN'); if (sun) { sun.updateWorldMatrix(true, false); o.sunDir.set(0, 0, 1).applyQuaternion(sun.getWorldQuaternion(new THREE.Quaternion())).normalize(); sun.traverse(x => { const l = x as THREE.DirectionalLight; if (l.isLight) l.intensity = 0; }); }
     const common = { uSunDir: { value: o.sunDir }, uSunI: { value: p.sunI ?? 1.0 } };
+    const atmoI = variant === 'v3' ? 1.4 : 2.3;   // the v4 render keeps a thinner limb
     if (!mats.current.earth) {
-      const rb = [REGION.lon0, REGION.lon1, REGION.lat0, REGION.lat1].map(THREE.MathUtils.degToRad);
-      mats.current.earth = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: EARTH_FRAG, uniforms: { ...common, uFade: { value: 0 }, uDay: { value: assets.day }, uRegion: { value: assets.region ?? assets.day }, uStage: { value: 6 }, uRegionMix: { value: 0 }, uRegionBox: { value: new THREE.Vector4(...rb) } } });
+      const box = variant === 'v3' ? REGION_V4 : REGION; const rb = [box.lon0, box.lon1, box.lat0, box.lat1].map(THREE.MathUtils.degToRad);
+      mats.current.earth = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: EARTH_FRAG, uniforms: { ...common, uFade: { value: 0 }, uDay: { value: assets.day }, uRegion: { value: assets.region ?? assets.day }, uStage: { value: 6 }, uRegionMix: { value: 0 }, uRegionBox: { value: new THREE.Vector4(...rb) }, uV4: { value: variant === 'v3' ? 1 : 0 } } });
       mats.current.night = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: NIGHT_FRAG, transparent: true, depthWrite: false, uniforms: { ...common, uNight: { value: assets.night }, uTint: { value: COL.gold.clone() }, uStrength: { value: 2.2 } } });
       mats.current.ocean = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: OCEAN_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...common, uMask: { value: assets.mask }, uRough: { value: 0.12 }, uStrength: { value: 0.6 } } });
-      mats.current.cloud = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: CLOUD_FRAG, transparent: true, depthWrite: false, uniforms: { ...common, uCloud: { value: assets.cloud.texture }, uColor: { value: COL.pearl.clone() }, uOpacity: { value: 0.92 } } });
-      mats.current.atmo = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: ATMO_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...common, uStrength: { value: 2.3 }, uBlue: { value: COL.atmoBlue.clone() }, uWarm: { value: COL.sunset.clone() }, uPow: { value: 5.0 } } });
+      mats.current.cloud = variant === 'v3'
+        ? new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: CLOUD_REAL_FRAG, transparent: true, depthWrite: false, uniforms: { ...common, uCloud: { value: assets.cloud }, uClear: { value: 0.45 }, uCentre: { value: lonLatToVec3(43, 24, 1) }, uFade: { value: 1 } } })
+        : new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: CLOUD_FRAG, transparent: true, depthWrite: false, uniforms: { ...common, uCloud: { value: assets.cloud }, uColor: { value: COL.pearl.clone() }, uOpacity: { value: 0.92 } } });
+      mats.current.atmo = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: ATMO_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...common, uStrength: { value: atmoI }, uBlue: { value: COL.atmoBlue.clone() }, uWarm: { value: COL.sunset.clone() }, uPow: { value: 5.0 } } });
       const bu = (px: number, color: THREE.Color, alpha: number) => new THREE.ShaderMaterial({ vertexShader: BORDER_VERT, fragmentShader: BORDER_FRAG, transparent: true, depthWrite: false, uniforms: { uPx: { value: px }, uViewH: { value: 1080 }, uFov: { value: 0.5 }, uBase: { value: 0.0045 }, uCenter: { value: lonLatToVec3(45, 24, 1) }, uColor: { value: color }, uReveal: { value: 0 }, uAlpha: { value: alpha } } });
       mats.current.border = bu(2.4, COL.gold.clone(), 1.0); mats.current.outline = bu(5.5, COL.charcoal.clone(), 0.7);
-    } else { mats.current.earth.uniforms.uDay.value = assets.day; mats.current.earth.uniforms.uRegion.value = assets.region ?? assets.day; mats.current.night.uniforms.uNight.value = assets.night; mats.current.ocean.uniforms.uMask.value = assets.mask; mats.current.cloud.uniforms.uCloud.value = assets.cloud.texture; }
+    } else { mats.current.earth.uniforms.uDay.value = assets.day; mats.current.earth.uniforms.uRegion.value = assets.region ?? assets.day; mats.current.night.uniforms.uNight.value = assets.night; mats.current.ocean.uniforms.uMask.value = assets.mask; mats.current.cloud.uniforms.uCloud.value = assets.cloud; }
     const m = mats.current; const setMat = (n: string, mat: THREE.Material, order: number) => { const x = find(n); if (x) { x.material = mat; x.renderOrder = order; x.frustumCulled = false; } return x; };
     setMat('EARTH_SURFACE', m.earth, 0); setMat('OCEANS', m.ocean, 1); setMat('NIGHT_LIGHTS', m.night, 2); o.clouds = setMat('CLOUDS', m.cloud, 3); setMat('ATMOSPHERE', m.atmo, 6);
     o.border = setMat('SAUDI_BORDER', m.border, 5); if (o.border && !o.outline) { o.outline = new THREE.Mesh(o.border.geometry, m.outline); o.outline.renderOrder = 4; o.outline.frustumCulled = false; o.border.parent?.add(o.outline); }
@@ -161,7 +173,7 @@ export function EarthScene(p: ReconProps & { tier: Tier; qualityRef: React.RefOb
         fragmentShader: 'uniform float uA; void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d); if (r > 0.5) discard; vec3 c = r > 0.34 ? vec3(0.30, 0.17, 0.01) : vec3(1.0, 0.78, 0.25); /* gold marker (daylight edit) */ gl_FragColor = vec4(c, uA);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
       o.markers = new THREE.Points(geo, mk); o.markers.renderOrder = 7; o.markers.frustumCulled = false; root.add(o.markers);
     }
-    if (variant === 'v3' && root && !o.fx) o.fx = createV3Effects(root, gltf.cameras[0] as THREE.PerspectiveCamera | undefined);
+    if (variant === 'v3' && root && !o.fx) o.fx = createV3Effects(root);
     let active = true;
     void (async () => {
       const t0 = performance.now();
@@ -208,7 +220,28 @@ export function EarthScene(p: ReconProps & { tier: Tier; qualityRef: React.RefOb
     objs.current.outline?.parent?.remove(objs.current.outline);
     objs.current.outline = undefined; objs.current.border = undefined; objs.current.clouds = undefined;
   }, [gltf, glbUrl]);
-  useEffect(() => () => { assets?.cloud.dispose(); }, [assets]);
+  useEffect(() => () => { assets?.cloudRT?.dispose(); }, [assets]);
+  useEffect(() => { // v4 camera path + fly-through clouds + the white-out deck
+    if (variant !== 'v3') return; const controller = new AbortController(); let alive = true; let deck: CloudDeck | null = null;
+    void (async () => {
+      try {
+        const data = await loadEarthV4(controller.signal); if (!alive) return; v4Ref.current = data;
+        const atlas = await loadPuffAtlas(); if (!alive) return;
+        gl.initTexture(atlas); deck = createCloudDeck(atlas); earthDeck.deck = deck; earthDeck.warm = true;
+        await gl.compileAsync(deck.scene, deck.camera); if (alive) setSprites({ data, atlas });
+      } catch { if (alive && !controller.signal.aborted) onAssetError?.(); }
+    })();
+    return () => { alive = false; controller.abort(); if (earthDeck.deck === deck) earthDeck.deck = null; deck?.dispose(); earthDeck.cover = 0; };
+  }, [gl, gltf, variant, onAssetError]);
+
+  useEffect(() => { // fly-through sprites: needs both the effects group (built with the Earth materials) and the downloaded sprites
+    const fx = objs.current.fx; if (!sprites || !assets || !fx || fx.cloudLayers.length) return;
+    const mesh = fx.addPuffs(sprites.data, sprites.atlas), geo = mesh.geometry as THREE.InstancedBufferGeometry;
+    // link the program and upload now (HDR target, like the Composer): one invisible draw, not a stall on the first frame of the fly-through
+    gl.initTexture((mesh.material as THREE.ShaderMaterial).uniforms.uMap.value as THREE.Texture);
+    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }), prev = gl.getRenderTarget(); mesh.visible = true; geo.instanceCount = 1;
+    gl.setRenderTarget(rt); gl.render(mesh, camState); gl.setRenderTarget(prev); geo.instanceCount = 0; mesh.visible = false; rt.dispose();
+  }, [sprites, assets, gl, camState]);
 
   useFrame((state, dt) => {
     const o = objs.current; const m = mats.current;
@@ -222,11 +255,15 @@ export function EarthScene(p: ReconProps & { tier: Tier; qualityRef: React.RefOb
         p.onShell?.();
       }
       const prog0 = Math.min(1, Math.max(0, (p.progressRef ? p.progressRef.current : p.progress) ?? 0)); drive(mixer, actions as never, prog0, false, GLB_SECONDS);
+      if (o.cam && v4Ref.current) applyV4Camera(o.cam, v4Ref.current, prog0);
       const cam0 = o.cam; if (cam0) { const z0 = size.width / size.height < 0.8 ? 1 + 1.1 * Math.min(1, Math.max(0.3, (size.height - 520) / 300)) * (1 - ss(0.1, 0.42, prog0)) : 1; const f0 = prog0 * 100, i0 = Math.min(99, Math.floor(f0)), t0 = f0 - i0; const s0 = shift.current[i0] * (1 - t0) + shift.current[i0 + 1] * t0; fitCamera(cam0, size.width, size.height, s0, z0); }
       return;
     }
     if (!o.fadeT0) o.fadeT0 = performance.now(); m.earth.uniforms.uFade.value = ss(0, 900, performance.now() - o.fadeT0); const st = stageRef.current; const prog = Math.min(1, Math.max(0, (p.progressRef ? p.progressRef.current : p.progress) ?? 0));
     drive(mixer, actions as never, prog, false, GLB_SECONDS);
+    const v4 = v4Ref.current; if (o.cam && v4) applyV4Camera(o.cam, v4, prog);
+    if (v4 && variant === 'v3') { m.cloud.uniforms.uClear.value = at100(v4.clear, prog); const tall = size.width / size.height < 0.8 ? ss(0.855, 0.925, prog) : 0;   // portrait sees past the globe's edge: close the clouds earlier
+      earthDeck.cover = st >= 6 && overrides.earthCloudCover ? Math.max(at100(v4.white, prog), tall) : 0; earthDeck.travel = (prog - 1) * 6; }
     const cam = o.cam; if (cam) { const f = prog * 100, i = Math.min(99, Math.floor(f)), t = f - i; const s2 = st >= 5 && shift.current ? shift.current[i] * (1 - t) + shift.current[i + 1] * t : 0; const portraitZoom = size.width / size.height < 0.8 && st >= 6 ? 1 + 1.1 * Math.min(1, Math.max(0.3, (size.height - 520) / 300)) * (1 - ss(0.1, 0.42, prog)) : 1; fitCamera(cam, size.width, size.height, s2, portraitZoom); }
     const hh = state.gl.getDrawingBufferSize(new THREE.Vector2()).y; const fov = THREE.MathUtils.degToRad(cam?.fov ?? 28.4);
     const camDist = state.camera.position.length(); // distance of the GLB camera from the Earth centre (world)
@@ -263,6 +300,6 @@ export function Composer({ exposure, samples }: { exposure: number; samples: num
   useEffect(() => { setUniform(pass.mat, 'uExp', exposure); }, [pass, exposure]);
   useEffect(() => () => { rt.dispose(); pass.mat.dispose(); pass.sc.children.forEach(c => (c as THREE.Mesh).geometry.dispose()); }, [rt, pass]);
   const tm = useRef(true);
-  useFrame(({ scene, camera }) => { applyComposerOverrides(gl, pass.mat, exposure, tm); renderHdr(gl, rt, scene, camera, pass); }, 1);
+  useFrame(({ scene, camera }) => { applyComposerOverrides(gl, pass.mat, exposure, tm); renderHdr(gl, rt, scene, camera, pass); drawDeck(gl, size.width / size.height); }, 1);
   return null;
 }

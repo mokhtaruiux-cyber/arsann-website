@@ -12,7 +12,11 @@ import { scene02Progress, scene03Progress } from '@/lib/scene01/progress';
 import { scheduler } from '@/lib/engine/scheduler';
 import { applyBraid, fixLooks, fixSkin } from './Scene03BlenderFinish';
 import { createSandTracks } from './Scene03SandTracks';
+import { createGoldLink } from './Scene03GoldLink';
 import { desertWalk } from '@/lib/scene01/desertWalk';
+import { diveCloudCover, makeDesertDiveAtmosphere } from './DesertDiveAtmosphere';
+import { createCloudDeck, loadPuffAtlas, type CloudDeck } from '@/lib/scene01/cloudDeck';
+import { altitude, farDunes, horizonSand } from './Scene03FarDunes';
 
 type Key = { p: number; T: THREE.Vector3; az: number; el: number; R: number; fov: number };
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -26,8 +30,9 @@ const K: Key[] = [
   { p: 0.58, T: HEAD, az: -85, el: 6, R: 2.6, fov: 32 },
   { p: 0.65, T: HEAD, az: -72, el: 5, R: 1.5, fov: 28 },
   { p: 0.75, T: V(0.7, 1.4, -1.5), az: -175, el: 5, R: 1.5, fov: 28 },
-  { p: 0.85, T: V(0.5, 1.42, -2.3), az: -262, el: 8, R: 1.1, fov: 28 },
-  { p: 1.00, T: V(0.55, 1.35, -1.45), az: -100, el: 3, R: 1.7, fov: 30 },
+  { p: 0.85, T: V(0.42, 0.95, -1.75), az: -237, el: 9, R: 2.4, fov: 32 },    // the whole lead, hand to halter, as the gold starts
+  { p: 0.93, T: V(0.68, 1.1, -1.38), az: -243, el: 8, R: 1.8, fov: 31 },     // follow it to the horse
+  { p: 1.00, T: V(0.88, 1.27, -1.09), az: -248, el: 5, R: 0.85, fov: 30 },   // into the halter ring: the corridor opens here
 ];
 const cr = (a: number, b: number, c: number, d: number, t: number) => { const t2 = t * t, t3 = t2 * t; return .5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3); };
 const ease = (x: number) => x * x * (3 - 2 * x);
@@ -39,7 +44,7 @@ export function sample(p: number) {
 }
 
 export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, heritageProgressRef, standalone }: { diveProgressRef?: RefObject<number>; heritageProgressRef?: RefObject<number>; standalone?: boolean }) {
-  const host = useRef<HTMLDivElement>(null);
+  const host = useRef<HTMLDivElement>(null); const label = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = host.current; if (!el) return;
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -53,20 +58,27 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
     const sun = new THREE.DirectionalLight(0xfff1d6, 3.2); sun.position.set(-8, 9, 6); sun.castShadow = true; const shadowSize = Math.min(window.matchMedia('(pointer: coarse)').matches ? 2048 : 3072, renderer.capabilities.maxTextureSize); sun.shadow.mapSize.set(shadowSize, shadowSize);
     Object.assign(sun.shadow.camera, { left: -4.2, right: 4.2, top: 4.2, bottom: -4.2, near: 1, far: 40 }); sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.007; sun.target.position.copy(C); scene.add(sun, sun.target);
     const camera = new THREE.PerspectiveCamera(35, 1, .03, 1000);
-    let mixer: THREE.AnimationMixer | null = null, ground: THREE.Object3D | null = null, tracks: ReturnType<typeof createSandTracks> | null = null, ready = false, dead = false; const clock = new THREE.Clock();
+    scene.add(camera); const atmosphere = makeDesertDiveAtmosphere(scene, camera);   // the dive's clouds, arcs and MADINAH marker live over this same desert
+    let mixer: THREE.AnimationMixer | null = null, deck: CloudDeck | null = null, ground: THREE.Object3D | null = null, gold: ReturnType<typeof createGoldLink> = null, tracks: ReturnType<typeof createSandTracks> | null = null, ready = false, dead = false; const clock = new THREE.Clock();
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const fetchModel = async () => { for (let attempt = 0; ; attempt++) { try { return await loader.loadAsync(asset('/models/scene03/heritage-blender.glb') + '?v=20261205a'); } catch (e) { if (dead || attempt >= 2) throw e; await new Promise(r => setTimeout(r, 800 * (attempt + 1))); } } };
-    fetchModel().then(g => {
+    const atlas = loadPuffAtlas().catch(() => null);   // the dive's clouds: the same sprites the Earth ends on
+    Promise.all([fetchModel(), atlas]).then(([g, puffs]) => {
       if (dead) return;
+      if (puffs) deck = createCloudDeck(puffs);
       g.scene.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = !/dunes/i.test(m.name); m.receiveShadow = !/beard/i.test(m.name); if ((m as THREE.SkinnedMesh).isSkinnedMesh) m.frustumCulled = false; } });
       applyBraid(g.scene); fixSkin(g.scene); fixLooks(g.scene); scene.add(g.scene);
       g.scene.traverse(o => { if (!ground && /dunes/i.test(o.name)) { ground = o; } }); const loopLen = Math.max(...g.animations.map(a => a.duration), 1 / 24);
       mixer = new THREE.AnimationMixer(g.scene); g.animations.forEach(a => mixer!.clipAction(a).play());
-      if (ground) { tracks = createSandTracks(g.scene, mixer, loopLen, ground as THREE.Mesh); scene.add(tracks.points); desertWalk.loop = loopLen; desertWalk.hooves = tracks.feet.filter(f => f.hoof).map(f => f.start); }
-      ready = true; el.dataset.glbReady = 'true'; if (!standalone) readiness.mark('desert');
-    }).catch(() => { /* the default canvas remains available without the flag */ });
+      if (ground) { const patch = ground as THREE.Mesh, sand = patch.material as THREE.MeshStandardMaterial; horizonSand(patch, far);
+        tracks = createSandTracks(g.scene, mixer, loopLen, patch);
+        const centre = new THREE.Box3().setFromObject(patch).getCenter(new THREE.Vector3()); farDunes(sand, new THREE.Vector2(centre.x, centre.z)); sand.transparent = true; sand.depthWrite = true; patch.renderOrder = -1; scene.add(tracks.points); desertWalk.loop = loopLen; desertWalk.hooves = tracks.feet.filter(f => f.hoof).map(f => f.start); }
+      mixer.update(0); gold = createGoldLink(g.scene, scene);
+      void prewarm().then(() => { if (dead) return; ready = true; el.dataset.glbReady = 'true'; if (!standalone) readiness.mark('desert'); });
+    }).catch((e: unknown) => { console.error("desert scene failed to prepare", e); });
     const resize = () => { const w = Math.max(2, el.clientWidth), h = Math.max(2, el.clientHeight); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
     const ro = new ResizeObserver(resize); ro.observe(el); resize();
+    const target = new THREE.Vector3();
     const back = V(0, 0, 1), right = V(1, 0, 0), up = V(0, 1, 0);
     const sm = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
     const draw = (p: number, dive: number) => {
@@ -74,19 +86,61 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
       const az = o.az * Math.PI / 180, el_ = o.el * Math.PI / 180;
       const dir = back.clone().multiplyScalar(Math.cos(az)).addScaledVector(right, Math.sin(az)).multiplyScalar(Math.cos(el_)).addScaledVector(up, Math.sin(el_));
       camera.position.copy(o.T).addScaledVector(dir, o.R);
-      // The dive lands on this scene: same descent law as the previous canvas (12 km above the first frame, ^2.7 ease), ending at the rail's first view.
-      if (!standalone && dive < 1 && p === 0) camera.position.y += (Math.min(110, 55 / Math.tan(o.fov * Math.max(1, 1.3 / camera.aspect) * Math.PI / 360)) - camera.position.y) * Math.pow(1 - sm((dive - .5) / .5), 1.6);   // clouds hide the altitude: start 110 m up, not 12 km, so the desert is never a flat beige frame
+      // The whole dive happens over this desert: start 12 km above Madinah (north up) and descend to the rail's first view.
+      let fov = o.fov * Math.max(1, 1.3 / camera.aspect); target.copy(o.T);
+      if (!standalone && dive < 1 && p === 0) {
+        const descent = sm((dive - .05) / .95), approach = sm((dive - .43) / .57);
+        camera.position.set(camera.position.x * approach, camera.position.y + (12000 - camera.position.y) * Math.pow(1 - descent, 2.7), THREE.MathUtils.lerp(.01, camera.position.z, approach));
+        target.multiplyScalar(approach); fov = THREE.MathUtils.lerp(53, fov, sm((dive - .58) / .42));
+      }
       const fogK = Math.max(1, camera.position.y / 75); (scene.fog as THREE.Fog).near = 60 * fogK; (scene.fog as THREE.Fog).far = 320 * fogK;
-      camera.near = Math.max(.03, camera.position.y * .001); camera.far = Math.max(1000, camera.position.y * 5); camera.fov = o.fov * Math.max(1, 1.3 / camera.aspect); camera.updateProjectionMatrix(); camera.lookAt(o.T);
+      camera.near = Math.max(.03, camera.position.y * .001); camera.far = Math.max(1000, camera.position.y * 5); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(target);
       if (camera.position.y < .25) camera.position.y = .25;
+      altitude.value = sm((camera.position.y - 85) / 140);
       sky.position.copy(camera.position); sky.scale.setScalar(camera.far / 400 * .8);
+      camera.updateMatrixWorld(); gold?.update(p, performance.now() / 1000, camera, renderer.domElement.height);
+      atmosphere.update(standalone ? 1 : dive, performance.now() / 1000, label.current, el.clientWidth, el.clientHeight);
       renderer.render(scene, camera);
+      deck?.draw(renderer, standalone ? 0 : diveCloudCover(dive), dive * 5, camera.aspect);
     };
     const read = () => Math.min(1, Math.max(0, heritageProgressRef?.current ?? (standalone ? 0 : scene03Progress.ref.current)));
+    // Pay the one-off GPU costs while the canvas is still hidden, so the first visible desert frame does not freeze the scroll:
+    // compile the programs off the main thread, upload one texture per frame, then draw mesh by mesh (shadow programs and geometry).
+    const nextFrame = () => new Promise<void>(r => requestAnimationFrame(() => r()));
+    // compileAsync(scene) never covers the shadow pass: compile stand-ins with the properties three's shadow map will use (same method as the dive canvas, ARS-035).
+    const depthProxies: THREE.Material[] = [];   // kept until unmount so the programs stay cached
+    const compileShadowDepth = async () => {
+      const flip: Record<number, THREE.Side> = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
+      const depthScene = new THREE.Scene();
+      scene.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh || !m.castShadow) return; const src = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshStandardMaterial;
+        const d = new THREE.MeshDepthMaterial({ side: src.shadowSide ?? flip[src.side], map: src.map, alphaMap: src.alphaMap, alphaTest: src.alphaToCoverage ? .5 : src.alphaTest }); depthProxies.push(d);
+        const proxy = m.clone(false); proxy.material = d; depthScene.add(proxy); });   // clone keeps skinning and morph targets, which change the program
+      const rt = new THREE.WebGLRenderTarget(1, 1), prev = renderer.getRenderTarget(), fog = scene.fog;
+      scene.fog = null; renderer.setRenderTarget(rt); const done = renderer.compileAsync(depthScene, sun.shadow.camera, scene); renderer.setRenderTarget(prev); scene.fog = fog;
+      await done; rt.dispose();
+    };
+    const prewarm = async () => {
+      try {
+        await renderer.compileAsync(scene, camera);
+        await compileShadowDepth();
+        const textures = new Set<THREE.Texture>();
+        scene.traverse(o => { const m = o as THREE.Mesh; if (!m.material) return; for (const mat of Array.isArray(m.material) ? m.material : [m.material]) for (const v of Object.values(mat)) if (v instanceof THREE.Texture) textures.add(v); });
+        for (const t of textures) { await nextFrame(); if (dead) return; renderer.initTexture(t); }
+        if (deck) { await nextFrame(); if (dead) return; renderer.initTexture((await atlas)!); await renderer.compileAsync(deck.scene, deck.camera); }
+        // One mesh per frame, so geometry uploads and first-use program work never add up in a single frame.
+        const meshes: THREE.Object3D[] = []; scene.traverse(o => { if ((o as THREE.Mesh).isMesh && o.visible) meshes.push(o); });
+        meshes.forEach(m => { m.visible = false; });
+        try { for (const m of meshes) { await nextFrame(); if (dead) return; m.visible = true; draw(0, 1); m.visible = false; } }
+        finally { meshes.forEach(m => { m.visible = true; }); }
+      } catch { /* warming is an optimisation: the scene still draws without it */ }
+    };
     const off = scheduler.add('render', () => { const dt = Math.min(clock.getDelta(), .1); if (!ready || el.parentElement?.style.visibility === 'hidden') return; mixer?.update(dt);
       // The walk cycle plays in place; each footfall presses a print that then travels back with the ground in the sand shader. The dunes themselves never move.
       if (tracks && mixer) { tracks.update(mixer.time); desertWalk.time = mixer.time; } draw(read(), standalone ? 1 : Math.min(1, Math.max(0, diveProgressRef.current ?? 0))); }, 21, 'desert-blender');
-    return () => { dead = true; off(); ro.disconnect(); delete el.dataset.glbReady; if (!standalone) readiness.unmark('desert'); renderer.dispose(); scene.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach(x => x?.dispose()); }); renderer.domElement.remove(); };
+    return () => { dead = true; off(); ro.disconnect(); deck?.dispose(); delete el.dataset.glbReady; if (!standalone) readiness.unmark('desert'); depthProxies.forEach(d => d.dispose()); renderer.dispose(); scene.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach(x => x?.dispose()); }); renderer.domElement.remove(); };
   }, [diveProgressRef, heritageProgressRef, standalone]);
-  return <div ref={host} className="s03-horse-canvas" style={{ position: 'absolute', inset: 0 }} aria-hidden="true" />;
+  return <div style={{ position: 'absolute', inset: 0 }} aria-hidden="true">
+    <div ref={host} className="s03-horse-canvas" style={{ position: 'absolute', inset: 0 }} />
+    <div ref={label} className="s02-marker"><i /><span>MADINAH</span></div>
+  </div>;
 }

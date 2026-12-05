@@ -19,17 +19,22 @@ ${SHELL_GLSL}
 uniform float uFade;
 uniform sampler2D uDay; uniform sampler2D uRegion; uniform vec3 uSunDir; uniform float uSunI; uniform float uStage; uniform float uRegionMix;
 uniform vec4 uRegionBox; // lon0 lon1 lat0 lat1 (radians)
+uniform float uV4;
 varying vec2 vUv; varying vec3 vNormalW; varying vec3 vPosL; varying vec3 vWorld;
 const float PI = 3.14159265359;
 float ss(float a, float b, float x){ return smoothstep(a, b, x); }
-vec3 grade(vec3 c){ // brand grade: contrast .22, saturation .78, value .96, warm gain (as in the approved Blender v2 look)
+vec3 grade(vec3 c){
+  if (uV4 > 0.5) { // v4 Blender nodes: contrast .10, saturation .98, value 1.05
+    c = max(c * 1.10 - 0.05, 0.0); float m = max(c.r, max(c.g, c.b)); return max(vec3(m) - (vec3(m) - c) * 0.98, 0.0) * 1.05; }
+  // legacy brand grade: contrast .22, saturation .78, value .96, warm gain (as in the approved Blender v2 look)
   c = clamp((c - 0.5) * 1.22 + 0.5, 0.0, 1.0); float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, 0.78) * 0.96; return c * vec3(1.0, 0.955, 0.87); }
 void main(){
   vec3 n = normalize(vNormalW); vec3 day = texture2D(uDay, vUv).rgb;
   // regional tile: analytic lon/lat from the local position (Y-up globe frame), feathered at the footprint edges
   vec3 p = normalize(vPosL); float lon = atan(-p.z, p.x); float lat = asin(clamp(p.y, -1.0, 1.0));
   vec2 ruv = vec2((lon - uRegionBox.x) / (uRegionBox.y - uRegionBox.x), 1.0 - (lat - uRegionBox.z) / (uRegionBox.w - uRegionBox.z)); // textures are not Y-flipped (glTF/KTX2 convention): v=0 is north
-  float inside = ss(0.0, 0.04, ruv.x) * ss(0.0, 0.04, 1.0 - ruv.x) * ss(0.0, 0.04, ruv.y) * ss(0.0, 0.04, 1.0 - ruv.y);
+  vec2 fw = mix(vec2(0.04), vec2(0.10, 0.12), uV4); // feather at the tile edges
+  float inside = clamp(ruv.x / fw.x, 0.0, 1.0) * clamp((1.0 - ruv.x) / fw.x, 0.0, 1.0) * clamp(ruv.y / fw.y, 0.0, 1.0) * clamp((1.0 - ruv.y) / fw.y, 0.0, 1.0);
   vec3 reg = texture2D(uRegion, clamp(ruv, 0.0, 1.0)).rgb; day = mix(day, reg, inside * uRegionMix);
   float ndl = dot(n, uSunDir); vec3 col;
   if (uStage < 1.5) { col = day * max(ndl, 0.0) * uSunI; }           // stage A: plain Lambert on the raw texture
@@ -39,7 +44,7 @@ void main(){
     float tw = ss(-0.18, 0.02, ndl) * (1.0 - ss(0.02, 0.28, ndl));    // terminator band
     vec3 twc = mix(vec3(0.30, 0.38, 0.62), vec3(0.672, 0.323, 0.150), ss(-0.12, 0.10, ndl));
     col += g * twc * (tw * 0.06 + ss(-0.10, 0.50, ndl) * 0.22);         // sky fill + twilight
-    col += vec3(0.030, 0.044, 0.060) * ss(-0.05, 0.55, ndl);           // Rayleigh haze (day side, desaturated)
+    col += vec3(0.030, 0.044, 0.060) * ss(-0.05, 0.55, ndl) * (1.0 - 0.6 * uV4); // Rayleigh haze (day side, desaturated; v4 is clearer)
     col += g * vec3(0.10, 0.11, 0.14) * (1.0 - 0.5 * ss(0.0, 0.5, ndl)); // daylight: soft fill so the shadow side reads on the light sky
     col += vec3(1.0, 0.80, 0.50) * pow(max(ndl, 0.0), 6.0) * 0.06; // warm sun bloom on the lit side
   }
@@ -79,6 +84,16 @@ uniform sampler2D uCloud; uniform vec3 uSunDir; uniform vec3 uColor; uniform flo
 varying vec2 vUv; varying vec3 vNormalW;
 void main(){ vec3 n = normalize(vNormalW); float c = texture2D(uCloud, vUv).r * uOpacity; float l = max(dot(n, uSunDir), 0.0);
   gl_FragColor = vec4(uColor * (l * uSunI + 0.015), c * step(0.002, l + 0.02));${TAIL}
+}`;
+
+/** v4 clouds: real satellite cloud map (NASA GIBS), thinned and cleared over Arabia during the zoom so the map and cities read. */
+export const CLOUD_REAL_FRAG = /* glsl */ `
+uniform sampler2D uCloud; uniform vec3 uSunDir; uniform float uSunI; uniform float uClear; uniform vec3 uCentre; uniform float uFade;
+varying vec2 vUv; varying vec3 vNormalW;
+void main(){ vec3 n = normalize(vNormalW); float c = clamp((texture2D(uCloud, vUv).r - 0.30) / 0.68, 0.0, 1.0);
+  float near = smoothstep(0.8290, 0.9703, dot(n, uCentre)); // 34 deg .. 14 deg from lon 43 lat 24
+  float l = max(dot(n, uSunDir), 0.0);
+  gl_FragColor = vec4(vec3(0.93, 0.94, 0.96) * (l * uSunI + 0.03), c * (1.0 - near * uClear) * 0.95 * uFade);${TAIL}
 }`;
 
 /** Atmosphere: view-angle limb glow, sun aware (blue day limb -> warm terminator band), additive. Replicates the approved Blender node maths. */

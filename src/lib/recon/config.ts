@@ -22,6 +22,18 @@ export const TIER_SETS_WEBP: Record<Tier, TexSet> = {
   medium: { day: 'day_global_4096.webp', night: 'night_global_4096.webp', mask: 'landmask_4096.webp', region: 'day_region_2048.webp', cloud: 2048 },
   high: { day: 'day_global_5400.webp', night: 'night_global_8192.webp', mask: 'landmask_4096.webp', region: 'day_region_4096.webp', cloud: 4096 },
 };
+/** Approved v4 Earth (default look): sea-depth NASA colours, sharper KSA/Gulf tile, real satellite clouds. */
+type TexSetV4 = TexSet & { clouds: string };
+const v4 = (day: string, night: string, mask: string, region: string | null, clouds: number): TexSetV4 => ({ day: `v4/${day}`, night, mask, region: region && `v4/${region}`, cloud: clouds, clouds: `v4/clouds_${clouds}.webp` });
+export const TIER_SETS_V4: Record<TexFormat, Record<Tier, TexSetV4>> = {
+  ktx2: { low: v4('day_global_4096.etc1s.ktx2', 'night_global_4096.etc1s.ktx2', 'landmask_2048.webp', null, 1024),   // phones: kept light, the first Earth waits for these
+    medium: v4('day_global_4096.ktx2', 'night_global_4096.etc1s.ktx2', 'landmask_2048.webp', 'day_region_2048.ktx2', 2048),
+    high: v4('day_global_4096.ktx2', 'night_global_4096.ktx2', 'landmask_2048.webp', 'day_region_3584.ktx2', 4096) },
+  webp: { low: v4('day_global_2048.webp', 'night_global_2048.webp', 'landmask_2048.webp', null, 1024),
+    medium: v4('day_global_4096.webp', 'night_global_4096.webp', 'landmask_4096.webp', 'day_region_2048.webp', 2048),
+    high: v4('day_global_4096.webp', 'night_global_8192.webp', 'landmask_4096.webp', 'day_region_3584.webp', 4096) },
+};
+export const REGION_V4 = { lon0: 20, lon1: 68, lat0: 6, lat1: 42 };
 /** Regional texture footprint (lon/lat degrees) — cropped from NASA BMNG tile C1. */
 export const REGION = { lon0: 30, lon1: 62, lat0: 8, lat1: 38 };
 export function pickTier(maxTex: number, opts: { coarse: boolean; deviceMemory?: number; downlink?: number; override?: string | null }): Tier {

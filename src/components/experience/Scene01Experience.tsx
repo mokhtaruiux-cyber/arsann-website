@@ -102,7 +102,7 @@ function Scene01Live({ lang, enabled, onFallback }: { lang: Lang; enabled: boole
   const [holding, setHolding] = useState(false); const heldSince = useRef(0); const split = L.split, split3 = L.split3;
   const gate = useCallback((wanted: number) => {
     let limit = 1;
-    if (!readiness.has('dive') || (blender && !readiness.has('desert'))) limit = split * 0.995;   // under Scene 01's cloud cover
+    if (!readiness.has(blender ? 'desert' : 'dive')) limit = split * 0.995;   // under Scene 01's cloud cover
     else if (!readiness.has('car')) limit = split3;
     if (wanted <= limit) { heldSince.current = 0; setHolding(false); return 1; }
     setMount2(true);
@@ -118,7 +118,7 @@ function Scene01Live({ lang, enabled, onFallback }: { lang: Lang; enabled: boole
     const labFade = (p: number) => { const t = Math.min(1, Math.max(0, (p - 0.86) / 0.09)); root.style.setProperty('--labels-o', String(1 - t * t * (3 - 2 * t))); };   // city labels fade out as the clouds cover the globe
     const offLab = scene01Progress.subscribe(labFade);
     const offSky1 = scene01Progress.subscribe(updSky), offSky2 = scene02Progress.subscribe(updSky), offSky3 = scene04Progress.subscribe(updSky); const offSky = () => { offSky1(); offSky2(); offSky3(); };
-    const off2 = scene02Progress.subscribe(p => { const el = s2box.current; if (!el) return; const landed = blender ? ss_(0.5, 0.6, p) : 0; el.style.opacity = String(ss_(0, 0.05, p) * (1 - landed)); el.style.visibility = p > 0 && landed < 1 ? 'visible' : 'hidden'; const b = s3box.current; if (b) { b.style.opacity = String(landed); b.style.visibility = landed > 0 ? 'visible' : 'hidden'; } const st = el.parentElement; st?.setAttribute('data-s2', String(p > 0)); st?.style.setProperty('--s2-scrim', String(1 - ss_(0.02, 0.40, p))); st?.style.setProperty('--s2-text', String(1 - ss_(0, 0.06, p))); });
+    const off2 = scene02Progress.subscribe(p => { const el = s2box.current; if (!el) return; const shown = ss_(0, 0.05, p); el.style.opacity = String(shown); el.style.visibility = p > 0 ? 'visible' : 'hidden'; const b = s3box.current; if (b) { b.style.opacity = String(shown); b.style.visibility = p > 0 ? 'visible' : 'hidden'; }   /* one desert from the dive to the walk */ const st = el.parentElement; st?.setAttribute('data-s2', String(p > 0)); st?.style.setProperty('--s2-scrim', String(1 - ss_(0.02, 0.40, p))); st?.style.setProperty('--s2-text', String(1 - ss_(0, 0.06, p))); });
     return () => { off2(); offSky(); offLab(); root.style.removeProperty('--labels-o'); offPause(); delete root.dataset.sky; };
   }, [enabled, blender]);
   return (
@@ -130,7 +130,7 @@ function Scene01Live({ lang, enabled, onFallback }: { lang: Lang; enabled: boole
         {enabled && <CanvasBoundary onError={onAssetError}><ExperienceCanvas onShell={onShell} paused={earthPaused} variant={variant} progressRef={scene01Progress.ref} projection={projection} onReady={onReady} onContextLost={onLost} onAssetError={onAssetError} onStats={onStats} /></CanvasBoundary>}
       </div>
       <div className="s01-sun" aria-hidden="true" />
-      {enabled && <div ref={s2box} className="s02-canvas" aria-hidden="true">{mount2 && <Scene03HorseCanvas />}</div>}
+      {enabled && <div ref={s2box} className="s02-canvas" aria-hidden="true">{mount2 && !blender && <Scene03HorseCanvas />}</div>}
       {enabled && blender && <div ref={s3box} className="s02-canvas" aria-hidden="true" style={{ visibility: 'hidden', opacity: 0 }}>{mount2 && <Scene03BlenderCanvas />}</div>}
       {enabled && <Scene02Content lang={lang} />}
       {enabled && ready && !loading && mount2 && <Scene03Content lang={lang} />}

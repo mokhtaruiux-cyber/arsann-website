@@ -249,3 +249,8 @@ html:has(.arsann-loader){ overflow:hidden; overscroll-behavior:none; }
 .scene-hold { position: fixed; z-index: 40; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 999px; background: rgba(23, 23, 15, .78); color: #fff; font-size: 14px; white-space: nowrap; pointer-events: none; }
 .scene-hold::before { content: ''; width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; animation: scene-hold-spin .8s linear infinite; }
 @keyframes scene-hold-spin { to { transform: rotate(360deg); } }
+
+/* MADINAH marker over the dive (gold neon, as approved) */
+.s02-marker { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; will-change: transform; }
+.s02-marker i { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 8px; background: #fff0c2; box-shadow: 0 0 6px #c98a10, 0 0 14px #c98a10; }
+.s02-marker span { position: absolute; left: 16px; top: 0; transform: translateY(-50%); white-space: nowrap; font-weight: 600; font-size: 18px; letter-spacing: .14em; color: #ffd978; text-shadow: 0 0 2px rgba(70,40,0,.95), 0 1px 3px rgba(70,40,0,.9), 0 0 8px rgba(120,75,0,.6), 0 0 16px rgba(255,200,70,.55); }
