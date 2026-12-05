@@ -6,6 +6,7 @@ import { pickTier, type Tier } from '@/lib/recon/config';
 import { dprRange, readRenderFlags } from '@/lib/renderFlags';
 import { scheduler } from '@/lib/engine/scheduler';
 import { Composer, EarthScene, Probe, type ReconProps } from './EarthScene';
+import { EarthStars } from './EarthStars';
 
 function ContextLossListener({ onLost }: { onLost?: () => void }) {
   const canvas = useThree(state => state.gl.domElement);
@@ -54,6 +55,7 @@ export function ExperienceCanvas(props: ReconProps) {
       <ContextLossListener onLost={props.onContextLost} />
       {!legacyLoop && <SchedulerBridge paused={props.paused} />}
       <color attach="background" args={['#1E1E14']} />
+      {tier && <EarthStars count={tier === 'low' ? 5000 : 9000} />}
       {tier && fmt && <Suspense fallback={null}><EarthScene {...props} format={fmt} tier={tier} qualityRef={qualityRef} /></Suspense>}
       {tier && <Composer exposure={props.exposure ?? 1} samples={flags.msaa ?? (tier === 'low' ? 0 : 2)} />}
       {tier && <Probe onStats={props.onStats} tier={tier} qualityRef={qualityRef} />}
