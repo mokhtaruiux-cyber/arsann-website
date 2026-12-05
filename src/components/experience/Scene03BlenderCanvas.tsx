@@ -17,6 +17,7 @@ import { desertWalk } from '@/lib/scene01/desertWalk';
 import { diveCloudCover, makeDesertDiveAtmosphere } from './DesertDiveAtmosphere';
 import { createCloudDeck, loadPuffAtlas, type CloudDeck } from '@/lib/scene01/cloudDeck';
 import { altitude, farDunes, horizonSand } from './Scene03FarDunes';
+import { createDesertPlants } from './Scene03DesertPlants';
 
 type Key = { p: number; T: THREE.Vector3; az: number; el: number; R: number; fov: number };
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -59,7 +60,7 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
     Object.assign(sun.shadow.camera, { left: -4.2, right: 4.2, top: 4.2, bottom: -4.2, near: 1, far: 40 }); sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.007; sun.target.position.copy(C); scene.add(sun, sun.target);
     const camera = new THREE.PerspectiveCamera(35, 1, .03, 1000);
     scene.add(camera); const atmosphere = makeDesertDiveAtmosphere(scene, camera);   // the dive's clouds, arcs and MADINAH marker live over this same desert
-    let mixer: THREE.AnimationMixer | null = null, deck: CloudDeck | null = null, ground: THREE.Object3D | null = null, gold: ReturnType<typeof createGoldLink> = null, tracks: ReturnType<typeof createSandTracks> | null = null, ready = false, dead = false; const clock = new THREE.Clock();
+    let mixer: THREE.AnimationMixer | null = null, deck: CloudDeck | null = null, ground: THREE.Object3D | null = null, gold: ReturnType<typeof createGoldLink> = null, tracks: ReturnType<typeof createSandTracks> | null = null, plants: ReturnType<typeof createDesertPlants> | null = null, ready = false, dead = false; const clock = new THREE.Clock();
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const fetchModel = async () => { for (let attempt = 0; ; attempt++) { try { return await loader.loadAsync(asset('/models/scene03/heritage-blender.glb') + '?v=20261205a'); } catch (e) { if (dead || attempt >= 2) throw e; await new Promise(r => setTimeout(r, 800 * (attempt + 1))); } } };
     const atlas = loadPuffAtlas().catch(() => null);   // the dive's clouds: the same sprites the Earth ends on
@@ -72,7 +73,8 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
       mixer = new THREE.AnimationMixer(g.scene); g.animations.forEach(a => mixer!.clipAction(a).play());
       if (ground) { const patch = ground as THREE.Mesh, sand = patch.material as THREE.MeshStandardMaterial; horizonSand(patch, far);
         tracks = createSandTracks(g.scene, mixer, loopLen, patch);
-        const centre = new THREE.Box3().setFromObject(patch).getCenter(new THREE.Vector3()); farDunes(sand, new THREE.Vector2(centre.x, centre.z)); sand.transparent = true; sand.depthWrite = true; patch.renderOrder = -1; scene.add(tracks.points); desertWalk.loop = loopLen; desertWalk.hooves = tracks.feet.filter(f => f.hoof).map(f => f.start); }
+        const centre = new THREE.Box3().setFromObject(patch).getCenter(new THREE.Vector3()); farDunes(sand, new THREE.Vector2(centre.x, centre.z)); sand.transparent = true; sand.depthWrite = true; patch.renderOrder = -1; scene.add(tracks.points); desertWalk.loop = loopLen; desertWalk.hooves = tracks.feet.filter(f => f.hoof).map(f => f.start);
+        try { plants = createDesertPlants(scene, patch, C); } catch (e) { console.warn('desert shrubs skipped', e); } }
       mixer.update(0); gold = createGoldLink(g.scene, scene);
       void prewarm().then(() => { if (dead) return; ready = true; el.dataset.glbReady = 'true'; if (!standalone) readiness.mark('desert'); });
     }).catch((e: unknown) => { console.error("desert scene failed to prepare", e); });
@@ -96,7 +98,7 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
       const fogK = Math.max(1, camera.position.y / 75); (scene.fog as THREE.Fog).near = 60 * fogK; (scene.fog as THREE.Fog).far = 320 * fogK;
       camera.near = Math.max(.03, camera.position.y * .001); camera.far = Math.max(1000, camera.position.y * 5); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(target);
       if (camera.position.y < .25) camera.position.y = .25;
-      altitude.value = sm((camera.position.y - 85) / 140);
+      altitude.value = sm((camera.position.y - 85) / 140); plants?.update(camera.position.y);
       sky.position.copy(camera.position); sky.scale.setScalar(camera.far / 400 * .8);
       camera.updateMatrixWorld(); gold?.update(p, performance.now() / 1000, camera, renderer.domElement.height);
       atmosphere.update(standalone ? 1 : dive, performance.now() / 1000, label.current, el.clientWidth, el.clientHeight);
@@ -137,7 +139,7 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
     const off = scheduler.add('render', () => { const dt = Math.min(clock.getDelta(), .1); if (!ready || el.parentElement?.style.visibility === 'hidden') return; mixer?.update(dt);
       // The walk cycle plays in place; each footfall presses a print that then travels back with the ground in the sand shader. The dunes themselves never move.
       if (tracks && mixer) { tracks.update(mixer.time); desertWalk.time = mixer.time; } draw(read(), standalone ? 1 : Math.min(1, Math.max(0, diveProgressRef.current ?? 0))); }, 21, 'desert-blender');
-    return () => { dead = true; off(); ro.disconnect(); deck?.dispose(); delete el.dataset.glbReady; if (!standalone) readiness.unmark('desert'); depthProxies.forEach(d => d.dispose()); renderer.dispose(); scene.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach(x => x?.dispose()); }); renderer.domElement.remove(); };
+    return () => { dead = true; off(); ro.disconnect(); deck?.dispose(); plants?.dispose(); delete el.dataset.glbReady; if (!standalone) readiness.unmark('desert'); depthProxies.forEach(d => d.dispose()); renderer.dispose(); scene.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach(x => x?.dispose()); }); renderer.domElement.remove(); };
   }, [diveProgressRef, heritageProgressRef, standalone]);
   return <div style={{ position: 'absolute', inset: 0 }} aria-hidden="true">
     <div ref={host} className="s03-horse-canvas" style={{ position: 'absolute', inset: 0 }} />
