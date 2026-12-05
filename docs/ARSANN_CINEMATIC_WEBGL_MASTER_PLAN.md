@@ -1171,6 +1171,7 @@ Detail: `docs/audit/2026-11-29-engine/golden/README.md`.
 
 ## 26. Changelog
 
+- **2026-12-05 (night):** owner asked for smoother scrolling, sharp car labels, sound on and text animation. Earth: canvas antialias off and HDR MSAA 4 → 2 (§25 recommendations 1–2) took Earth scrolling at 1512x982, DPR 2, from 67 to 87 fps on the M2 Pro (in-app browser, synthetic wheel scroll); Lenis lerp 0.085 → 0.1 (ARS-048). Car: overview labels as page text with the Earth's gold neon look, gold arcs with glow, pixel ratio 1.25 → 1.5 (car scroll 58 → 53 fps) (ARS-049). Desert sound on by default from the first click, tap or key press (ARS-050). Word-rise text entrances from the motion study in scenes 1–4 (ARS-051). Local, unpublished.
 - **2026-12-05:** Scene 04 car runs as live 3D with background download into browser storage (ARS-046); gold corridor gates removed (ARS-047). Local, unpublished. Real-device gates open; figures in `docs/reports/CAR_SCENE_PLAN_AND_WEB_AUDIT_2026-12-05.md`.
 - **2026-12-05:** release `8c7e557` audited (`docs/reports/PERFORMANCE_AND_LOADING_AUDIT_2026-12-05.md`). Open: desert pre-warm fix awaiting publication; scroll hold conflicts with §12 rule 1; slow-link timeout; duplicate desert actors; §15 hand-off frame still over budget.
 - **2026-11-29 v1.2:**

@@ -39,7 +39,7 @@ function SchedulerBridge({ paused }: { paused?: boolean }) {
 export function ExperienceCanvas(props: ReconProps) {
   const [tier, setTier] = useState<Tier | null>(null); const [fmt, setFmt] = useState<string | null>(null); const qualityRef = useRef('loading'); const [flags] = useState(readRenderFlags); const [legacyLoop] = useState(() => scheduler.legacy);
   return (
-    <Canvas frameloop={legacyLoop ? (props.paused ? 'never' : 'always') : 'never'} dpr={dprRange(tier === 'low' ? 1.5 : 2, flags)} camera={{ position: [0, 6, 26], fov: 35, near: 0.05, far: 500 }} gl={{ antialias: flags.canvasAntialias ?? true, powerPreference: 'high-performance', preserveDrawingBuffer: !props.projection }} flat
+    <Canvas frameloop={legacyLoop ? (props.paused ? 'never' : 'always') : 'never'} dpr={dprRange(tier === 'low' ? 1.5 : 2, flags)} camera={{ position: [0, 6, 26], fov: 35, near: 0.05, far: 500 }} gl={{ antialias: flags.canvasAntialias ?? false,   /* the final pass is a full-screen quad: canvas MSAA only cost GPU time (master plan §25, pixel-identical) */ powerPreference: 'high-performance', preserveDrawingBuffer: !props.projection }} flat
       onCreated={({ gl }) => {
         gl.toneMapping = THREE.AgXToneMapping; gl.toneMappingExposure = 1; gl.setClearColor(new THREE.Color('#1E1E14'), 1);
         const q = new URLSearchParams(window.location.search); const maxTex = q.get('maxtex') ? +(q.get('maxtex') as string) : gl.capabilities.maxTextureSize;
@@ -55,7 +55,7 @@ export function ExperienceCanvas(props: ReconProps) {
       {!legacyLoop && <SchedulerBridge paused={props.paused} />}
       <color attach="background" args={['#1E1E14']} />
       {tier && fmt && <Suspense fallback={null}><EarthScene {...props} format={fmt} tier={tier} qualityRef={qualityRef} /></Suspense>}
-      {tier && <Composer exposure={props.exposure ?? 1} samples={flags.msaa ?? (tier === 'low' ? 0 : 4)} />}
+      {tier && <Composer exposure={props.exposure ?? 1} samples={flags.msaa ?? (tier === 'low' ? 0 : 2)} />}
       {tier && <Probe onStats={props.onStats} tier={tier} qualityRef={qualityRef} />}
     </Canvas>
   );

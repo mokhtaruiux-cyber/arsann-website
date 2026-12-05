@@ -17,7 +17,7 @@ export function ScrollController({ lengthVh, split = 1, split2 = 1, split3 = 1, 
   useLayoutEffect(() => {
     const el = stage.current, sp = spacer.current; if (!el || !sp) return; gsap.registerPlugin(ScrollTrigger);
     const prevRestoration = history.scrollRestoration; history.scrollRestoration = 'manual';
-    const lenis = new Lenis({ autoRaf: false, lerp: 0.085, smoothWheel: true, wheelMultiplier: 0.9 });
+    const lenis = new Lenis({ autoRaf: false, lerp: 0.1, smoothWheel: true, wheelMultiplier: 0.9 });
     // Frame ownership (slice D): Lenis runs in the scheduler's input phase, the progress smoothing/publication in its progress phase, both before any renderer.
     const legacyLoop = scheduler.legacy; gsap.ticker.lagSmoothing(0); lenis.on('scroll', ScrollTrigger.update);
     const tick = (t: number) => lenis.raf(t * 1000);
