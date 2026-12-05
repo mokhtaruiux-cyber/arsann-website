@@ -24,7 +24,9 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const pack = async (name: string) => gunzip(await store.file(name));
     const data: any = JSON.parse(new TextDecoder().decode(await pack('scene.json.gz')));
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.6 : 1.25));
+    // sharp on high-density screens: ?cardpr=<n> overrides for measurement
+    const dprFlag = Number(new URLSearchParams(location.search).get('cardpr')) || 0;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprFlag || (small ? 1.6 : 1.5)));
     renderer.toneMapping = THREE.AgXToneMapping;
     renderer.toneMappingExposure = 1.05;
     renderer.shadowMap.enabled = true;
@@ -217,7 +219,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     });
     // the overview labels and arcs are overlay graphics: flat colour, no lighting or haze
     data.materials.forEach((d: any, i: number) => {
-        const flat = d.name === 'ARSANN label chip' ? [0.012, 0.01, 0.008] : /^ARSANN gold/.test(d.name) ? [1, 0.4, 0.012] : null;
+        const flat = d.name === 'ARSANN label chip' ? [0.012, 0.01, 0.008] : d.name === 'ARSANN gold line' ? [0.95, 0.55, 0.1] : /^ARSANN gold/.test(d.name) ? [1, 0.4, 0.012] : null;
         if (!flat)
             return;
         materials[i].dispose();
@@ -278,6 +280,24 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         world.add(groups[key]);
     }
     const toggled: [THREE.Object3D, number[]][] = [];
+    /** Overview labels: the text is drawn by the page (sharp, in the site's font); the 3D text and its dark chip are not drawn. */
+    const markers = new Map<string, { mesh: THREE.InstancedMesh; vis: number[] }>();
+    // Gold arcs and marker pins glow like the Earth's arcs: two soft, additive halos that keep about the same width on screen.
+    const halo = (width: number, opacity: number) => {
+        const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.85, 0.36, 0.03), transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide });
+        m.onBeforeCompile = sh => {
+            sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+              { vec4 wp = modelMatrix * vec4(transformed, 1.0);
+              #ifdef USE_INSTANCING
+                wp = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
+              #endif
+                transformed += normalize(normal) * ${width.toFixed(4)} * length((viewMatrix * wp).xyz); }`);
+        };
+        m.customProgramCacheKey = () => 'gold-halo-' + width;
+        materials.push(m);
+        return m;
+    };
+    const halos = [halo(0.0011, 0.3), halo(0.003, 0.1)];
     const casts = (mat: any) => !mat.transparent && !mat.emissive?.getHex() && !/grass blade|T leaf|road paint|T window|^ARSANN/.test(mat.name);
     let pending: [THREE.Mesh, string][] = [];
     const add = (geo: THREE.BufferGeometry, m: number, group: string, n: number) => {
@@ -366,8 +386,22 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
                     const mesh = add(source, g.mat, it.group, it.n ? list.length : 0) as THREE.InstancedMesh;
                     list.forEach((k, i) => mesh.setMatrixAt(i, at(k)));
                     mesh.computeBoundingSphere();
-                    if (it.tog)
+                    if (it.tog && /^Gold label/.test(it.tog))
+                        mesh.visible = false;
+                    else if (it.tog) {
                         toggled.push([mesh, data.vis[it.tog]]);
+                        if (/^Gold marker \| /.test(it.tog)) mesh.computeBoundingBox();   // now, before the CPU copy of the geometry is released
+                        if (/^Gold marker \| /.test(it.tog))
+                            markers.set(it.tog.slice(14), { mesh, vis: data.vis[it.tog.replace('marker', 'label')] ?? data.vis[it.tog] });
+                        if (materials[g.mat].name === 'ARSANN gold line')
+                            for (const hm of halos) {
+                                const glow = add(source, g.mat, it.group, it.n ? list.length : 0) as THREE.InstancedMesh;
+                                glow.material = hm; glow.castShadow = false; glow.receiveShadow = false; glow.renderOrder = 2;
+                                list.forEach((k, i) => glow.setMatrixAt(i, at(k)));
+                                glow.computeBoundingSphere();
+                                toggled.push([glow, data.vis[it.tog]]);
+                            }
+                    }
                     else if (it.group === 'static')
                         register(mesh, limitFor(materials[g.mat].name));
                 }
@@ -526,6 +560,26 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         sun.target.position.copy(carPos);
         sun.position.copy(carPos).addScaledVector(sunDir, 30);
     };
+    const bb = new THREE.Box3(), top = new THREE.Vector3();
+    /** Where each overview label points on screen (CSS px) for the frame last drawn, and how visible it is (0 … 1). */
+    const labels = (w: number, h: number) => {
+        const out: { name: string; x: number; y: number; on: number }[] = [];
+        const f = Math.round(lastFrame);
+        for (const [name, { mesh, vis }] of markers) {
+            if (!mesh.userData.top) {
+                mesh.updateWorldMatrix(true, false);
+                bb.copy(mesh.boundingBox!).applyMatrix4(mesh.matrixWorld);
+                mesh.userData.top = new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.max.y, (bb.min.z + bb.max.z) / 2);
+            }
+            top.copy(mesh.userData.top).project(camera);
+            // fade over three film frames at each end of the label's visible span
+            let on = 0;
+            for (let k = -3; k <= 3; k++) on += vis[Math.min(vis.length - 1, Math.max(0, f + k))] ? 1 : 0;
+            on = top.z < 1 ? on / 7 : 0;
+            out.push({ name, x: (top.x + 1) / 2 * w, y: (1 - top.y) / 2 * h, on });
+        }
+        return out;
+    };
     const resize = (w: number, h: number) => { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
     const render = (frame: number) => { lastFrame = frame; apply(frame); renderer.render(scene, camera); };
     const tBuilt = performance.now();
@@ -559,5 +613,5 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         renderer.dispose();
         renderer.forceContextLoss();
     };
-    return { renderer, camera, render, resize, dispose, frames: data.frames.length, timings, complete };
+    return { renderer, scene, camera, render, resize, labels, dispose, frames: data.frames.length, timings, complete };
 }

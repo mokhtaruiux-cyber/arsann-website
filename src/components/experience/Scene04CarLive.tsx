@@ -6,18 +6,30 @@ import { scheduler } from '@/lib/engine/scheduler';
 import { scene02Progress, scene03Progress, scene04Progress } from '@/lib/scene01/progress';
 import type { CarScene } from '@/lib/scene04/carScene';
 import { CAR_STILLS, carFiles, prefetchCar } from '@/lib/scene04/carFiles';
+import type { Lang } from '@/content/scene01';
+
+/** Overview labels, drawn as page text over the 3D city (same look as the Earth's city labels). Arabic wording awaits owner review. */
+const CAR_LABELS: Record<string, { en: string; ar: string }> = {
+  'OFFICE TOWER': { en: 'Office tower', ar: 'برج المكاتب' },
+  'HOTEL VALET': { en: 'Hotel valet', ar: 'صفّ سيارات الفندق' },
+  'HOSPITAL': { en: 'Hospital', ar: 'المستشفى' },
+  'STREET METERS': { en: 'Street meters', ar: 'عدّادات الشوارع' },
+  'CAR PARK': { en: 'Car park', ar: 'موقف السيارات' },
+};
+type R = { l: number; t: number; r: number; b: number };
+const hit = (a: R, b: R) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
 
 const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const HANDOFF = .08;   // the desert cross-fades into the car over the first share of Scene 04
 
 /** Scene 04: the 10-second car film as a live 3D scene scrubbed by scroll. Its files download in the background into the browser
  *  store once the story has started; the 3D scene is built when the desert is up. Still pictures stand in until it is ready. */
-export function Scene04CarLive({ onError }: { onError: () => void }) {
-  const box = useRef<HTMLDivElement>(null);
+export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: Lang }) {
+  const box = useRef<HTMLDivElement>(null); const list = useRef<HTMLUListElement>(null);
   useEffect(() => {
     const el = box.current; if (!el) return;
-    const canvas = document.createElement('canvas'); canvas.style.cssText = 'width:100%;height:100%;display:block'; el.appendChild(canvas);
-    const still = document.createElement('img'); still.alt = ''; still.decoding = 'async'; still.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none'; el.appendChild(still);
+    const canvas = document.createElement('canvas'); canvas.style.cssText = 'width:100%;height:100%;display:block'; el.prepend(canvas);
+    const still = document.createElement('img'); still.alt = ''; still.decoding = 'async'; still.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none'; canvas.after(still);
     const abort = new AbortController();
     const stills = new Map<number, string>(); let wanted = -1;
     let car: CarScene | null = null, started = false, dirty = false, q = scene04Progress.ref.current, vis = 0;
@@ -33,7 +45,24 @@ export function Scene04CarLive({ onError }: { onError: () => void }) {
     };
     const show = () => { vis = ss(0, HANDOFF, q); const on = (car || still.src) && vis > 0; el.style.opacity = String(on ? vis : 0); el.style.visibility = on ? 'visible' : 'hidden'; };
     const frame = () => car ? Math.max(0, (q - HANDOFF) / (1 - HANDOFF)) * (car.frames - 1) : 0;
-    const draw = () => { if (!dirty || !car || vis <= 0) return; dirty = false; car.render(frame()); scheduler.markRender('car'); };
+    const tags = new Map<string, HTMLElement>(); list.current?.querySelectorAll<HTMLElement>('[data-place]').forEach(e => tags.set(e.dataset.place!, e));
+    let excl: R[] = [], tick = 0;
+    const placeLabels = () => {
+      if (!car) return;
+      const W = el.clientWidth, H = el.clientHeight;
+      if ((tick++ & 3) === 0) { excl = []; document.querySelectorAll('.s01-header, .s03-ui, .s03-block[style*="visible"] > *').forEach(n => { const b = n.getBoundingClientRect(); if (b.width) excl.push({ l: b.left - 8, t: b.top - 8, r: b.right + 8, b: b.bottom + 8 }); }); }
+      const placed: R[] = [];
+      for (const p of car.labels(W, H)) {
+        const e = tags.get(p.name); if (!e) continue;
+        const span = e.querySelector('span') as HTMLElement; const w = span.offsetWidth + 22, h = span.offsetHeight;
+        const left = p.x + w > W - 12; e.dataset.side = left ? 'L' : 'R';
+        const r: R = left ? { l: p.x - w, r: p.x + 4, t: p.y - h / 2, b: p.y + h / 2 } : { l: p.x - 4, r: p.x + w, t: p.y - h / 2, b: p.y + h / 2 };
+        const ok = p.on > 0 && p.x > 8 && p.x < W - 8 && p.y > 8 && p.y < H - 8 && !placed.some(q => hit(q, r)) && !excl.some(q => hit(q, r));
+        if (ok) { placed.push(r); e.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0)`; }
+        e.style.opacity = ok ? String(p.on) : '0';
+      }
+    };
+    const draw = () => { if (!dirty || !car || vis <= 0) return; dirty = false; car.render(frame()); placeLabels(); scheduler.markRender('car'); };
     const offFrame = scheduler.add('render', draw, 30, 'car');
     const ro = new ResizeObserver(() => { car?.resize(el.clientWidth, el.clientHeight); dirty = true; }); ro.observe(el);
     const offRegistry = registry.register({ id: 'car', label: 'Car drive (live three.js)', info: () => car ? { frame: +frame().toFixed(1), drawCalls: car.renderer.info.render.calls, triangles: car.renderer.info.render.triangles, geometries: car.renderer.info.memory.geometries, textures: car.renderer.info.memory.textures, ...car.timings } : { loading: started } });
@@ -57,5 +86,11 @@ export function Scene04CarLive({ onError }: { onError: () => void }) {
     const off1 = scene04Progress.subscribe(onP4), off2 = scene02Progress.subscribe(early), off3 = scene03Progress.subscribe(early); onP4(q); early();
     return () => { abort.abort(); offReady(); readiness.unmark('car'); offRegistry(); offFrame(); off1(); off2(); off3(); ro.disconnect(); canvas.removeEventListener('webglcontextlost', lost); car?.dispose(); canvas.remove(); still.remove(); stills.forEach(u => URL.revokeObjectURL(u)); };
   }, [onError]);
-  return <div ref={box} className="s04-car" aria-hidden="true" style={{ opacity: 0, visibility: 'hidden' }} />;
+  return (
+    <div ref={box} className="s04-car" aria-hidden="true" style={{ opacity: 0, visibility: 'hidden' }}>
+      <ul ref={list} className="s01-labels s04-labels" data-variant="v3" lang={lang}>
+        {Object.entries(CAR_LABELS).map(([id, t]) => <li key={id} data-place={id} data-side="R" dir={lang === 'ar' ? 'rtl' : 'ltr'} style={{ opacity: 0 }}><i aria-hidden="true" /><span>{t[lang]}</span></li>)}
+      </ul>
+    </div>
+  );
 }
