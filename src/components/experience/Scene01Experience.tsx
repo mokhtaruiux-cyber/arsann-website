@@ -14,6 +14,7 @@ import type { Lang } from '@/content/scene01';
 import { scene01Progress, scene02Progress, scene04Progress } from '@/lib/scene01/progress';
 import { Scene03Content } from './Scene03Content';
 import { Scene02Content } from './Scene02Content';
+import { DIVE_WARP, EARTH_WARP } from '@/lib/scene01/warp';
 import { Scene03HorseCanvas } from './Scene03HorseCanvas';
 import { Scene03BlenderCanvas } from './Scene03BlenderCanvas';
 import { readVariant } from '@/lib/recon/variant';
@@ -31,7 +32,8 @@ function hasWebGL() {
   return webglOk;
 }
 /** Scroll length per scene in vh. Phones get ~55 % of the desktop length: a normal swipe then moves the story a clear step instead of needing very long drags. */
-const lengths = (compact: boolean) => { const k = compact ? 0.55 : 1, a = 700 * k, b = 260 * k, c = 450 * k, d = 700 * k, t = a + b + c + d; return { total: t, split: a / t, split2: (a + b) / t, split3: (a + b + c) / t }; };
+// Owner 2026-12-05: less scroll for the same story (Earth 700 -> 560 with its end clouds halved by EARTH_WARP; landing 260 -> 150 by DIVE_WARP; horse 450 -> 400).
+const lengths = (compact: boolean) => { const k = compact ? 0.55 : 1, a = 560 * k, b = 150 * k, c = 400 * k, d = 700 * k, t = a + b + c + d; return { total: t, split: a / t, split2: (a + b) / t, split3: (a + b + c) / t }; };
 const isCompact = () => window.matchMedia('(max-width: 820px), (pointer: coarse)').matches;
 const subscribeCompact = (cb: () => void) => { const m = window.matchMedia('(max-width: 820px), (pointer: coarse)'); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb); };
 type Mode = 'pending' | 'live' | FallbackReason;
@@ -124,7 +126,7 @@ function Scene01Live({ lang, enabled, onFallback }: { lang: Lang; enabled: boole
   return (
     <>
     {loading && <ArsannLoader lang={lang} ready={ready} onDismiss={dismissLoader} />}
-    <ScrollController gate={enabled ? gate : undefined} lengthVh={L.total} split={L.split} split2={L.split2} split3={L.split3} touch={compact} locked={loading}>
+    <ScrollController gate={enabled ? gate : undefined} lengthVh={L.total} split={L.split} split2={L.split2} split3={L.split3} warp1={EARTH_WARP} warp2={DIVE_WARP} touch={compact} locked={loading}>
       <div className="s01-poster" data-hidden={ready} aria-hidden="true" />
       <div className="s01-canvas" data-ready={ready} data-shell={shell}>
         {enabled && <CanvasBoundary onError={onAssetError}><ExperienceCanvas sunGlow onShell={onShell} paused={earthPaused} variant={variant} progressRef={scene01Progress.ref} projection={projection} onReady={onReady} onContextLost={onLost} onAssetError={onAssetError} onStats={onStats} /></CanvasBoundary>}

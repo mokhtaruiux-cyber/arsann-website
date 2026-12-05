@@ -5,6 +5,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { scene01Progress, scene02Progress, scene03Progress, scene04Progress } from '@/lib/scene01/progress';
 import { scheduler } from '@/lib/engine/scheduler';
+import { IDENTITY, type Warp } from '@/lib/scene01/warp';
 
 /** Story position carried across a re-creation of the controller on the same page (the compact/desktop layout switch at 820 px changes the scroll length). */
 let carried: { path: string; p: number } | null = null;
@@ -12,12 +13,12 @@ let carried: { path: string; p: number } | null = null;
 /** Owns smooth scrolling (Lenis), the story progress and its publication. One scroll owner: Lenis is driven by gsap.ticker and feeds ScrollTrigger.
  *  The stage is position:fixed in CSS from the first paint (no pin that switches to fixed once scrolling starts); a spacer element provides the scroll length (ARS-008).
  *  Everything is created inside a gsap.context and torn down on unmount (route change / language switch / fallback). */
-export function ScrollController({ lengthVh, split = 1, split2 = 1, split3 = 1, touch = false, locked = false, children, onTimelineProgress, gate }: { lengthVh: number; /** end of Scene 02's share (Scene 03 takes the rest) */ split2?: number; /** end of Scene 03's share (Scene 04 takes the rest) */ split3?: number; /** phone / touch: snappier damping */ touch?: boolean; /** share of the scroll length that belongs to Scene 01 (the rest drives Scene 02) */ split?: number; locked?: boolean; children: ReactNode; onTimelineProgress?: (p: number) => void; /** furthest story fraction that may be shown now, given where the visitor has scrolled to (1 = no limit) */ gate?: (wanted: number) => number }) {
+export function ScrollController({ lengthVh, split = 1, split2 = 1, split3 = 1, touch = false, locked = false, children, onTimelineProgress, gate, warp1 = IDENTITY, warp2 = IDENTITY }: { lengthVh: number; /** how Scene 01 / Scene 02 progress follows their scroll share */ warp1?: Warp; warp2?: Warp; /** end of Scene 02's share (Scene 03 takes the rest) */ split2?: number; /** end of Scene 03's share (Scene 04 takes the rest) */ split3?: number; /** phone / touch: snappier damping */ touch?: boolean; /** share of the scroll length that belongs to Scene 01 (the rest drives Scene 02) */ split?: number; locked?: boolean; children: ReactNode; onTimelineProgress?: (p: number) => void; /** furthest story fraction that may be shown now, given where the visitor has scrolled to (1 = no limit) */ gate?: (wanted: number) => number }) {
   const stage = useRef<HTMLDivElement>(null); const spacer = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = stage.current, sp = spacer.current; if (!el || !sp) return; gsap.registerPlugin(ScrollTrigger);
     const prevRestoration = history.scrollRestoration; history.scrollRestoration = 'manual';
-    const lenis = new Lenis({ autoRaf: false, lerp: 0.1, smoothWheel: true, wheelMultiplier: 0.9 });
+    const lenis = new Lenis({ autoRaf: false, lerp: 0.1, smoothWheel: true, wheelMultiplier: 1 });   // Lenis defaults (the feel of Framer-built sites): one trackpad swipe moves the story as far as the page would
     // Frame ownership (slice D): Lenis runs in the scheduler's input phase, the progress smoothing/publication in its progress phase, both before any renderer.
     const legacyLoop = scheduler.legacy; gsap.ticker.lagSmoothing(0); lenis.on('scroll', ScrollTrigger.update);
     const tick = (t: number) => lenis.raf(t * 1000);
@@ -25,7 +26,7 @@ export function ScrollController({ lengthVh, split = 1, split2 = 1, split3 = 1, 
     let st: ScrollTrigger | null = null; const timers: number[] = [];
     // Extra damping on the published progress: the scenes follow a critically-damped version of the scroll, so wheel notches and trackpad flicks never step the camera.
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches; let target = 0, cur = 0, started = false, lastPub = -1;
-    const cl = (x: number) => Math.min(1, Math.max(0, x)); const publishAll = (P: number) => { scene01Progress.publish(Math.min(1, P / split)); scene02Progress.publish(split < 1 ? cl((P - split) / (split2 - split)) : 0); scene03Progress.publish(split2 < 1 ? cl((P - split2) / (split3 - split2)) : 0); scene04Progress.publish(split3 < 1 ? cl((P - split3) / (1 - split3)) : 0); onTimelineProgress?.(Math.min(1, P / split)); lastPub = P; };
+    const cl = (x: number) => Math.min(1, Math.max(0, x)); const publishAll = (P: number) => { const e = warp1.f(Math.min(1, P / split)); scene01Progress.publish(e); scene02Progress.publish(split < 1 ? warp2.f(cl((P - split) / (split2 - split))) : 0); scene03Progress.publish(split2 < 1 ? cl((P - split2) / (split3 - split2)) : 0); scene04Progress.publish(split3 < 1 ? cl((P - split3) / (1 - split3)) : 0); onTimelineProgress?.(e); lastPub = P; };
     // One smoothing stage (ARS-011): wheel/trackpad input is already smoothed by Lenis, so the scenes follow it directly. A follow stage remains for touch (native momentum,
     // not smoothed by Lenis) and for discontinuities Lenis does not animate (scrollbar drag, keyboard, find-in-page), so the camera never teleports. ?smooth=legacy restores the previous double smoothing.
     const legacySmoothing = new URLSearchParams(window.location.search).get('smooth') === 'legacy';
@@ -49,7 +50,7 @@ export function ScrollController({ lengthVh, split = 1, split2 = 1, split3 = 1, 
     ScrollTrigger.addEventListener('refreshInit', onRefreshInit); ScrollTrigger.addEventListener('refresh', onRefresh);
     // Re-created on the same page (layout switch): restore only after ScrollTrigger has measured the new layout (a fresh trigger has no start/end yet).
     if (carried && carried.path === location.pathname) { keepP = carried.p; carried = null; ScrollTrigger.refresh(); }
-    scene01Progress.api = { scrollTo: (p, immediate = false) => { if (!st) return; lenis.scrollTo(st.start + p * split * (st.end - st.start), { immediate, force: true }); }, stop: () => lenis.stop(), start: () => lenis.start() };
+    scene01Progress.api = { scrollTo: (p, immediate = false) => { if (!st) return; lenis.scrollTo(st.start + warp1.inv(p) * split * (st.end - st.start), { immediate, force: true }); }, stop: () => lenis.stop(), start: () => lenis.start() };
     scene01Progress.publish(0); scene02Progress.publish(0); scene03Progress.publish(0); scene04Progress.publish(0); scene04Progress.publish(0);
     (window as unknown as { __scrollToTotal?: (P: number) => void }).__scrollToTotal = P => { if (st) lenis.scrollTo(st.start + P * (st.end - st.start), { immediate: true, force: true }); };
     /** Jump to a total-story fraction and publish it at once (no smoothing): ARSANN Studio scrubbing and deterministic captures. */
@@ -65,6 +66,6 @@ export function ScrollController({ lengthVh, split = 1, split2 = 1, split3 = 1, 
       }
     } catch { /* Continue when storage is unavailable. */ }
     return () => { if (started) carried = { path: location.pathname, p: target }; ScrollTrigger.removeEventListener('refreshInit', onRefreshInit); ScrollTrigger.removeEventListener('refresh', onRefresh); probe.remove(); delete (window as unknown as { __arsann?: unknown }).__arsann; timers.forEach(clearTimeout); ctx.revert(); offTick(); offDamp(); lenis.destroy(); history.scrollRestoration = prevRestoration; scene01Progress.api = null; };
-  }, [lengthVh, split, split2, split3, touch, onTimelineProgress, gate]);
+  }, [lengthVh, split, split2, split3, touch, onTimelineProgress, gate, warp1, warp2]);
   return <div className="s01-root" inert={locked}><div ref={stage} className="s01-stage">{children}</div><div ref={spacer} className="s01-spacer" aria-hidden="true" style={{ '--len': lengthVh } as React.CSSProperties} /></div>;
 }

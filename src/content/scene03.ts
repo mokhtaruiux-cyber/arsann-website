@@ -10,7 +10,7 @@ export const SCENE3_SHOTS: Scene03Shot[] = [
   { id: 'line', scene: 3, at: [0.89, 0.93, 1.2, 1.3], subScene: 4, subAt: [0.80, 0.87], en: { head: '2026 — The same road.', sub: 'ARSANN — Saudi Arabia.' }, ar: { head: '٢٠٢٦ — الطريق نفسه.', sub: 'أرسان — المملكة العربية السعودية.' } },
 ];
 /** Landing (Figma 28:28): the first copy of the story, over the start of the desert dive. Driven by Scene 02's own 0..1 progress. */
-export const SCENE2_LANDING = { at: [0.04, 0.09, 0.17, 0.23] as [number, number, number, number], en: { head: 'A journey begins.', sub: '2017' }, ar: { head: 'تبدأ الرحلة.', sub: '٢٠١٧' } };
+export const SCENE2_LANDING = { at: [0.06, 0.12, 0.30, 0.38] as [number, number, number, number], en: { head: 'A journey begins.', sub: '2017' }, ar: { head: 'تبدأ الرحلة.', sub: '٢٠١٧' } };
 export const SCENE2_EYEBROW: Record<Lang, string> = { en: '02 — THE DIVE', ar: '٠٢ — البداية' };
 export const SCENE3_EYEBROW: Record<Lang, string> = { en: '03 — HERITAGE', ar: '٠٣ — البداية' };
 export const SCENE3_NUM: Record<Lang, string> = { en: '03', ar: '٠٣' };
