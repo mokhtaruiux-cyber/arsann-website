@@ -26,7 +26,7 @@ export function Scene03Content({ lang }: { lang: Lang }) {
       SCENE3_SHOTS.forEach((sh, i) => {
         const p = sh.scene === 3 ? p3 : p4; const [a, b, c, e] = sh.at;
         const bl = blocks[i]; if (bl) {
-          const v = ss(a, b, p) * (1 - ss(c, e, p)); textOpacity=Math.max(textOpacity,v); bl.style.opacity = String(v); bl.style.visibility = v > 0.01 ? 'visible' : 'hidden'; heads[i].set(v > 0.01); bl.style.transform = `translate3d(0, ${((1 - ss(a, b, p)) * 18 + ss(c, e, p) * -10).toFixed(1)}px, 0)`;
+          const g = sh.gap4; const v = ss(a, b, p) * (1 - ss(c, e, p)) * (g ? 1 - ss(g[0], g[1], p4) * (1 - ss(g[2], g[3], p4)) : 1); textOpacity=Math.max(textOpacity,v); bl.style.opacity = String(v); bl.style.visibility = v > 0.01 ? 'visible' : 'hidden'; heads[i].set(v > 0.01); bl.style.transform = `translate3d(0, ${((1 - ss(a, b, p)) * 18 + ss(c, e, p) * -10 + (g ? (ss(g[0], g[1], p4) - ss(g[2], g[3], p4)) * -10 : 0)).toFixed(1)}px, 0)`;
           if (sh.subAt) { const sub = bl.querySelector<HTMLElement>('[data-sub]'); if (sub) { const so = ss(sh.subAt[0], sh.subAt[1], sh.subScene===4 ? p4 : sh.subScene===3 ? p3 : p); sub.style.opacity = String(so); subs[i]?.set(so > 0.01 && v > 0.01); sub.style.transform = `translate3d(0, ${((1 - so) * 12).toFixed(1)}px, 0)`; } }
         }
       });
