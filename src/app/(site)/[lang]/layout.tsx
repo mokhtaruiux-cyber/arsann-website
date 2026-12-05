@@ -26,7 +26,7 @@ export default async function SiteLayout({ children, params }: { children: React
   return (
     <html lang={lang} dir={DICT[lang].dir} data-site="arsann" suppressHydrationWarning>
       <head><meta name="arsann-build" content={BUILD_SHA} /><script dangerouslySetInnerHTML={{ __html: POSTER_ZOOM_JS }} />
-        {EARTH_PRELOADS.map(u => <link key={u} rel="preload" as="fetch" href={(u)} crossOrigin="anonymous" fetchPriority={/\.(ktx2|webp|wasm|js)$/.test(u) ? 'low' : 'auto'} media={/\.(ktx2|webp|wasm|js)$/.test(u) ? '(max-aspect-ratio: 4/5)' : undefined} />)}<script dangerouslySetInnerHTML={{ __html: PRELOAD_KTX2_JS }} />{(lang === 'ar' ? ['ZaridSansAL-Regular.ttf', 'ZaridSansAL-Medium.ttf'] : ['GeneralSans-Regular.otf', 'GeneralSans-Medium.otf']).map(f => <link key={f} rel="preload" href={asset(`/fonts/${f}`)} as="font" type={f.endsWith('.ttf') ? 'font/ttf' : 'font/otf'} crossOrigin="anonymous" />)}</head>
+        {EARTH_PRELOADS.map(u => <link key={u} rel="preload" as="fetch" href={(u)} crossOrigin="anonymous" fetchPriority={/\.(ktx2|webp|wasm|js)$/.test(u) ? 'low' : 'auto'} media={/\.(ktx2|webp|wasm|js)$/.test(u) ? '(max-aspect-ratio: 4/5)' : undefined} />)}<script dangerouslySetInnerHTML={{ __html: PRELOAD_KTX2_JS }} /></head>
       <body suppressHydrationWarning>{children}</body>
     </html>
   );
