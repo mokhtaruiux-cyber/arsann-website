@@ -1,7 +1,9 @@
 'use client';
 /** Desert sound for Scene 03: wind loop, hoof beats timed to the horse's footfalls, and an occasional horse breath.
- *  On by default (owner request, 2026-12-05). Browsers only allow sound after the visitor's first click, tap or key press, so it starts
- *  then (scrolling alone does not count). The visitor's "off" is remembered for the visit. The button only shows while the desert is on screen.
+ *  On by default (owner request, 2026-12-05). The engine is armed as soon as the page is ready and plays at once where the browser allows it;
+ *  where it does not (most browsers until the visitor's first click, tap or key press; scrolling never counts), it resumes on that first
+ *  gesture anywhere on the page, and the button says "Tap for sound" meanwhile instead of looking switched off.
+ *  The visitor's "off" is remembered for the visit. The button only shows while the desert is on screen.
  *  Recordings (all CC0, BigSoundBank): "Wind in Tall Grass" and "Horse Walking on a Path" (Joseph Sardin),
  *  "Breath of a horse" #1 and #2 (DenisChardonnet). Files in public/audio/scene03/ are filtered and trimmed copies. */
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -13,7 +15,7 @@ import type { Lang } from '@/content/scene01';
 const WIND = { start: 0.5, end: 40.5 };              // seamless 40 s loop inside the file
 const STEP = { count: 8, first: 0.1, slot: 0.4, length: 0.26 };
 const LEVEL = { wind: 0.9, step: 0.55, breath: 0.3 };
-const LABEL = { en: { on: 'Sound: on', off: 'Sound: off' }, ar: { on: 'الصوت: يعمل', off: 'الصوت: متوقف' } };
+const LABEL = { en: { on: 'Sound: on', off: 'Sound: off', blocked: 'Tap for sound' }, ar: { on: 'الصوت: يعمل', off: 'الصوت: متوقف', blocked: 'اضغط لتشغيل الصوت' } };
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** 0..1: how much of the desert is on screen. */
@@ -21,8 +23,9 @@ const presence = () => smooth(0.5, 0.65, scene02Progress.ref.current) * (1 - smo
 
 type Engine = { ctx: AudioContext; stop: () => void };
 
-function startEngine(onFail: () => void): Engine {
-  const ctx = new AudioContext();                     // created inside the click, as browsers require
+function startEngine(onFail: () => void, onState: (running: boolean) => void): Engine {
+  const ctx = new AudioContext();                     // may start suspended until the visitor's first gesture
+  ctx.onstatechange = () => onState(ctx.state === 'running');
   const master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
   let raf = 0, dead = false;
   const load = async (name: string) => {
@@ -60,8 +63,8 @@ function startEngine(onFail: () => void): Engine {
   }).catch(() => { if (!dead) onFail(); });
   const hidden = () => { if (document.hidden) void ctx.suspend(); else void ctx.resume(); };
   document.addEventListener('visibilitychange', hidden);
-  void ctx.resume();
-  return { ctx, stop: () => { dead = true; cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', hidden); void ctx.close(); } };
+  void ctx.resume().then(() => onState(ctx.state === 'running'));
+  return { ctx, stop: () => { dead = true; ctx.onstatechange = null; cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', hidden); void ctx.close(); } };
 }
 
 const KEY = 'arsann-sound';
@@ -69,32 +72,35 @@ const wanted = () => { try { return sessionStorage.getItem(KEY) !== 'off'; } cat
 const remember = (on: boolean) => { try { sessionStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* no storage */ } };
 
 export function Scene03Sound({ lang }: { lang: Lang }) {
-  const [shown, setShown] = useState(false), [on, setOn] = useState(false);
+  const [shown, setShown] = useState(false), [on, setOn] = useState(false), [running, setRunning] = useState(false);
   const engine = useRef<Engine | null>(null);
   const start = useCallback(() => {
-    if (engine.current) return;
-    engine.current = startEngine(() => { engine.current?.stop(); engine.current = null; setOn(false); });
+    if (engine.current) { void engine.current.ctx.resume(); return; }
+    engine.current = startEngine(() => { engine.current?.stop(); engine.current = null; setOn(false); setRunning(false); }, setRunning);
     setOn(true);
   }, []);
   useEffect(() => {
     const update = () => setShown(presence() > 0.05);
     const off2 = scene02Progress.subscribe(update), off4 = scene04Progress.subscribe(update);
     update();
-    // sound on by default: start with the first gesture the browser accepts (the engine stays silent until the desert is on screen)
-    const gestures = ['pointerdown', 'keydown', 'touchend'] as const;
+    // on by default: arm now (plays at once where allowed), and resume with the first gesture the browser accepts
+    const gestures = ['pointerdown', 'pointerup', 'click', 'keydown', 'touchend'] as const;
+    const unlisten = () => gestures.forEach(g => window.removeEventListener(g, first, true));
     const first = (e: Event) => {
       if ((e.target as Element | null)?.closest?.('.s03-sound')) return;   // the button handles its own click
-      if (wanted()) start();
-      gestures.forEach(g => window.removeEventListener(g, first, true));
+      if (!wanted()) { unlisten(); return; }
+      start();
+      if (engine.current?.ctx.state === 'running') unlisten();
     };
-    if (wanted() && (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive) start();
-    else gestures.forEach(g => window.addEventListener(g, first, true));
-    return () => { off2(); off4(); gestures.forEach(g => window.removeEventListener(g, first, true)); engine.current?.stop(); engine.current = null; };
+    if (wanted()) start();
+    gestures.forEach(g => window.addEventListener(g, first, true));
+    return () => { off2(); off4(); unlisten(); engine.current?.stop(); engine.current = null; };
   }, [start]);
   const toggle = () => {
-    if (engine.current) { engine.current.stop(); engine.current = null; setOn(false); remember(false); return; }
+    if (engine.current && running) { engine.current.stop(); engine.current = null; setOn(false); setRunning(false); remember(false); return; }
     start(); remember(true);
   };
   if (!shown) return null;
-  return <button type="button" className="s01-lang s03-sound" aria-pressed={on} onClick={toggle}>{LABEL[lang][on ? 'on' : 'off']}</button>;
+  const label = on ? (running ? 'on' : 'blocked') : 'off';
+  return <button type="button" className="s01-lang s03-sound" aria-pressed={on && running} onClick={toggle}>{LABEL[lang][label]}</button>;
 }
