@@ -1171,6 +1171,7 @@ Detail: `docs/audit/2026-11-29-engine/golden/README.md`.
 
 ## 26. Changelog
 
+- **2026-12-05:** release `8c7e557` audited (`docs/reports/PERFORMANCE_AND_LOADING_AUDIT_2026-12-05.md`). Open: desert pre-warm fix awaiting publication; scroll hold conflicts with §12 rule 1; slow-link timeout; duplicate desert actors; §15 hand-off frame still over budget.
 - **2026-11-29 v1.2:**
   - **Slices delivered:** D (application scheduler, render on demand, freezable ambient clock), E1 (desert preparation: KTX2 ground, budgeted uploads, depth-program and PMREM warm-up, sliced mount, shared KTX2 loader) and S0 (ARSANN Studio v0, golden frames).
   - **Measurement:** serial ABBA benchmarks with cold and warm reported separately and shader-cache state recorded; measurement scopes reconciled (§24.4).
@@ -1180,3 +1181,4 @@ Detail: `docs/audit/2026-11-29-engine/golden/README.md`.
   - **Blender:** files verified unchanged.
 - **2026-11-29 v1.1:** owner review applied (decisions §0). Milestone A done (consolidation branch, backups, rules, deploy SHA). Milestone B (ARS-017, 009, 010, 016, 002 partial, 003 ray casts, 005 flags) and Milestone C (ARS-008, 007, 011) implemented with measured before/after; real-device gates open. City reframed as cinematic modules with a PoC blocked on Blender approval. Posters are emergency-only; not-ready behaviour defined. Material validation workflow and ARSANN Studio added. Dependency graph rebuilt (§17). New issues ARS-031…035. Blender files verified unchanged (71/71).
 - **2026-11-29 v1.0:** first audit and baseline of deployed `34e56c4`.
+- **2026-12-05:** approved Scene 01 v4 Earth ported to the web (local, unpublished); one cloud look from Earth to the desert dive. Open: NASA credit wording before publication; phone first Earth +0.6 s (emulation).
