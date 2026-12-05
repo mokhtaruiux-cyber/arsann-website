@@ -193,7 +193,6 @@ html[dir="rtl"] .s01-block[data-zone="safe"]{ inset-inline-start:auto; left:var(
 .s03-root{ position:absolute; inset:0; z-index:12; pointer-events:none; }
 .s03-horse-canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; will-change:opacity; pointer-events:none; }
 .s03-scrim{ position:absolute; inset:0; opacity:0; background:linear-gradient(to right, rgba(var(--scrim),.78) 0%, rgba(var(--scrim),.5) 34%, rgba(var(--scrim),0) 62%), linear-gradient(to top, rgba(var(--scrim),.7) 0%, rgba(var(--scrim),0) 38%), linear-gradient(to bottom, rgba(var(--scrim),.84) 0, rgba(var(--scrim),.72) 68px, rgba(var(--scrim),0) 156px); }
-[dir="rtl"] .s03-scrim{ background:linear-gradient(to left, rgba(var(--scrim),.78) 0%, rgba(var(--scrim),.5) 34%, rgba(var(--scrim),0) 62%), linear-gradient(to top, rgba(var(--scrim),.7) 0%, rgba(var(--scrim),0) 38%), linear-gradient(to bottom, rgba(var(--scrim),.84) 0, rgba(var(--scrim),.72) 68px, rgba(var(--scrim),0) 156px); }
 .s03-block{ position:absolute; bottom:calc(max(13svh, 96px) + var(--vh-gap)); inset-inline-start:var(--m); width:min(1000px, 52.08vw); display:flex; flex-direction:column; gap:clamp(12px,1.2vw,24px); will-change:transform,opacity; }
 .s03-block[data-left="true"]{ inset-inline-start:auto; left:var(--m); }
 .s03-ui{ position:absolute; inset-inline-end:var(--m); bottom:calc(max(36px, env(safe-area-inset-bottom)) + var(--vh-gap)); display:flex; align-items:center; gap:14px; opacity:0; }
@@ -239,7 +238,6 @@ html[data-sky="day"] .s03-root[data-car="true"] .s03-scrim{ --scrim: 255,238,208
 @media (max-aspect-ratio: 4/5){ .s01-poster{ display:none; } }
 /* Car scene: softer legibility gradients (the render has its own daylight, keep it visible) */
 .s03-root[data-car="true"] .s03-scrim{ background:linear-gradient(to right, rgba(var(--scrim),.7) 0%, rgba(var(--scrim),.36) 30%, rgba(var(--scrim),0) 58%), linear-gradient(to top, rgba(var(--scrim),.5) 0%, rgba(var(--scrim),0) 34%), linear-gradient(to bottom, rgba(var(--scrim),.5) 0, rgba(var(--scrim),.3) 60px, rgba(var(--scrim),0) 150px); }
-[dir="rtl"] .s03-root[data-car="true"] .s03-scrim{ background:linear-gradient(to left, rgba(var(--scrim),.7) 0%, rgba(var(--scrim),.36) 30%, rgba(var(--scrim),0) 58%), linear-gradient(to top, rgba(var(--scrim),.5) 0%, rgba(var(--scrim),0) 34%), linear-gradient(to bottom, rgba(var(--scrim),.5) 0, rgba(var(--scrim),.3) 60px, rgba(var(--scrim),0) 150px); }
 
 /* First-paint brand cover; outside the ScrollTrigger pin so it fills the viewport. */
 html:has(.arsann-loader){ overflow:hidden; overscroll-behavior:none; }
@@ -263,3 +261,6 @@ html:has(.arsann-loader){ overflow:hidden; overscroll-behavior:none; }
 .s02-marker { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; will-change: transform; }
 .s02-marker i { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 8px; background: #fff0c2; box-shadow: 0 0 6px #c98a10, 0 0 14px #c98a10; }
 .s02-marker span { position: absolute; left: 16px; top: 0; transform: translateY(-50%); white-space: nowrap; font-weight: 600; font-size: 18px; letter-spacing: .14em; color: #ffd978; text-shadow: 0 0 2px rgba(70,40,0,.95), 0 1px 3px rgba(70,40,0,.9), 0 0 8px rgba(120,75,0,.6), 0 0 16px rgba(255,200,70,.55); }
+
+/* Arabic copy sits in the same left safe zone as English (clear of the Earth, the actors and the car), still right-aligned (owner 2026-12-05). The legibility gradients stay on the left too. Phones keep their own layout. */
+@media (min-width:641px){ html[dir="rtl"] .s01-block, html[dir="rtl"] .s01-block[data-narrow="true"], html[dir="rtl"] .s01-block[data-zone="safe"], html[dir="rtl"] .s03-block, html[dir="rtl"] .s03-block[data-left="true"]{ inset-inline-start:auto; left:var(--m); right:auto; width:min(720px, 40vw); text-align:right; } }

@@ -23,7 +23,9 @@ export function buildScene01Timeline(root: HTMLElement, dir: 'ltr' | 'rtl') {
   win('[data-cue="scroll"]', null, 0, 0.0, 0.07, 6); win('[data-cue="continue"]', 0.96, 1.0, null, 1, 6);
   // legibility scrims: copy sits on the start side from 65 % (Arabic: right), in the left safe zone before that
   const left = q('[data-scrim="left"]'), right = q('[data-scrim="right"]');
-  if (dir === 'ltr') { tl.fromTo(left, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.07, immediateRender: true }, 0.30); }
+  // Arabic copy now sits in the same left safe zone as English (owner 2026-12-05), so both directions keep the left scrim.
+  const narrowRtl = dir === 'rtl' && window.matchMedia('(max-width: 640px)').matches;
+  if (!narrowRtl) { tl.fromTo(left, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.07, immediateRender: true }, 0.30); }
   else { tl.fromTo(left, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.07, immediateRender: true }, 0.30).to(left, { autoAlpha: 0, duration: 0.06 }, 0.58).fromTo(right, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.06, immediateRender: true }, 0.60); }
   tl.fromTo(q('[data-scrim="bottom"]'), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.07, immediateRender: true }, 0.30);
   tl.fromTo(q('[data-scrim="top"]'), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.13, immediateRender: true }, 0.17);
