@@ -14,8 +14,11 @@ export const SCENE3_SHOTS: Scene03Shot[] = [
 ];
 /** Landing (Figma 28:28): the first copy of the story, over the start of the desert dive. Driven by Scene 02's own 0..1 progress. */
 export const SCENE2_LANDING = { at: [0.06, 0.12, 0.30, 0.38] as [number, number, number, number], en: { head: 'A journey begins.', sub: '2017' }, ar: { head: 'تبدأ الرحلة.', sub: '٢٠١٧' } };
-export const SCENE2_EYEBROW: Record<Lang, string> = { en: '02 — THE DIVE', ar: '٠٢ — البداية' };
-export const SCENE3_EYEBROW: Record<Lang, string> = { en: '03 — HERITAGE', ar: '٠٣ — البداية' };
+export const SCENE2_EYEBROW: Record<Lang, string> = { en: '02 — THE DIVE', ar: '٠٢ — الهبوط' };
+export const SCENE3_EYEBROW: Record<Lang, string> = { en: '03 — HERITAGE', ar: '٠٣ — الإرث' };
+/** The car drive (Scene 04 in the story brief): the 'line' block carries over into it, so its eyebrow and the scene number switch there. Arabic names are drafts for PM review. */
+export const SCENE4_EYEBROW: Record<Lang, string> = { en: '04 — THE JOURNEY', ar: '٠٤ — الرحلة' };
+export const SCENE4_NUM: Record<Lang, string> = { en: '04', ar: '٠٤' };
 export const SCENE3_NUM: Record<Lang, string> = { en: '03', ar: '٠٣' };
 /** Tesla drive: Blender scene03_corridor (v5 daylight) rendered to a WebP sequence (every 2nd frame of 348 @ 24 fps) in public/frames/car. */
 export const CAR_FRAMES = 174;
