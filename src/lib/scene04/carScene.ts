@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { carFiles } from './carFiles';
 import { decodeStage, type Decoded } from './unpack';
+import { createTrails, type TrailPath } from './lightTrails';
 
 const breathe = () => new Promise<void>(r => setTimeout(r, 0));
 /** The files are gzipped; a server may already have undone that, so look at the first bytes. */
@@ -282,22 +283,9 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const toggled: [THREE.Object3D, number[]][] = [];
     /** Overview labels: the text is drawn by the page (sharp, in the site's font); the 3D text and its dark chip are not drawn. */
     const markers = new Map<string, { mesh: THREE.InstancedMesh; vis: number[] }>();
-    // Gold arcs and marker pins glow like the Earth's arcs: two soft, additive halos that keep about the same width on screen.
-    const halo = (width: number, opacity: number) => {
-        const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.85, 0.36, 0.03), transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide });
-        m.onBeforeCompile = sh => {
-            sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-              { vec4 wp = modelMatrix * vec4(transformed, 1.0);
-              #ifdef USE_INSTANCING
-                wp = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
-              #endif
-                transformed += normalize(normal) * ${width.toFixed(4)} * length((viewMatrix * wp).xyz); }`);
-        };
-        m.customProgramCacheKey = () => 'gold-halo-' + width;
-        materials.push(m);
-        return m;
-    };
-    const halos = [halo(0.0011, 0.3), halo(0.003, 0.1)];
+    // Gold arcs and marker pins are redrawn as thin light trails (lightTrails.ts); the exported tubes only give their ends and height.
+    const arcs = new Map<string, { box: THREE.Box3; vis: number[] }>();
+    let trails: ReturnType<typeof createTrails> | null = null;
     const casts = (mat: any) => !mat.transparent && !mat.emissive?.getHex() && !/grass blade|T leaf|road paint|T window|^ARSANN/.test(mat.name);
     let pending: [THREE.Mesh, string][] = [];
     const add = (geo: THREE.BufferGeometry, m: number, group: string, n: number) => {
@@ -333,7 +321,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     moving.forEach(i => { if (!still.has(i)) bakeShadows(materials[i], false); });
     const palette = new Map<string, number>();
     const plain = (m: any) => m.type === 'MeshStandardMaterial' && !m.map && !m.transparent && !m.envMap && !m.emissive.getHex()
-        && !detailed.has(m) && !/^ARSANN|^T window|grass|T leaf|T roof|T water|T wall|road paint/.test(m.name) && !limitFor(m.name);
+        && !detailed.has(m) && !/^ARSANN|^mirror|^T window|grass|T leaf|T roof|T water|T wall|road paint/.test(m.name) && !limitFor(m.name);
     const shared = (m: any, group: string) => {
         const rough = Math.round(m.roughness * 4) / 4, metal = Math.round(m.metalness * 2) / 2, key = `${group}|${rough}|${metal}`;
         if (!palette.has(key)) {
@@ -393,14 +381,10 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
                         if (/^Gold marker \| /.test(it.tog)) mesh.computeBoundingBox();   // now, before the CPU copy of the geometry is released
                         if (/^Gold marker \| /.test(it.tog))
                             markers.set(it.tog.slice(14), { mesh, vis: data.vis[it.tog.replace('marker', 'label')] ?? data.vis[it.tog] });
-                        if (materials[g.mat].name === 'ARSANN gold line')
-                            for (const hm of halos) {
-                                const glow = add(source, g.mat, it.group, it.n ? list.length : 0) as THREE.InstancedMesh;
-                                glow.material = hm; glow.castShadow = false; glow.receiveShadow = false; glow.renderOrder = 2;
-                                list.forEach((k, i) => glow.setMatrixAt(i, at(k)));
-                                glow.computeBoundingSphere();
-                                toggled.push([glow, data.vis[it.tog]]);
-                            }
+                        if (/^Gold (arc|marker) \| /.test(it.tog)) {
+                            mesh.visible = false; mesh.userData.hidden = true;
+                            if (it.tog.startsWith('Gold arc')) { mesh.computeBoundingBox(); arcs.set(it.tog.slice(11), { box: mesh.boundingBox!.clone().applyMatrix4(mesh.matrix), vis: data.vis[it.tog] }); }
+                        }
                     }
                     else if (it.group === 'static')
                         register(mesh, limitFor(materials[g.mat].name));
@@ -510,6 +494,35 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const blob = new THREE.Mesh(new THREE.PlaneGeometry(2.55, 5.5), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, opacity: 0.45, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
     groups.car.add(blob);
     textures.push(blobTex); geometries.push(blob.geometry); materials.push(blob.material);
+    // ---- bay sensor: green neon once the car enters the bay (owner request), timed with the "arrival confirmed" sign
+    const SENSOR = new THREE.Vector3(98.325, -20.65, 2.644).applyMatrix4(Z_UP);   // emitter disc underside after the sensor was seated on the ceiling
+    const arrival = (data.vis['03 | arrival confirmed'] as number[] | undefined)?.findIndex(v => v) ?? -1;
+    const neon = new THREE.Group(); neon.position.copy(SENSOR); neon.visible = false; scene.add(neon);
+    const green = (o: number) => new THREE.MeshBasicMaterial({ color: new THREE.Color(0.18, 1, 0.42), transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide });
+    const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!; const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+        r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,.35)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+    textures.push(glowTex);
+    const haloMat = green(0.55), coneMat = green(0.09), poolMat = green(0.35);
+    haloMat.map = glowTex; poolMat.map = glowTex;
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.75).rotateX(Math.PI / 2), haloMat); halo.position.y = -0.004;
+    const coneGeo = new THREE.CylinderGeometry(0.13, 1.25, 2.55, 40, 1, true).translate(0, -1.3, 0);
+    { const pos = coneGeo.getAttribute('position'), col = new Float32Array(pos.count * 3); for (let i = 0; i < pos.count; i++) { const k = 1 - (-pos.getY(i)) / 2.6; col.set([k, k, k], i * 3); } coneGeo.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
+    coneMat.vertexColors = true;
+    const cone = new THREE.Mesh(coneGeo, coneMat);
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4).rotateX(-Math.PI / 2), poolMat); pool.position.y = -SENSOR.y + 0.02;
+    // the sensor's own green status ring comes from Blender; the page adds the light it throws once the car is in the bay
+    for (const m of [halo, cone, pool]) { m.renderOrder = 4; neon.add(m); geometries.push(m.geometry); materials.push(m.material); }
+    const neonAt = (frame: number) => {
+        const k = arrival < 0 ? 0 : Math.min(1, Math.max(0, (frame - (arrival - 6)) / 8));
+        neon.visible = k > 0;
+        haloMat.opacity = 0.55 * k; coneMat.opacity = 0.09 * k; poolMat.opacity = 0.35 * k;
+    };
+    // ---- side mirrors: real mirror glass reflecting the place (one capture on the road, one in the garage, made once after loading)
+    // the hero car's mirror glass is "mirror.002"; the other mirror materials belong to parked cars and street mirrors
+    const mirrorNames = /^mirror(\.\d+)?$/;
+    const mirrors: THREE.MeshBasicMaterial[] = [];
+    let mirrorRoad: THREE.WebGLCubeRenderTarget | null = null, mirrorGarage: THREE.WebGLCubeRenderTarget | null = null;
+    const GARAGE_FROM = 172;   // the car passes the barrier
     const last = data.frames.length - 1;
     const a = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() }, b = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() };
     const carPos = new THREE.Vector3(), ma = new THREE.Matrix4();
@@ -546,7 +559,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(camera.aspect > 16 / 9 ? base * (16 / 9) / camera.aspect : base));
         camera.updateProjectionMatrix();
         for (const [mesh, v] of toggled)
-            mesh.visible = !!v[Math.round(frame)];
+            mesh.visible = !mesh.userData.hidden && !!v[Math.round(frame)];
         blob.position.z = 0.03 - f.car[11];
         // near plane follows the height so that road paint does not flicker without the logarithmic depth buffer
         const near = camera.position.y > 40 ? 4 : camera.position.y > 8 ? 0.6 : 0.12;
@@ -557,6 +570,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             const close = camera.position.distanceTo(c.centre) - c.radius < 100;
             c.near.forEach(m => m.visible = close); c.farOnes.forEach(m => m.visible = !close);
         }
+        neonAt(frame);
+        if (mirrorRoad && mirrorGarage) { const env = frame >= GARAGE_FROM ? mirrorGarage.texture : mirrorRoad.texture; for (const m of mirrors) if (m.envMap !== env) m.envMap = env; }   // same kind of texture: no shader rebuild
         sun.target.position.copy(carPos);
         sun.position.copy(carPos).addScaledVector(sunDir, 30);
     };
@@ -581,7 +596,30 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         return out;
     };
     const resize = (w: number, h: number) => { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
-    const render = (frame: number) => { lastFrame = frame; apply(frame); renderer.render(scene, camera); };
+    const buffer = new THREE.Vector2();
+    let trailsLive = false;
+    const makeTrails = () => {
+        const park = markers.get('CAR PARK');
+        if (trails || !park || arcs.size < 4 || markers.size < 5) return;
+        const bottomOf = (m: THREE.InstancedMesh) => { const b = m.boundingBox!.clone().applyMatrix4(m.matrix); return { lo: new THREE.Vector3((b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, b.min.z), hi: new THREE.Vector3((b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, b.max.z) }; };
+        const end = bottomOf(park.mesh).lo, paths: TrailPath[] = [];
+        for (const [name, { mesh, vis }] of markers) {
+            const { lo, hi } = bottomOf(mesh);
+            paths.push({ id: 'pin ' + name, kind: 'pin', from: lo, to: hi, vis });
+            const arc = arcs.get(name);
+            if (arc) paths.push({ id: 'arc ' + name, kind: 'arc', from: lo, to: end, apex: arc.box.max.z - 1, vis: arc.vis });
+        }
+        trails = createTrails(paths);
+        world.add(trails.group);
+    };
+    const render = (frame: number, time = performance.now() / 1000) => {
+        lastFrame = frame; apply(frame); makeTrails();
+        renderer.getDrawingBufferSize(buffer);
+        trailsLive = trails ? trails.update(frame, time, buffer.x, buffer.y, renderer.getPixelRatio()) : false;
+        renderer.render(scene, camera);
+    };
+    /** true while light trails are on screen: they move on their own, so the page keeps drawing */
+    const animating = () => trailsLive;
     const tBuilt = performance.now();
     resize(canvas.clientWidth || 1280, canvas.clientHeight || 720);
     apply(0);
@@ -600,6 +638,31 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             onStage?.(stage);
         }
         timings.fullMs = Math.round(performance.now() - t0);
+        await breathe();
+        if (materials.some((m: any) => mirrorNames.test(m.name))) {
+            const capture = (frame: number) => {
+                const rt = new THREE.WebGLCubeRenderTarget(512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+                const cam = new THREE.CubeCamera(0.05, 900, rt);
+                apply(frame); scene.updateMatrixWorld(); cam.position.copy(carPos).add(new THREE.Vector3(0, 1.05, 0));
+                groups.car.visible = false; neon.visible = false; scene.add(cam); cam.update(renderer, scene); scene.remove(cam); groups.car.visible = true;
+                return rt;
+            };
+            mirrorRoad = capture(40); await breathe(); mirrorGarage = capture(last);
+            // mirror glass samples the captured place directly (sharp, unlit), slightly darker than a perfect mirror
+            const glass = new Map<THREE.Material, THREE.MeshBasicMaterial>();
+            scene.traverse(o => {
+                const mesh = o as THREE.Mesh;
+                if (!mesh.isMesh || Array.isArray(mesh.material) || !mirrorNames.test(mesh.material.name)) return;
+                if (!glass.has(mesh.material)) {
+                    const g = new THREE.MeshBasicMaterial({ envMap: mirrorRoad!.texture, color: new THREE.Color(0.78, 0.8, 0.82), combine: THREE.MultiplyOperation, side: THREE.DoubleSide, fog: false });
+                    g.name = mesh.material.name; glass.set(mesh.material, g); mirrors.push(g); materials.push(g);
+                }
+                mesh.material = glass.get(mesh.material)!;
+            });
+            await renderer.compileAsync(scene, camera);
+            apply(lastFrame);
+            onStage?.(4);
+        }
     })();
     const dispose = () => {
         scene.traverse(o => { if (o instanceof THREE.InstancedMesh)
@@ -607,11 +670,11 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         geometries.forEach(g => g.dispose());
         materials.forEach(m => m.dispose());
         textures.forEach(t => t.dispose());
-        skyTex.dispose(); groundMap.dispose();
+        skyTex.dispose(); groundMap.dispose(); trails?.dispose(); mirrorRoad?.dispose(); mirrorGarage?.dispose();
         env.dispose();
         sun.shadow.map?.dispose();
         renderer.dispose();
         renderer.forceContextLoss();
     };
-    return { renderer, scene, camera, render, resize, labels, dispose, frames: data.frames.length, timings, complete };
+    return { renderer, scene, camera, render, animating, resize, labels, dispose, frames: data.frames.length, timings, complete };
 }

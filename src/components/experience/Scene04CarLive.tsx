@@ -62,7 +62,7 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
         e.style.opacity = ok ? String(p.on) : '0';
       }
     };
-    const draw = () => { if (!dirty || !car || vis <= 0) return; dirty = false; car.render(frame()); placeLabels(); scheduler.markRender('car'); };
+    const draw = () => { if (!car || vis <= 0 || !(dirty || car.animating())) return; dirty = false; car.render(frame(), scheduler.ambient()); placeLabels(); scheduler.markRender('car'); };
     const offFrame = scheduler.add('render', draw, 30, 'car');
     const ro = new ResizeObserver(() => { car?.resize(el.clientWidth, el.clientHeight); dirty = true; }); ro.observe(el);
     const offRegistry = registry.register({ id: 'car', label: 'Car drive (live three.js)', info: () => car ? { frame: +frame().toFixed(1), drawCalls: car.renderer.info.render.calls, triangles: car.renderer.info.render.triangles, geometries: car.renderer.info.memory.geometries, textures: car.renderer.info.memory.textures, ...car.timings } : { loading: started } });
