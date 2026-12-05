@@ -1171,6 +1171,7 @@ Detail: `docs/audit/2026-11-29-engine/golden/README.md`.
 
 ## 26. Changelog
 
+- **2026-12-05 (owner review, published):** Earth stutter traced in the browser to the full-screen CSS sun glow (`.s01-sun`, `mix-blend-mode: screen`): the browser blended the whole canvas once more every frame (88 → 104 fps warm at 1512×982 with it hidden). The glow now runs in the Earth's final pass with the same gradient and screen formula (ARS-056). Shorter story without retiming any scene (ARS-057): Earth 700 → 560vh with its end clouds at half the distance, landing 260 → 150vh (clouds break fast, MADINAH and its gold lines keep most of it, short descent into the horse scene, so it reads as one desert), horse 450 → 400vh, Lenis wheel multiplier 0.9 → 1 (its default); total 2110 → 1810vh. Sparse dry desert shrubs on the dune patch, three.js only, no Blender change (ARS-058). Letter-by-letter colour sweep on the scene headlines, word by word in Arabic (ARS-059). ARSANN mark favicon (ARS-060). Services plan §27.
 - **2026-12-05 (late):** car overview connections redrawn as thin gold light trails that draw themselves and carry pulses (ARS-052); star field behind the Earth on the brand background (ARS-053); bay sensor seated on the ceiling in the web copy (`scripts/fix_car_sensor.py`, +0.11 m for body, emitter, status rings and green spill light) plus a green light cone on arrival (ARS-054); hero car mirror glass reflects captured road and garage views (ARS-055). Not re-measured: the Browser pane was hidden during the last frame-rate run.
 - **2026-12-05 (night):** owner asked for smoother scrolling, sharp car labels, sound on and text animation. Earth: canvas antialias off and HDR MSAA 4 → 2 (§25 recommendations 1–2) took Earth scrolling at 1512x982, DPR 2, from 67 to 87 fps on the M2 Pro (in-app browser, synthetic wheel scroll); Lenis lerp 0.085 → 0.1 (ARS-048). Car: overview labels as page text with the Earth's gold neon look, gold arcs with glow, pixel ratio 1.25 → 1.5 (car scroll 58 → 53 fps) (ARS-049). Desert sound on by default from the first click, tap or key press (ARS-050). Word-rise text entrances from the motion study in scenes 1–4 (ARS-051). Local, unpublished.
 - **2026-12-05:** Scene 04 car runs as live 3D with background download into browser storage (ARS-046); gold corridor gates removed (ARS-047). Local, unpublished. Real-device gates open; figures in `docs/reports/CAR_SCENE_PLAN_AND_WEB_AUDIT_2026-12-05.md`.
@@ -1185,3 +1186,35 @@ Detail: `docs/audit/2026-11-29-engine/golden/README.md`.
 - **2026-11-29 v1.1:** owner review applied (decisions §0). Milestone A done (consolidation branch, backups, rules, deploy SHA). Milestone B (ARS-017, 009, 010, 016, 002 partial, 003 ray casts, 005 flags) and Milestone C (ARS-008, 007, 011) implemented with measured before/after; real-device gates open. City reframed as cinematic modules with a PoC blocked on Blender approval. Posters are emergency-only; not-ready behaviour defined. Material validation workflow and ARSANN Studio added. Dependency graph rebuilt (§17). New issues ARS-031…035. Blender files verified unchanged (71/71).
 - **2026-11-29 v1.0:** first audit and baseline of deployed `34e56c4`.
 - **2026-12-05:** approved Scene 01 v4 Earth ported to the web (local, unpublished); one cloud look from Earth to the desert dive. Open: NASA credit wording before publication; phone first Earth +0.6 s (emulation).
+
+## 27. Next: Scene 05 "Our Services" — plan (2026-12-05, proposal, nothing built)
+
+Sources: the scenes brief (`../docs/ARSANN_SCENES_1-5_GPT_BUILD_BRIEF_2026-11-22.md` §4–§7), `../scenes/README.md`, the Scene 4/5 plan (`../docs/SCENE4_5_PLAN_2026-11-19.md`), and the original website audit (`../docs/creative-handoff/ARSANN_CREATIVE_BIBLE_TECH_FEASIBILITY.md`, from arsann.com; `../docs/ARSANN_BRAND_AUDIT.md`).
+
+**Story.** Scene 04 now ends with the car parked in the garage bay under the ceiling sensor (green arrival light). Scene 05 starts in that bay: the driver steps out and one low, continuous ground rail visits each service, then pulls back up to the whole city with every service lit. No up-and-down camera per service.
+
+**Services and order (to confirm with the owner — brief §7.2).** The Figma five plus what arsann.com publishes:
+
+| # | Beat | What is shown | Label(s) | Figma | Copy in Figma |
+|---|---|---|---|---|---|
+| S5.1 | Hand-off from the bay | Driver leaves the car; bay sensor still green | — | new | — |
+| S5.2 | Paid parking | Pay point, ANPR gate, access control (arsann.com: Payment Machines, Access Control) | PAID PARKING, ANPR GATE | `72:822` | "Parking. Without the friction." |
+| S5.3 | Valet | Hotel canopy, keys handed to a uniformed valet | VALET | `72:850` | "Hospitality, engineered." |
+| S5.4 | On-street / guidance | Street with meters, bay sensors and guidance signs (arsann.com: Sensors & Parking Guidance System) | STREET METERS, GUIDANCE | `72:878` | "One street. One system." |
+| S5.5 | EV charging | Chargers at bays, cable glow in daylight | EV CHARGING | `72:906` | "Park. Charge. Move." |
+| S5.6 | Car wash | Car in a backlit steam wash (arsann.com: Car Wash) | STEAM WASH | `72:934` | "Steam. Not water." |
+| S5.7 | Pull back | Whole city, all services lit | all | `72:962` | "One system. Every service." |
+
+Open for the owner: golf carts, VVIP protocol, private events and facility management (arsann.com / brand guide) — separate beats, overview labels only, or left out; Hospital / Office Tower / Hotel as overview labels; final copy for each beat (PM/ARSANN, not engineering).
+
+**Length.** The owner wants short scenes (car capped at 10 s, landing shortened on 2026-12-05). Proposal: about 60vh per service beat (travel + short hold) and 80vh for the pull-back, about 440vh desktop in total, instead of the brief's 550vh.
+
+**Build route (same as the car scene, ARS-046).**
+1. Blender (owner and GPT only; website engineering never edits .blend files): extend the approved V11 city web copy with the service set pieces where they are missing (pay point and ANPR gate, valet canopy and characters with no faces, street meters and sensors, EV bays, steam wash), plus one camera rail of about 240 frames that starts from the car scene's last frame. Video preview first, then approval.
+2. Export with the existing car pipeline (`scripts/export_car_web.py`, `scripts/pack_car.mjs`): one manifest, packed stages, stills while loading, background download into Cache Storage (`arsann-scenes`) while the visitor is still in the car scene.
+3. Web: add a `scene05Progress` store, a fifth length in `lengths()`, the readiness gate ('services'), DOM labels in the car-label style (Arabic and English), and copy blocks with the word rise and letter sweep (`src/lib/text/rise.tsx`). Phones get the same detail with staged loading (owner direction for the car scene).
+4. Budgets: added download ≤ 8 MB after packing, ≥ 55 fps scrolling on the M2 Pro at 1512×982, no frame over 50 ms when entering the scene (measure cold and warm, §16).
+
+**Label colour.** The brief says neon blue (Scene 01 city style). The site now uses gold neon labels and light trails in Scene 01 and the car overview. Proposal: gold, to keep one language. Owner to confirm.
+
+**Order of work.** (a) owner confirms the service list, label colour and copy; (b) Blender pieces and rail with a preview video; (c) export and web integration; (d) real-device check on a phone; (e) publish only with owner approval.
