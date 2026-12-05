@@ -40,3 +40,4 @@ yarn-error.log*
 /playwright-report/
 .next-prod/
 .next-loader-check/
+export/car_raw/

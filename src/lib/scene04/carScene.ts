@@ -1,0 +1,563 @@
+/** Scene 04 live car scene: the web export of the Blender car scene (public/models/scene04, written by scripts/export_car_web.py
+ *  and scripts/pack_car.mjs) drawn as a pure function of story progress. Golden-hour sky and long ground shadows are baked
+ *  (scripts/bake_car_web.py); geometry arrives in three stages; off-screen and far detail is skipped. */
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { carFiles } from './carFiles';
+import { decodeStage, type Decoded } from './unpack';
+
+const breathe = () => new Promise<void>(r => setTimeout(r, 0));
+/** The files are gzipped; a server may already have undone that, so look at the first bytes. */
+const gunzip = async (blob: Blob) => {
+    const head = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+    if (head[0] !== 0x1f || head[1] !== 0x8b)
+        return blob.arrayBuffer();
+    return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+};
+export type CarScene = Awaited<ReturnType<typeof createCarScene>>;
+
+export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSignal, { onStage }: { onStage?: (stage: number) => void } = {}) {
+    const small = Math.min(screen.width, screen.height) < 900 && matchMedia('(pointer: coarse)').matches;
+    const t0 = performance.now();
+    const store = await carFiles();
+    const pack = async (name: string) => gunzip(await store.file(name));
+    const data: any = JSON.parse(new TextDecoder().decode(await pack('scene.json.gz')));
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.6 : 1.25));
+    renderer.toneMapping = THREE.AgXToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    const scene = new THREE.Scene();
+    const bake = JSON.parse(await (await store.file('bake.json')).text());
+    const loader = new THREE.TextureLoader();
+    const image = async (name: string, srgb: boolean) => {
+        const local = URL.createObjectURL(await store.file(name));
+        try {
+            const t = await loader.loadAsync(local);
+            t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+            return t;
+        } finally { URL.revokeObjectURL(local); }
+    };
+    const skyTex = await image('sky.webp', true);
+    skyTex.mapping = THREE.EquirectangularReflectionMapping;
+    scene.background = skyTex;
+    scene.backgroundIntensity = bake.skyScale;
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const env = pmrem.fromEquirectangular(skyTex);
+    scene.environment = env.texture;
+    pmrem.dispose();
+    scene.environmentIntensity = 0.75;
+    scene.fog = new THREE.Fog(0xbf9585, 480, 6200);
+    const groundMap = await image('ground.webp', false);
+    groundMap.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.08, 20000);
+    const Z_UP = new THREE.Matrix4().makeRotationX(-Math.PI / 2); // Blender is Z-up
+    const world = new THREE.Group();
+    world.matrixAutoUpdate = false;
+    world.matrix.copy(Z_UP);
+    scene.add(world);
+    const textures: THREE.Texture[] = [];
+    const texture = async (name: string) => {
+        const t = await image(name, true);
+        t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        textures.push(t);
+        return t;
+    };
+    const weave = await texture('tex/shemagh_weave.jpg');
+    weave.wrapS = weave.wrapT = THREE.RepeatWrapping;
+    const maps = new Map(await Promise.all(data.materials.filter((d: any) => d.tex).map(async (d: any) => [d.tex, await texture(d.tex)] as [string, THREE.Texture])));
+    const NOISE = `
+    float h31(vec3 p){ p = fract(p*0.3183099 + 0.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+    float vnoise(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
+      return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x), mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),
+                 mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x), mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }
+    float jl(float c, float p, float w){ float d = abs(fract(c/p+0.5)-0.5)*p, f = fwidth(c)+1e-5;   // joint line every p metres
+      return (1.0 - smoothstep(w*0.5, w*0.5+f, d)) * clamp(w/f*1.5, 0.0, 1.0); }
+    float aa(vec3 p){ return clamp(1.5 - length(fwidth(p))*2.0, 0.0, 1.0); }   // fade detail smaller than a pixel`;
+    // bump + tone noise; layers = [scale vec3, height in metres], tone = [scale, amount]
+    const detail = (m: any, { layers, tone, space = 'position', extra = '' }: any) => {
+        const bumps = layers.map(([sc, h]: any) => `{ vec3 q = vP*vec3(${sc.map((v: number) => v.toFixed(2)).join(',')}); H += (vnoise(q)-0.5)*${h.toFixed(5)}*aa(q); }`).join('\n');
+        m.onBeforeCompile = (sh: any) => {
+            sh.uniforms.weaveMap = { value: weave };
+            sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP; varying vec3 vN;')
+                .replace('#include <begin_vertex>', `#include <begin_vertex>
+          vN = objectNormal;
+          ${space === 'world' ? `vec4 wp = vec4(position,1.0);
+          #ifdef USE_INSTANCING
+            wp = instanceMatrix*wp;
+          #endif
+          vP = (modelMatrix*wp).xyz;
+          vec3 on = objectNormal;
+          #ifdef USE_INSTANCING
+            on = mat3(instanceMatrix)*on;
+          #endif
+          vN = normalize(mat3(modelMatrix)*on);` : 'vP = position;'}`);
+            sh.fragmentShader = sh.fragmentShader
+                .replace('#include <common>', '#include <common>\nvarying vec3 vP; varying vec3 vN; uniform sampler2D weaveMap;' + NOISE)
+                .replace('#include <color_fragment>', `#include <color_fragment>
+          ${tone ? `diffuseColor.rgb *= 1.0 + (vnoise(vP*${tone[0].toFixed(2)})*0.65 + vnoise(vP*${(tone[0] * 4).toFixed(2)})*0.35 - 0.5)*${tone[1].toFixed(3)};` : ''}
+          ${extra}`)
+                .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          { float H = 0.0;
+            ${bumps}
+            vec3 sp = -vViewPosition, sx = dFdx(sp), sy = dFdy(sp);
+            vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
+            float det = dot(sx, r1);
+            normal = normalize(abs(det)*normal - sign(det)*(dFdx(H)*r1 + dFdy(H)*r2)); }`);
+        };
+        m.customProgramCacheKey = () => bumps + space + extra + (tone || '');
+    };
+    // paving: slabs in the world plan with a tone per slab
+    const pavers = (s: number, jw: number) => `{ vec2 g = vP.xz/${s.toFixed(2)};
+    diffuseColor.rgb *= 0.84 + 0.32*h31(vec3(floor(g), 1.0));
+    diffuseColor.rgb *= 1.0 - 0.55*max(jl(vP.x, ${s.toFixed(2)}, ${jw.toFixed(3)}), jl(vP.z, ${s.toFixed(2)}, ${jw.toFixed(3)})); }`;
+    const GROUND: [RegExp, any][] = [
+        [/cement pavers/i, { layers: [[[70, 70, 70], 0.002]], tone: [0.5, 0.4], extra: pavers(0.6, 0.014) }],
+        [/cement slabs/i, { layers: [[[60, 60, 60], 0.002]], tone: [0.5, 0.4], extra: pavers(1.5, 0.018) }],
+        [/grass/i, { layers: [[[30, 30, 30], 0.02]], tone: [0.4, 0.8] }],
+        [/road paint/i, { layers: [[[45, 45, 45], 0.002]], tone: [6.0, 0.5] }],
+        [/kerb stone/i, { layers: [[[60, 60, 60], 0.002]], tone: [2.0, 0.3], extra: 'diffuseColor.rgb *= 1.0 - 0.5*jl(vP.z, 1.0, 0.025);' }],
+        [/asphalt|road|tarmac|lane/i, { layers: [[[38, 38, 38], 0.012], [[7, 7, 7], 0.006]], tone: [0.35, 0.35] }],
+        [/limestone|paver|sett|stone|marble|kerb|curb|concrete|cement|plaster|pavement|sidewalk|plaza/i, { layers: [[[60, 60, 60], 0.003], [[9, 9, 9], 0.004]], tone: [1.3, 0.22] }],
+    ];
+    // joints = block width, course height, line width, darkening (walls use height, floors and ceilings the plan)
+    const joints = (bw: number, ch: number, jw: number, dk: number) => `{ bool flatF = abs(normalize(vN).y) > 0.5;
+    float u = flatF ? vP.x : vP.x + vP.z, v = flatF ? vP.z : vP.y;
+    diffuseColor.rgb *= 1.0 - ${dk.toFixed(2)}*max(jl(u, ${bw.toFixed(2)}, ${jw.toFixed(3)}), jl(v, ${ch.toFixed(2)}, ${jw.toFixed(3)})); }`;
+    const NAMED: Record<string, any> = {
+        'FC | garage ceiling concrete': { layers: [[[25, 25, 25], 0.0015], [[3, 3, 3], 0.001]], tone: [0.9, 0.3], extra: joints(2.4, 1.2, 0.025, 0.4) },
+        'FC | garage limestone wall': { layers: [[[60, 60, 60], 0.002]], tone: [1.8, 0.24], extra: joints(1.2, 0.6, 0.014, 0.45) },
+        'FC | garage power floated floor': { layers: [[[90, 90, 90], 0.0006]], tone: [0.6, 0.45], extra: joints(5.9, 6.0, 0.02, 0.5) },
+        'FC | garage precast column': { layers: [[[140, 140, 140], 0.0015]], tone: [2.5, 0.2], extra: joints(40.0, 1.5, 0.012, 0.3) },
+    };
+    const materials: any[] = data.materials.map((d: any) => {
+        const physical = d.kind === 'skin' || d.name.startsWith('Shemagh') || d.name.includes('Ivory cotton');
+        const m: any = new (physical ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)({ roughness: d.r, metalness: d.m, side: THREE.DoubleSide });
+        m.name = d.name;
+        m.color.setRGB(d.c[0], d.c[1], d.c[2]);
+        // the Blender garage colours are cooled to offset its warm sky; the page lights are neutral already
+        const NEUTRAL: Record<string, [number, number, number]> = { 'FC | garage ceiling concrete': [0.24, 0.23, 0.21], 'FC | garage limestone wall': [0.46, 0.40, 0.31], 'FC | garage precast column': [0.46, 0.42, 0.35] };
+        if (NEUTRAL[d.name])
+            m.color.setRGB(...NEUTRAL[d.name]);
+        if (/asphalt/i.test(d.name)) {
+            m.color.multiplyScalar(0.45);
+            m.roughness = Math.max(m.roughness, 0.9);
+        }
+        if (d.e.some((v: number) => v > 0))
+            m.emissive.setRGB(d.e[0], d.e[1], d.e[2]);
+        const map = d.tex && maps.get(d.tex);
+        if (d.name.startsWith('KT |')) { // Kingdom Centre: silver reflective curtain wall and satin silver edges
+            m.envMap = skyTex;
+            m.envMapIntensity = bake.skyScale;
+            if (d.name.includes('reflective glass')) {
+                m.color.setRGB(0.66, 0.67, 0.68);
+                m.metalness = 1.0;
+                m.roughness = 0.07;
+                // silver mirror glass: floor joints, pane-to-pane variation, gold on the faces turned to the low sun
+                detail(m, { layers: [], space: 'world', extra: 'diffuseColor.rgb *= 1.0 - max(0.36*jl(vP.y, 4.0, 0.22), 0.2*jl(vP.x, 1.6, 0.06)); diffuseColor.rgb *= 0.9 + 0.2*h31(floor(vec3(vP.x/1.6, vP.y/4.0, vP.z/1.6))); diffuseColor.rgb *= mix(vec3(1.0), vec3(1.45, 1.02, 0.55), smoothstep(-0.35, 0.85, dot(normalize(vN), vec3(-0.838, 0.0, -0.545))));' });
+            }
+        }
+        else if (NAMED[d.name]) {
+            detail(m, { ...NAMED[d.name], space: 'world' });
+        }
+        else if (d.kind === 'screen') {
+            m.color.setRGB(0.004, 0.005, 0.006);
+            m.emissive.setRGB(1, 1, 1);
+            m.emissiveMap = map;
+            m.roughness = 0.25;
+            m.toneMapped = false;
+        }
+        else if (d.kind === 'skin') {
+            m.map = map;
+            m.color.setRGB(0.86, 0.83, 0.81);
+            m.roughness = 0.55;
+            m.specularIntensity = 0.5;
+            m.sheen = 0.25;
+            m.sheenRoughness = 0.6;
+            m.sheenColor.setRGB(0.5, 0.12, 0.06);
+            detail(m, { layers: [[[420, 420, 420], 0.0005]], tone: [60, 0.1] });
+        }
+        else if (map) {
+            m.map = map;
+            m.color.setRGB(1, 1, 1);
+            if (d.kind === 'alpha')
+                m.alphaTest = 0.4;
+        }
+        else if (d.name.startsWith('Shemagh')) {
+            m.color.setRGB(1, 1, 1);
+            m.roughness = 0.88;
+            m.sheen = 0.25;
+            m.sheenRoughness = 0.5;
+            m.sheenColor.setRGB(0.5, 0.45, 0.42);
+            detail(m, { layers: [[[9, 9, 4], 0.006], [[500, 500, 500], 0.0006]], extra: `
+        { vec3 w = pow(abs(normalize(vN)), vec3(4.0)); w /= w.x+w.y+w.z; vec3 p = vP*22.0;
+          diffuseColor.rgb *= texture2D(weaveMap,p.yz).rgb*w.x + texture2D(weaveMap,p.xz).rgb*w.y + texture2D(weaveMap,p.xy).rgb*w.z; }` });
+        }
+        else if (d.name.includes('Ivory cotton')) {
+            m.color.setRGB(0.76, 0.73, 0.66);
+            m.roughness = 0.85;
+            m.sheen = 0.35;
+            m.sheenRoughness = 0.4;
+            m.sheenColor.setRGB(0.8, 0.77, 0.7);
+            detail(m, { layers: [[[9, 9, 4], 0.014], [[28, 28, 12], 0.0012], [[650, 650, 650], 0.0006]], tone: [5, 0.14] });
+        }
+        else if (!d.e.some((v: number) => v > 0) && d.a >= 0.99) {
+            const g = GROUND.find(([re]) => re.test(d.name));
+            if (g)
+                detail(m, { ...g[1], space: 'world' });
+        }
+        if (d.a < 0.99) {
+            m.transparent = true;
+            m.opacity = Math.max(d.a, 0.14);
+            m.depthWrite = false;
+        }
+        return m;
+    });
+    // the overview labels and arcs are overlay graphics: flat colour, no lighting or haze
+    data.materials.forEach((d: any, i: number) => {
+        const flat = d.name === 'ARSANN label chip' ? [0.012, 0.01, 0.008] : /^ARSANN gold/.test(d.name) ? [1, 0.4, 0.012] : null;
+        if (!flat)
+            return;
+        materials[i].dispose();
+        materials[i] = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false, fog: false });
+        materials[i].color.setRGB(flat[0], flat[1], flat[2]);
+        materials[i].name = d.name;
+    });
+    // Long golden-hour shadows were computed once in Blender; the page only looks them up by position.
+    const [bx0, bx1, by0, by1] = bake.area;
+    const bakeShadows = (m: any, ground: boolean) => {
+        if (m.isMeshBasicMaterial || m.transparent || m.userData.baked) return;
+        m.userData.baked = true;
+        const before = m.onBeforeCompile, key = m.customProgramCacheKey();
+        m.onBeforeCompile = (sh: any, r: any) => {
+            before.call(m, sh, r);
+            sh.uniforms.bakeMap = { value: groundMap };
+            sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBk; varying float vUp;')
+                .replace('#include <begin_vertex>', `#include <begin_vertex>
+              { vec4 w = vec4(position, 1.0); vec3 n = objectNormal;
+              #ifdef USE_INSTANCING
+                w = instanceMatrix * w; n = mat3(instanceMatrix) * n;
+              #endif
+                vBk = (modelMatrix * w).xyz; vUp = normalize(mat3(modelMatrix) * n).y; }`);
+            sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBk; varying float vUp; uniform sampler2D bakeMap;')
+                .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+              { vec2 uv = vec2((vBk.x - (${bx0.toFixed(1)})) / ${(bx1 - bx0).toFixed(1)}, (-vBk.z - (${by0.toFixed(1)})) / ${(by1 - by0).toFixed(1)});
+                vec2 e = smoothstep(vec2(0.0), vec2(0.04), uv) * smoothstep(vec2(0.0), vec2(0.04), 1.0 - uv);
+                float k = e.x * e.y * (1.0 - smoothstep(${ground ? '0.8, 1.6' : '3.0, 12.0'}, vBk.y))${ground ? ' * smoothstep(0.35, 0.75, abs(vUp))' : ''};
+                vec2 b = texture2D(bakeMap, uv).rg;
+                float sunK = mix(1.0, b.r, k${ground ? '' : ' * 0.85'}), skyK = ${ground ? 'mix(1.0, 0.35 + 0.65 * b.g, k)' : '1.0'};
+                reflectedLight.directDiffuse *= sunK; reflectedLight.directSpecular *= sunK;
+                reflectedLight.indirectDiffuse *= skyK; reflectedLight.indirectSpecular *= skyK; }`);
+        };
+        m.customProgramCacheKey = () => key + (ground ? '|bakeG' : '|bakeM');
+    };
+    const first = decodeStage(data, 1, await pack('s1.bin.gz'));
+    const tFetched = performance.now();
+    const geometries: THREE.BufferGeometry[] = [];
+    let slice = performance.now();
+    const rest = async () => {
+        if (performance.now() - slice > 6) {
+            await breathe();
+            signal.throwIfAborted();
+            slice = performance.now();
+        }
+    };
+    // free the copy in main memory once the graphics card has it: matters on phones
+    const release = function (this: any) { this.array = null; };
+    const keep = (geo: THREE.BufferGeometry) => {
+        geo.computeBoundingSphere();
+        geometries.push(geo);
+        return geo;
+    };
+    const finish = (geo: THREE.BufferGeometry) => { for (const a of [...Object.values(geo.attributes), geo.index]) (a as THREE.BufferAttribute | null)?.onUpload(release); };
+    const groups: Record<string, THREE.Group> = { static: world, car: new THREE.Group(), bar: new THREE.Group() };
+    for (const key of ['car', 'bar']) {
+        groups[key].matrixAutoUpdate = false;
+        world.add(groups[key]);
+    }
+    const toggled: [THREE.Object3D, number[]][] = [];
+    const casts = (mat: any) => !mat.transparent && !mat.emissive?.getHex() && !/grass blade|T leaf|road paint|T window|^ARSANN/.test(mat.name);
+    let pending: [THREE.Mesh, string][] = [];
+    const add = (geo: THREE.BufferGeometry, m: number, group: string, n: number) => {
+        const mesh = n ? new THREE.InstancedMesh(geo, materials[m], n) : new THREE.Mesh(geo, materials[m]);
+        mesh.castShadow = group !== 'static' && casts(materials[m]);
+        mesh.receiveShadow = true;
+        pending.push([mesh, group]);
+        return mesh;
+    };
+    // Small, rarely repeated pieces are baked together per material, which turns thousands of draw calls into a few hundred.
+    // [material, furthest distance it is drawn at from a low camera, from a high camera]
+    const LIMITS: [RegExp, [number, number]][] = [[/grass blade/i, [45, 45]], [/T leaf b/, [140, 300]], [/T leaf/, [260, 450]], [/T window/, [450, 700]],
+        [/T roof|T water tank/, [180, 600]], [/T wall/, [1200, 1200]], [/Cycad|leaflet/i, [220, 420]], [/aluminium|black finished iron|chrome|g100m6|alcantara/i, [150, 150]]];
+    const limitFor = (name: string) => LIMITS.find(([re]) => re.test(name))?.[1] ?? null;
+    const cells: { mesh: THREE.Object3D; centre: THREE.Vector3; radius: number; max: [number, number] }[] = [];   // { mesh, centre, radius, max }
+    const register = (mesh: any, max: [number, number] | null) => {
+        if (!max) return;
+        const s = mesh.isInstancedMesh ? mesh.boundingSphere : (mesh.geometry.computeBoundingSphere(), mesh.geometry.boundingSphere);
+        cells.push({ mesh, centre: s.center.clone().applyMatrix4(Z_UP), radius: s.radius, max });
+    };
+    const cellKey = (x: number, y: number, fine: number) => (Math.abs(x) < 300 && y > -450 && y < 250) ? `${Math.floor(x / fine)},${Math.floor(y / fine)}` : `far ${Math.floor(x / 900)},${Math.floor(y / 900)}`;
+    /** Split a list into square cells so that whatever is off screen or far away is skipped. */
+    const byCell = (list: ArrayLike<unknown>, size: number, xy: (item: any, i: number) => number[]) => {
+        const out = new Map<string, number[]>();
+        Array.from(list).forEach((item, i) => { const [x, y] = xy(item, i); const k = cellKey(x, y, size); if (!out.has(k)) out.set(k, []); out.get(k)!.push(i); });
+        return [...out.values()];
+    };
+    // which materials belong to the street and which to the moving car
+    const moving = new Set<number>(), still = new Set<number>();
+    for (const it of data.instances) (it.group === 'static' ? still : moving).add(data.geoms[it.g].mat);
+    const detailed = new Set(materials.filter(m => m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile));
+    still.forEach(i => { if (!moving.has(i)) bakeShadows(materials[i], true); });
+    moving.forEach(i => { if (!still.has(i)) bakeShadows(materials[i], false); });
+    const palette = new Map<string, number>();
+    const plain = (m: any) => m.type === 'MeshStandardMaterial' && !m.map && !m.transparent && !m.envMap && !m.emissive.getHex()
+        && !detailed.has(m) && !/^ARSANN|^T window|grass|T leaf|T roof|T water|T wall|road paint/.test(m.name) && !limitFor(m.name);
+    const shared = (m: any, group: string) => {
+        const rough = Math.round(m.roughness * 4) / 4, metal = Math.round(m.metalness * 2) / 2, key = `${group}|${rough}|${metal}`;
+        if (!palette.has(key)) {
+            const p = new THREE.MeshStandardMaterial({ roughness: rough, metalness: metal, vertexColors: true, side: THREE.DoubleSide });
+            p.name = 'palette'; bakeShadows(p, group === 'static'); palette.set(key, materials.push(p) - 1);
+        }
+        return palette.get(key)!;
+    };
+    const place = new THREE.Matrix4();
+    /** Turn one decoded stage into meshes. */
+    const build = async ({ geoms, rows: placements }: Decoded) => {
+        const made = new Map<number, THREE.BufferGeometry>(), batches = new Map<string, { m: number; group: string; parts: THREE.BufferGeometry[] }>(), baked = new Set<number>(), kept = new Set<number>();
+        for (const [id, d] of geoms) {
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(d.position, 3));
+            geo.setAttribute('normal', new THREE.BufferAttribute(d.normal, 3, true));
+            if (d.uv) geo.setAttribute('uv', new THREE.BufferAttribute(d.uv, 2));
+            geo.setIndex(new THREE.BufferAttribute(d.index, 1));
+            made.set(id, keep(geo));
+        }
+        for (const [index, rows] of placements) {
+            const it = data.instances[index], g = data.geoms[it.g], source = made.get(it.g)!;
+            const at = (k: number) => { const r = rows.subarray(k * 12, k * 12 + 12); return place.set(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11], 0, 0, 0, 1); };
+            // Small, rarely repeated pieces are merged together per material, which turns thousands of draw calls into a few hundred.
+            if (!it.tog && !materials[g.mat].transparent && (it.n === 1 || it.n * g.ni < 30000)) {
+                baked.add(it.g);
+                const tint = plain(materials[g.mat]) ? materials[g.mat].color : null;
+                const use = tint ? shared(materials[g.mat], it.group) : g.mat;
+                const key0 = `${it.group}|${use}|${!tint && g.t ? 1 : 0}`;
+                for (let k = 0; k < it.n; k++) {
+                    const o = rows.subarray(k * 12, k * 12 + 12);
+                    const key = it.group === 'static' ? `${key0}|${cellKey(o[3], o[7], 600)}` : key0;
+                    if (!batches.has(key))
+                        batches.set(key, { m: use, group: it.group, parts: [] });
+                    const part = source.clone();
+                    if (tint) {
+                        part.deleteAttribute('uv');
+                        const c = [tint.r, tint.g, tint.b].map(v => Math.round(Math.min(1, v) * 65535));
+                        part.setAttribute('color', new THREE.BufferAttribute(Uint16Array.from({ length: g.nv * 3 }, (_, i) => c[i % 3]), 3, true));
+                    }
+                    batches.get(key)!.parts.push(part.applyMatrix4(at(k)));
+                }
+            }
+            else {
+                kept.add(it.g);
+                const split = it.group === 'static' && !it.tog && it.n > 8 && it.n * g.ni > 90000;
+                const lists = split ? byCell(Array.from({ length: it.n }), 250, (_, k) => [rows[k * 12 + 3], rows[k * 12 + 7]])
+                    : [Array.from({ length: it.n }, (_, k) => k)];
+                for (const list of lists) {
+                    const mesh = add(source, g.mat, it.group, it.n ? list.length : 0) as THREE.InstancedMesh;
+                    list.forEach((k, i) => mesh.setMatrixAt(i, at(k)));
+                    mesh.computeBoundingSphere();
+                    if (it.tog)
+                        toggled.push([mesh, data.vis[it.tog]]);
+                    else if (it.group === 'static')
+                        register(mesh, limitFor(materials[g.mat].name));
+                }
+            }
+            await rest();
+        }
+        for (const b of batches.values()) {
+            const merged = mergeGeometries(b.parts, false);
+            if (!merged)
+                throw new Error('car scene: could not merge geometry');
+            b.parts.forEach(p => p.dispose());
+            const mm = add(keep(merged), b.m, b.group, 0);
+            if (b.group === 'static') register(mm, limitFor(materials[b.m].name));
+            finish(merged);
+            await rest();
+        }
+        made.forEach((geo, id) => { if (kept.has(id)) finish(geo); else if (baked.has(id)) geo.dispose(); });
+    };
+    /** Add what build() made, after its shaders are ready so that nothing stutters when it appears. */
+    const show = async () => {
+        const list = pending; pending = [];
+        const holder = new THREE.Group();
+        list.forEach(([mesh]) => holder.add(mesh));
+        await renderer.compileAsync(holder, camera, scene);
+        list.forEach(([mesh, group]) => groups[group].add(mesh));
+    };
+    await build(first);
+    // far city: a list of boxes drawn as instances
+    const unit = new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5);
+    geometries.push(unit);
+    const far = new Map<number, number[][]>();
+    for (let i = 0; i < data.horizon.length; i += 6) {
+        const m = data.horizon[i + 5];
+        if (!far.has(m))
+            far.set(m, []);
+        far.get(m)!.push(data.horizon.slice(i, i + 5));
+    }
+    const box = new THREE.Matrix4();
+    for (const [m, list] of far) {
+        for (const ids of byCell(list, 900, p => [p[0], p[1]])) {
+            const mesh = new THREE.InstancedMesh(unit, materials[m], ids.length);
+            ids.forEach((id, i) => { const [x, y, hx, hy, h] = list[id]; mesh.setMatrixAt(i, box.makeScale(hx * 2, hy * 2, h).setPosition(x, y, 0)); });
+            mesh.computeBoundingSphere();
+            world.add(mesh);
+        }
+    }
+    // light date palms
+    function palmGeometry(fronds: number, seg: number) {
+        const trunk = new THREE.CylinderGeometry(0.16, 0.24, 6, 7, 1, true).rotateX(Math.PI / 2).translate(0, 0, 3);
+        const pts: number[] = [], idx: number[] = [];
+        for (let f = 0; f < fronds; f++) {
+            const a = f * 2.39996, lift = [0.25, 0.8, 1.35][f % 3];
+            for (let s = 0; s <= seg; s++) {
+                const u = s / seg, r = u * 3.1, z = 6 + lift * Math.sin(u * 2.2) - 1.5 * u * u;
+                const w = (fronds < 12 ? 0.75 : 0.46) * Math.sin(Math.PI * Math.min(0.95, u + 0.08)) * (s % 2 ? 1 : 0.55);
+                for (const side of [-1, 1])
+                    pts.push(Math.cos(a) * r - Math.sin(a) * w * side, Math.sin(a) * r + Math.cos(a) * w * side, z - Math.abs(w) * 0.35);
+                if (s < seg) {
+                    const b = f * (seg + 1) * 2 + s * 2;
+                    idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+                }
+            }
+        }
+        const crown = new THREE.BufferGeometry();
+        crown.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+        crown.setIndex(idx);
+        crown.computeVertexNormals();
+        return [trunk, crown];
+    }
+    const [trunkGeo, crownGeo] = palmGeometry(19, 8), [trunkFar, crownFar] = palmGeometry(8, 4);
+    geometries.push(trunkGeo, crownGeo, trunkFar, crownFar);
+    const palmMats = ([[0.12, 0.07, 0.035], [0.07, 0.14, 0.035]] as [number, number, number][]).map(c => {
+        const m = new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide });
+        m.color.setRGB(...c); bakeShadows(m, false); materials.push(m);
+        return m;
+    });
+    const palmCells: { near: THREE.Object3D[]; farOnes: THREE.Object3D[]; centre: THREE.Vector3; radius: number }[] = [];
+    for (const ids of byCell(data.palms, 220, p => [p[0], p[1]])) {
+        const make = (geo: THREE.BufferGeometry, mat: THREE.Material) => {
+            const mesh = new THREE.InstancedMesh(geo, mat, ids.length);
+            ids.forEach((id, i) => { const p = data.palms[id]; mesh.setMatrixAt(i, new THREE.Matrix4().makeRotationZ(id * 2.4).scale(new THREE.Vector3(p[3], p[3], p[3])).setPosition(p[0], p[1], p[2])); });
+            mesh.computeBoundingSphere(); world.add(mesh);
+            return mesh;
+        };
+        const near = [make(trunkGeo, palmMats[0]), make(crownGeo, palmMats[1])], farOnes = [make(trunkFar, palmMats[0]), make(crownFar, palmMats[1])];
+        const s = near[1].boundingSphere!;
+        palmCells.push({ near, farOnes, centre: s.center.clone().applyMatrix4(Z_UP), radius: s.radius });
+    }
+    scene.add(new THREE.HemisphereLight(0xb9c4ee, 0x8a6246, 0.35));
+    const sun = new THREE.DirectionalLight(new THREE.Color().setRGB(1.0, 0.55, 0.24), 7.5);
+    const sunDir = new THREE.Vector3(...(data.sun.dir as [number, number, number])).applyMatrix4(Z_UP).normalize();
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.03;
+    Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 60 });
+    scene.add(sun, sun.target);
+    for (const [x, y] of [[93, -30], [103, -30], [93, -18], [103, -18], [98, -10]]) {
+        const l = new THREE.PointLight(0xe8f0ff, 9, 16, 1.6);
+        l.position.set(x, y, 2.5).applyMatrix4(Z_UP);
+        scene.add(l);
+    }
+    const blobCanvas = document.createElement('canvas'); blobCanvas.width = 64; blobCanvas.height = 128;
+    { const g = blobCanvas.getContext('2d')!; g.filter = 'blur(7px)'; g.fillStyle = '#000'; g.beginPath(); g.roundRect(11, 14, 42, 100, 14); g.fill(); }
+    const blobTex = new THREE.CanvasTexture(blobCanvas);
+    const blob = new THREE.Mesh(new THREE.PlaneGeometry(2.55, 5.5), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, opacity: 0.45, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+    groups.car.add(blob);
+    textures.push(blobTex); geometries.push(blob.geometry); materials.push(blob.material);
+    const last = data.frames.length - 1;
+    const a = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() }, b = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() };
+    const carPos = new THREE.Vector3(), ma = new THREE.Matrix4();
+    /** Position everything for a (fractional) film frame, 0 … last. */
+    const apply = (frame: number) => {
+        const i = Math.min(last, Math.max(0, Math.floor(frame))), j = Math.min(last, i + 1), t = Math.min(1, Math.max(0, frame - i));
+        const f = data.frames[i], g = data.frames[j];
+        const blend = (key: 'cam' | 'car' | 'bar', target: { p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3 }, pre?: THREE.Matrix4) => {
+            ma.fromArray(f[key]).transpose();
+            if (pre)
+                ma.premultiply(pre);
+            ma.decompose(a.p, a.q, a.s);
+            ma.fromArray(g[key]).transpose();
+            if (pre)
+                ma.premultiply(pre);
+            ma.decompose(b.p, b.q, b.s);
+            target.p.copy(a.p).lerp(b.p, t);
+            target.q.copy(a.q).slerp(b.q, t);
+            target.s.copy(a.s).lerp(b.s, t);
+        };
+        const out = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() };
+        for (const key of ['car', 'bar'] as const) {
+            blend(key, out);
+            groups[key].matrix.compose(out.p, out.q, out.s);
+            groups[key].matrixWorldNeedsUpdate = true;
+            if (key === 'car')
+                carPos.copy(out.p).applyMatrix4(Z_UP);
+        }
+        blend('cam', out, Z_UP);
+        camera.position.copy(out.p);
+        camera.quaternion.copy(out.q);
+        // the film is 16:9; wider screens keep its width, narrower screens keep its height
+        const lens = f.lens + (g.lens - f.lens) * t, base = (36 * 9 / 16) / 2 / lens;
+        camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(camera.aspect > 16 / 9 ? base * (16 / 9) / camera.aspect : base));
+        camera.updateProjectionMatrix();
+        for (const [mesh, v] of toggled)
+            mesh.visible = !!v[Math.round(frame)];
+        blob.position.z = 0.03 - f.car[11];
+        // near plane follows the height so that road paint does not flicker without the logarithmic depth buffer
+        const near = camera.position.y > 40 ? 4 : camera.position.y > 8 ? 0.6 : 0.12;
+        if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }
+        const hi = camera.position.y > 40 ? 1 : 0;
+        for (const c of cells) c.mesh.visible = c.max[hi] > 0 && camera.position.distanceTo(c.centre) - c.radius < c.max[hi];
+        for (const c of palmCells) {
+            const close = camera.position.distanceTo(c.centre) - c.radius < 100;
+            c.near.forEach(m => m.visible = close); c.farOnes.forEach(m => m.visible = !close);
+        }
+        sun.target.position.copy(carPos);
+        sun.position.copy(carPos).addScaledVector(sunDir, 30);
+    };
+    const resize = (w: number, h: number) => { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+    const render = (frame: number) => { lastFrame = frame; apply(frame); renderer.render(scene, camera); };
+    const tBuilt = performance.now();
+    resize(canvas.clientWidth || 1280, canvas.clientHeight || 720);
+    apply(0);
+    await show();
+    await renderer.compileAsync(scene, camera);
+    const tCompiled = performance.now();
+    const timings = { fetchMs: Math.round(tFetched - t0), buildMs: Math.round(tBuilt - tFetched), compileMs: Math.round(tCompiled - tBuilt), firstViewMs: Math.round(tCompiled - t0), fullMs: 0 };
+    let lastFrame = 0;
+    const complete = (async () => {
+        for (const stage of [2, 3]) {
+            const bytes = await pack(`s${stage}.bin.gz`);
+            signal.throwIfAborted();
+            await build(decodeStage(data, stage, bytes));
+            apply(lastFrame);
+            await show();
+            onStage?.(stage);
+        }
+        timings.fullMs = Math.round(performance.now() - t0);
+    })();
+    const dispose = () => {
+        scene.traverse(o => { if (o instanceof THREE.InstancedMesh)
+            o.dispose(); });
+        geometries.forEach(g => g.dispose());
+        materials.forEach(m => m.dispose());
+        textures.forEach(t => t.dispose());
+        skyTex.dispose(); groundMap.dispose();
+        env.dispose();
+        sun.shadow.map?.dispose();
+        renderer.dispose();
+        renderer.forceContextLoss();
+    };
+    return { renderer, camera, render, resize, dispose, frames: data.frames.length, timings, complete };
+}

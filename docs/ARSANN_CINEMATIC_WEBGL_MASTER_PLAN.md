@@ -1171,6 +1171,7 @@ Detail: `docs/audit/2026-11-29-engine/golden/README.md`.
 
 ## 26. Changelog
 
+- **2026-12-05:** Scene 04 car runs as live 3D with background download into browser storage (ARS-046); gold corridor gates removed (ARS-047). Local, unpublished. Real-device gates open; figures in `docs/reports/CAR_SCENE_PLAN_AND_WEB_AUDIT_2026-12-05.md`.
 - **2026-12-05:** release `8c7e557` audited (`docs/reports/PERFORMANCE_AND_LOADING_AUDIT_2026-12-05.md`). Open: desert pre-warm fix awaiting publication; scroll hold conflicts with §12 rule 1; slow-link timeout; duplicate desert actors; §15 hand-off frame still over budget.
 - **2026-11-29 v1.2:**
   - **Slices delivered:** D (application scheduler, render on demand, freezable ambient clock), E1 (desert preparation: KTX2 ground, budgeted uploads, depth-program and PMREM warm-up, sliced mount, shared KTX2 loader) and S0 (ARSANN Studio v0, golden frames).
