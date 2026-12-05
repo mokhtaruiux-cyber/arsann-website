@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Car scene copy proposals</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@600&family=Inter:wght@400;600&family=Noto+Naskh+Arabic:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, formal decision memo for a PM
+   IDEA: a shot list / storyboard strip from a film edit
+   PICTURE: the scene's scroll bar with four shots and where text sits
+   COLOUR and TYPE: white, ink, red tab, slate; Source Serif 4 + Inter, Naskh for Arabic
+   LAYOUT: headline, timeline strip, then one panel per shot with options table */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#e9eef0);--mute:light-dark(#5b6670,#9fb0b9);--red:#e3120b;--slate:#2e6f8e;--panel:light-dark(#e3ecf0,#18252c);--rule:light-dark(#d4dde2,#2a3a42)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px);max-width:1240px;margin:0 auto}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:600;font-size:13px;padding:4px 10px;margin-bottom:18px}
+h1{font:600 clamp(32px,4.4vw,48px)/1.05 "Source Serif 4",serif;text-wrap:balance;margin:0 0 14px;max-width:24ch}
+h2{font:600 26px/1.15 "Source Serif 4",serif;margin:0 0 6px}
+.lede{font-size:17px;max-width:68ch;color:var(--mute);margin:0}
+.strip{display:grid;grid-template-columns:33fr 29fr 20fr 18fr;gap:4px;margin:34px 0 8px}
+.shot{background:var(--panel);padding:14px 12px 16px;border-top:4px solid var(--slate)}
+.shot.empty{border-top-color:var(--red)}
+.shot b{display:block;font-size:15px}.shot span{font-size:13px;color:var(--mute)}
+.shot em{display:block;margin-top:8px;font-style:normal;font-size:13px;font-weight:600}
+.shot.empty em{color:var(--red)}
+.axis{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+section{border-top:1px solid var(--rule);padding-top:26px;margin-top:34px}
+.meta{font-size:14px;color:var(--mute);margin:0 0 14px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:start;font-size:13px;color:var(--mute);font-weight:600;border-bottom:1px solid var(--rule);padding:8px 10px 8px 0}
+td{border-bottom:1px solid var(--rule);padding:12px 10px 12px 0;vertical-align:top}
+td.en{font-weight:600}
+td.ar{font-family:"Noto Naskh Arabic",serif;direction:rtl;text-align:right;font-size:17px}
+tr.rec td:first-child{color:var(--red);font-weight:600}
+.note{font-size:14px;color:var(--mute);margin:12px 0 0}
+.decide{background:var(--panel);padding:22px;margin-top:40px}
+.decide p{margin:0}
+ul{padding-inline-start:20px;margin:6px 0 0}
+@media(max-width:700px){.strip{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-family:Inter,sans-serif;font-size:13px;color:var(--mute);direction:ltr;text-align:left}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+<div class="band">
+<div class="tab">For PM review · 5 Dec 2026</div>
+<h1>Two of the car scene's four shots have no message</h1>
+<p class="lede">The city overview and the drop to the garage pass with no text. Choose one line for each (B, C) and confirm the closing line (D). Nothing below is on the site yet. Arabic lines are engineering drafts and need a native copywriter.</p>
+
+<div class="strip" aria-label="Car scene shots along the scroll">
+ <div class="shot"><b>A. The drive</b><span>In the car, HudHud map, towers ahead</span><em>"2026 — The same road."</em></div>
+ <div class="shot empty"><b>B. City overview</b><span>Gold light trails link the services</span><em>No text</em></div>
+ <div class="shot empty"><b>C. Garage drop</b><span>ARSANN Smart Parking gate</span><em>No text</em></div>
+ <div class="shot"><b>D. Parked</b><span>Bay 01, sensor turns green</span><em>Closing line</em></div>
+</div>
+<div class="axis"><span>0 %</span><span>33 %</span><span>62 %</span><span>82 %</span><span>100 % of the car scene scroll</span></div>
+
+<section>
+<h2>B. City overview</h2>
+<p class="meta">Proposed window 38–58 %, kept clear of the service labels.</p>
+<table class="stack"><thead><tr><th>Option</th><th>English</th><th>Arabic (draft)</th><th>Source</th></tr></thead><tbody>
+<tr class="rec"><td>B1 · recommended</td><td class="en">Every service, a place in the city.</td><td class="ar">لكلّ خدمةٍ مكانٌ في المدينة.</td><td>PM site beat s03; Scene 4/5 plan</td></tr>
+<tr><td>B2</td><td class="en">One operating system. Every movement.</td><td class="ar">نظامُ تشغيلٍ واحد. لكلّ حركة.</td><td>Figma “65 Our Story”</td></tr>
+<tr><td>B3</td><td class="en">One city. Every arrival connected.</td><td class="ar">مدينةٌ واحدة. كلُّ وصولٍ متّصل.</td><td>New</td></tr>
+</tbody></table>
+<p class="note">Optional line under B1: “Valet, parking and street meters — one network.” / «صفّ السيارات والمواقف وعدّادات الشوارع — شبكةٌ واحدة.»</p>
+</section>
+
+<section>
+<h2>C. Drop to the garage</h2>
+<p class="meta">Proposed window 64–80 %.</p>
+<table class="stack"><thead><tr><th>Option</th><th>English</th><th>Arabic (draft)</th><th>Source</th></tr></thead><tbody>
+<tr class="rec"><td>C1 · recommended</td><td class="en">We don't just manage parking. We orchestrate arrival.</td><td class="ar">لا نُدير المواقف فحسب، بل نُنظّم الوصول.</td><td>Figma “100 Open Road”</td></tr>
+<tr><td>C2</td><td class="en">Parking. Without the friction.</td><td class="ar">مواقف بلا عناء.</td><td>Figma “15 Paid parking”; better kept for the services scene</td></tr>
+<tr><td>C3</td><td class="en">The gate opens before you stop.</td><td class="ar">البوابة تُفتح قبل أن تتوقّف.</td><td>New; implies automatic plate-reading gates. Confirm this is offered.</td></tr>
+</tbody></table>
+</section>
+
+<section>
+<h2>D. Parked</h2>
+<p class="meta">84–100 %, on the site now.</p>
+<table class="stack"><thead><tr><th>Option</th><th>English</th><th>Arabic (draft)</th><th>Note</th></tr></thead><tbody>
+<tr class="rec"><td>D1 · current</td><td class="en">2026 — The same road. / ARSANN — Saudi Arabia.</td><td class="ar">٢٠٢٦ — الطريق نفسه. / أرسان — المملكة العربية السعودية.</td><td>Closes the heritage-to-today arc</td></tr>
+<tr><td>D2</td><td class="en">Every arrival, handled. / ARSANN — Saudi Arabia.</td><td class="ar">كلّ وصولٍ، بعناية. / أرسان — المملكة العربية السعودية.</td><td>Echoes the Earth's last line; the green sensor makes it literal</td></tr>
+</tbody></table>
+<p class="note">A. The drive: keep “2026 — The same road.” No change proposed.</p>
+</section>
+
+<section>
+<h2>Also for review</h2>
+<ul>
+<li>Arabic scene eyebrows (drafts, now on the local build): ٠٢ — الهبوط (The Dive), ٠٣ — الإرث (Heritage), ٠٤ — الرحلة (The Journey). Before this, every scene read “البداية”.</li>
+<li>City overview labels: Office tower, Hotel valet, Hospital, Street meters, Car park (برج المكاتب، صفّ سيارات الفندق، المستشفى، عدّادات الشوارع، موقف السيارات). Still open: which services appear, and whether Hospital and Office tower stay.</li>
+</ul>
+</section>
+
+<div class="decide"><p><b>Decision needed:</b> one option each for B, C and D, or new lines from the PM. Engineering then adds them with the windows above and checks every shot in the browser again.</p></div>
+</div>
+</body></html>
