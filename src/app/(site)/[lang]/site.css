@@ -68,6 +68,8 @@ html:has(.s01-root), html:has(.s01-root) body{ overscroll-behavior-y:none; }   /
 .s01-word-mask{ display:inline-block; overflow:clip; overflow-clip-margin:.16em; }
 .s01-word-enter,.s01-word-exit{ display:block; }
 .s01-rise{ display:block; will-change:transform; }
+.s01-ch{ display:inline; }
+.s01-sr{ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 @media (prefers-reduced-motion: no-preference){
   .s01-block[data-state="0"] .s01-eyebrow{ --hero-delay:.26s; --hero-stagger:.035s; --hero-duration:.76s; }
   .s01-block[data-state="0"] .t-display{ --hero-delay:.40s; --hero-stagger:.075s; --hero-duration:.88s; }
