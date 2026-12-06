@@ -1219,3 +1219,16 @@ Open for the owner: golf carts, VVIP protocol, private events and facility manag
 **Label colour.** The brief says neon blue (Scene 01 city style). The site now uses gold neon labels and light trails in Scene 01 and the car overview. Proposal: gold, to keep one language. Owner to confirm.
 
 **Order of work.** (a) owner confirms the service list, label colour and copy; (b) Blender pieces and rail with a preview video; (c) export and web integration; (d) real-device check on a phone; (e) publish only with owner approval.
+
+## 28. Scenes after the car and the 14-day plan to 21 December (2026-12-06, proposal, nothing built)
+
+Full text: `docs/reports/SCENES_5_TO_15_PLAN_AND_21_DEC_SCHEDULE_2026-12-06.md`. It contains:
+- a frame-by-frame review of the reference site at 1512×900;
+- the gap list against the build;
+- the story order, with the ticketless flow moved after the hardware list;
+- the city placement;
+- four Blender batches (A garage, B street, C night city, D sectors and corridor);
+- a two-lane day plan (Blender lane: owner and GPT; web lane);
+- game-style performance techniques that keep quality: precomputed visibility per camera segment, streaming and unloading, baked lighting, KTX2, mesh compression, instancing, shader pre-compile, and per-scene budgets.
+
+Owner decision 2026-12-06: the new scenes follow the existing Blender → preview video → export → web pipeline (§27 route); no hand-written scene geometry.
