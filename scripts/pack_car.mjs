@@ -1,5 +1,5 @@
 // Repacks the car export so that it downloads smaller (same triangles, same values) and arrives in three stages.
-//   node scripts/pack_car.mjs      reads export/car_raw/{car.json,geo.bin,inst.bin}.gz, writes public/models/scene04/
+//   node scripts/pack_car.mjs [raw] [scene]   reads export/<raw>/{car.json,geo.bin,inst.bin}.gz (default car_raw), writes public/models/<scene>/ (default scene04)
 // manifest.json lists every file of the scene with a version, which the browser store uses to tell old copies from new.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,8 +8,9 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const dir = path.join(root, 'export', 'car_raw');
-const out = path.join(root, 'public', 'models', 'scene04');
+const [raw = 'car_raw', scene = 'scene04'] = process.argv.slice(2);
+const dir = path.join(root, 'export', raw);
+const out = path.join(root, 'public', 'models', scene);
 fs.mkdirSync(out, { recursive: true });
 const read = n => { const b = zlib.gunzipSync(fs.readFileSync(path.join(dir, n))); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
 const data = JSON.parse(Buffer.from(read('car.json.gz')).toString());

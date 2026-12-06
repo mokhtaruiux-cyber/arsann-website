@@ -5,13 +5,29 @@ import bpy, json, os, math, gzip
 import numpy as np
 from mathutils import Matrix, Vector
 
-OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "export", "car_raw")   # raw export; scripts/pack_car.mjs turns it into public/models/scene04
+# Later scenes in the same city (services work copy) export only what is NEW, because the city is already on the page from Scene 04:
+#   ARS_OUT=services_a_raw ARS_FIRST=241 ARS_LAST=480 ARS_CAMERA="Services camera | scene 05" ARS_ONLY="16 | Services batch A (Claude)" \
+#   Blender -b <ARSANN_City_v11_services_work.blend> --python scripts/export_car_web.py
+# then: node scripts/pack_car.mjs services_a_raw scene05     (no ARS_* set = the car export exactly as before)
+ENV = os.environ.get
+OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "export", ENV("ARS_OUT", "car_raw"))   # raw export; scripts/pack_car.mjs turns it into public/models/<scene>
 os.makedirs(os.path.join(OUT, "tex"), exist_ok=True)
 S = bpy.context.scene
 ROOT = bpy.data.objects["Tesla | motion root (forward +Y)"]
 HINGE = bpy.data.objects["Barrier 01 hinge"]
 PALMS = bpy.data.collections.get("Palm asset (car scene)")
-FIRST, LAST = 1, 240
+FIRST, LAST = int(ENV("ARS_FIRST", 1)), int(ENV("ARS_LAST", 240))
+ONLY = bpy.data.collections[ENV("ARS_ONLY")] if ENV("ARS_ONLY") else None
+
+
+def in_only(o):
+    """True when the object sits in the ARS_ONLY collection or one of its children."""
+    def walk(c):
+        yield c
+        for k in c.children:
+            yield from walk(k)
+    keep = set(walk(ONLY))
+    return any(c in keep for c in o.users_collection)
 HEAVY = 20000          # triangles: heavier meshes are only kept near the garage or on the car
 
 
@@ -35,7 +51,7 @@ def hide_curve(o):
 toggled = [o for o in S.objects if hide_curve(o)]
 vis = {o.name: [] for o in toggled}
 frames = []
-cam = S.camera
+cam = bpy.data.objects[ENV("ARS_CAMERA")] if ENV("ARS_CAMERA") else S.camera
 for f in range(FIRST, LAST + 1):
     S.frame_set(f)
     bpy.context.view_layer.update()
@@ -301,6 +317,8 @@ for inst in dg.object_instances:
     if o.type not in ("MESH", "CURVE", "FONT"):
         continue
     holder = (inst.parent if inst.is_instance else o).original
+    if ONLY and not in_only(holder):
+        continue
     if inst.is_instance and holder.instance_collection and holder.instance_collection == PALMS:
         if holder.name not in seen_palm:
             seen_palm.add(holder.name)
