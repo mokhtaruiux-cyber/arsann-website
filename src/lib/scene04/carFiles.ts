@@ -7,11 +7,15 @@ const DIR = '/models/scene04/';
 /** Still pictures of the film (frame numbers), shown while the live scene is on its way. */
 export const CAR_STILLS = [0, 60, 100, 130, 170, 200, 239];
 
-export async function carFiles() {
-  const manifest = await sceneManifest(asset(`${DIR}manifest.json`));
-  const url = (name: string) => asset(`${DIR}${name}?v=${manifest.version}`);
+export async function carFiles(dir = DIR) {
+  const manifest = await sceneManifest(asset(`${dir}manifest.json`));
+  const url = (name: string) => asset(`${dir}${name}?v=${manifest.version}`);
   return { manifest, url, file: (name: string, onBytes?: (n: number) => void) => sceneFile(url(name), onBytes) };
 }
+
+/** Later scenes filmed in the same city (scripts/export_car_web.py with ARS_ONLY): only their new pieces, camera and label points.
+ *  They continue the car film, so they load with it. Order matters: each one's frames follow the previous one's. */
+export const LATER_SCENES = [{ id: 'paid', dir: '/models/scene05/' }] as const;
 
 let started = false;
 /** Download every file of the scene into the browser store, in the order the scene will want them. */

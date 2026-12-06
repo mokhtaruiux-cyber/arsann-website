@@ -2,7 +2,10 @@
 import { useEffect, useRef } from 'react';
 import { DICT, type Lang } from '@/content/scene01';
 import { SCENE3_EYEBROW, SCENE3_NUM, SCENE3_SHOTS, SCENE4_EYEBROW, SCENE4_NUM } from '@/content/scene03';
-import { scene03Progress, scene04Progress } from '@/lib/scene01/progress';
+import { scene03Progress, scene04Progress, storyProgress } from '@/lib/scene01/progress';
+import { SCENE5, SCENE5_EYEBROW, SCENE5_NUM } from '@/content/scene05';
+
+const paid = storyProgress('paid');
 import { Scene04, useCarMode } from './Scene04';
 import { RiseWords, riseController } from '@/lib/text/rise';
 
@@ -19,6 +22,7 @@ export function Scene03Content({ lang }: { lang: Lang }) {
     const blocks = Array.from(el.querySelectorAll<HTMLElement>('[data-shot]')); const ticks = Array.from(el.querySelectorAll<HTMLElement>('[data-tick]'));
     const heads = blocks.map(b => riseController(b, b.querySelector('[data-sub]') ? 'head' : 'all')); const subs = blocks.map(b => { const n = b.querySelector<HTMLElement>('[data-sub]'); return n ? riseController(n, 'sub') : null; });
     const brows = Array.from(el.querySelectorAll<HTMLElement>('[data-brow]')); const num = el.querySelector<HTMLElement>('[data-num]'); let inCar: boolean | null = null;
+    const s5 = el.querySelector<HTMLElement>('[data-shot5]'), list5 = el.querySelector<HTMLElement>('[data-list5]'), head5 = s5 ? riseController(s5, 'all') : null; let in5 = false;
     const scrim = el.querySelector<HTMLElement>('[data-scrim]'); const sun = el.querySelector<HTMLElement>('[data-sun]'); const ui = el.querySelector<HTMLElement>('[data-ui]');
     const apply = () => {
       const p3 = scene03Progress.ref.current, p4 = scene04Progress.ref.current;
@@ -27,17 +31,21 @@ export function Scene03Content({ lang }: { lang: Lang }) {
       SCENE3_SHOTS.forEach((sh, i) => {
         const p = sh.scene === 3 ? p3 : p4; const [a, b, c, e] = sh.at;
         const bl = blocks[i]; if (bl) {
-          const g = sh.gap4; const v = ss(a, b, p) * (1 - ss(c, e, p)) * (g ? 1 - ss(g[0], g[1], p4) * (1 - ss(g[2], g[3], p4)) : 1); textOpacity=Math.max(textOpacity,v); bl.style.opacity = String(v); bl.style.visibility = v > 0.01 ? 'visible' : 'hidden'; heads[i].set(v > 0.01); bl.style.transform = `translate3d(0, ${((1 - ss(a, b, p)) * 18 + ss(c, e, p) * -10 + (g ? (ss(g[0], g[1], p4) - ss(g[2], g[3], p4)) * -10 : 0)).toFixed(1)}px, 0)`;
+          const g = sh.gap4; const v = ss(a, b, p) * (1 - ss(c, e, p)) * (g ? 1 - ss(g[0], g[1], p4) * (1 - ss(g[2], g[3], p4)) : 1) * (1 - ss(0, 0.05, paid.ref.current)); textOpacity=Math.max(textOpacity,v); bl.style.opacity = String(v); bl.style.visibility = v > 0.01 ? 'visible' : 'hidden'; heads[i].set(v > 0.01); bl.style.transform = `translate3d(0, ${((1 - ss(a, b, p)) * 18 + ss(c, e, p) * -10 + (g ? (ss(g[0], g[1], p4) - ss(g[2], g[3], p4)) * -10 : 0)).toFixed(1)}px, 0)`;
           if (sh.subAt) { const sub = bl.querySelector<HTMLElement>('[data-sub]'); if (sub) { const so = ss(sh.subAt[0], sh.subAt[1], sh.subScene===4 ? p4 : sh.subScene===3 ? p3 : p); sub.style.opacity = String(so); subs[i]?.set(so > 0.01 && v > 0.01); sub.style.transform = `translate3d(0, ${((1 - so) * 12).toFixed(1)}px, 0)`; } }
         }
       });
-      const car = p4 > 0; if (car !== inCar) { inCar = car; brows.forEach(b => { b.textContent = (car ? SCENE4_EYEBROW : SCENE3_EYEBROW)[lang]; }); if (num) num.textContent = (car ? SCENE4_NUM : SCENE3_NUM)[lang]; }   // the car drive is scene 04
+      const p5 = paid.ref.current, [a5, b5, c5, e5] = SCENE5.at, v5 = ss(a5, b5, p5) * (1 - ss(c5, e5, p5));
+      if (s5) { s5.style.opacity = String(v5); s5.style.visibility = v5 > 0.01 ? 'visible' : 'hidden'; head5?.set(v5 > 0.01); s5.style.transform = `translate3d(0, ${((1 - ss(a5, b5, p5)) * 18).toFixed(1)}px, 0)`; textOpacity = Math.max(textOpacity, v5); }
+      if (list5) { const lo = ss(SCENE5.listAt[0], SCENE5.listAt[1], p5); list5.style.opacity = String(lo); list5.style.transform = `translate3d(0, ${((1 - lo) * 12).toFixed(1)}px, 0)`; }
+      if (num && (p5 > 0) !== in5) { in5 = p5 > 0; inCar = null; }
+      const car = p4 > 0; if (car !== inCar) { inCar = car; brows.forEach(b => { b.textContent = (car ? SCENE4_EYEBROW : SCENE3_EYEBROW)[lang]; }); if (num) num.textContent = (in5 ? SCENE5_NUM : car ? SCENE4_NUM : SCENE3_NUM)[lang]; }   // the car drive is scene 04
       el.dataset.car = p4 > 0 ? 'true' : 'false'; if (scrim) scrim.style.opacity = String(textOpacity * (0.64 - .30*ss(0,.08,p4)));
       if (sun) sun.style.opacity = String(ss(0, 0.1, p4) * (1 - ss(0.58, 0.68, p4)));   // warm midday sun over the daylight part of the drive, gone inside the garage
       let cur = 0; SCENE3_SHOTS.forEach((sh, i) => { const p = sh.scene === 3 ? p3 : p4; if (p >= sh.at[0] && (sh.scene === 3 || p4 > 0)) cur = i; }); ticks.forEach((t, i) => { t.dataset.active = String(i === cur); });
       if (ui) ui.style.opacity = String(ss(0.0, 0.08, p3));
     };
-    apply(); const o1 = scene03Progress.subscribe(apply), o2 = scene04Progress.subscribe(apply); return () => { o1(); o2(); heads.forEach(h => h.kill()); subs.forEach(h => h?.kill()); };
+    apply(); const o1 = scene03Progress.subscribe(apply), o2 = scene04Progress.subscribe(apply), o5 = paid.subscribe(apply); return () => { o1(); o2(); o5(); head5?.kill(); heads.forEach(h => h.kill()); subs.forEach(h => h?.kill()); };
   }, [lang]);
   return (
     <div ref={root} className="s03-root" data-car-mode={carMode} dir={d.dir} lang={lang} style={{ visibility: 'hidden' }}>
@@ -53,6 +61,11 @@ export function Scene03Content({ lang }: { lang: Lang }) {
           </section>
         );
       })}
+      <section data-shot5="" className="s03-block s05-block" style={{ opacity: 0, visibility: 'hidden' }}>
+        <p className="t-caption s01-eyebrow">{SCENE5_EYEBROW[lang]}</p>
+        <h2 className="t-h1"><RiseWords text={SCENE5[lang].head} /></h2>
+        <ul data-list5="" className="t-body s01-body s05-services" style={{ opacity: 0 }}>{SCENE5[lang].services.map(x => <li key={x}>{x}</li>)}</ul>
+      </section>
       <nav data-ui className="s03-ui" aria-hidden="true"><span className="s01-progress-num" data-num="">{SCENE3_NUM[lang]}</span><div className="s03-ticks">{SCENE3_SHOTS.map(s => <i key={s.id} data-tick={s.id} data-active="false" />)}</div></nav>
     </div>
   );

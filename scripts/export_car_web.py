@@ -396,6 +396,10 @@ sun = next((o for o in S.objects if o.type == "LIGHT" and o.data.type == "SUN" a
 sun_dir = list((sun.matrix_world.to_quaternion() @ Vector((0, 0, 1)))) if sun else [0.3, -0.5, 0.8]
 sun_col = list(sun.data.color) if sun else [1, 0.95, 0.85]
 
+# label anchors: empties named "label | <text>" (in ARS_ONLY when set); the page draws its labels at these points
+labels = [{"name": o.name.split("|", 1)[1].strip(), "p": [round(v, 3) for v in o.matrix_world.translation]}
+          for o in S.objects if o.type == "EMPTY" and o.name.startswith("label |") and (not ONLY or in_only(o))]
+
 inst_blob = bytearray()
 inst = []
 for (g, group, tog), ms in instances.items():
@@ -411,7 +415,7 @@ def write(name, data):
 
 geo_gz = write("geo.bin.gz", gzip.compress(bytes(blob), 9))
 inst_gz = write("inst.bin.gz", gzip.compress(bytes(inst_blob), 9))
-doc = json.dumps({"materials": materials, "geoms": geoms, "instances": inst, "horizon": horizon, "palms": palms, "frames": frames, "vis": vis,
+doc = json.dumps({"materials": materials, "geoms": geoms, "instances": inst, "horizon": horizon, "palms": palms, "frames": frames, "vis": vis, "labels": labels,
                   "sun": {"dir": sun_dir, "color": sun_col}, "fps": S.render.fps}, separators=(",", ":")).encode()
 json_gz = write("car.json.gz", gzip.compress(doc, 9))
 tex = {f: os.path.getsize(os.path.join(TEX, f)) for f in os.listdir(TEX)}

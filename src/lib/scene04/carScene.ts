@@ -5,8 +5,9 @@
 import { carAudio } from './carAudio';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { carFiles } from './carFiles';
+import { carFiles, LATER_SCENES } from './carFiles';
 import { decodeStage, type Decoded } from './unpack';
+import { STORY } from '@/lib/story/scenes';
 import { createTrails, type TrailPath } from './lightTrails';
 
 const breathe = () => new Promise<void>(r => setTimeout(r, 0));
@@ -25,6 +26,23 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const store = await carFiles();
     const pack = async (name: string) => gunzip(await store.file(name));
     const data: any = JSON.parse(new TextDecoder().decode(await pack('scene.json.gz')));
+    // ---- later scenes in the same city (Scene 05 …): their new pieces, camera frames and label points continue the car film
+    const carFrames = data.frames.length;
+    const laterStages: [number, ArrayBuffer][] = [];
+    data.points = [] as { name: string; p: number[]; from: number }[];
+    for (const L of LATER_SCENES) {
+        if (!STORY.find(s => s.id === L.id)?.live) continue;
+        const files = await carFiles(L.dir), unzip = async (n: string) => gunzip(await files.file(n));
+        const d: any = JSON.parse(new TextDecoder().decode(await unzip('scene.json.gz')));
+        const nMat = data.materials.length, nGeom = data.geoms.length, base = 10 * (laterStages.length / 3 + 1), from = data.frames.length;
+        data.materials.push(...d.materials);
+        data.geoms.push(...d.geoms.map((g: any) => ({ ...g, mat: g.mat + nMat, s: g.s + base })));
+        data.instances.push(...d.instances.map((it: any) => ({ ...it, g: it.g + nGeom })));
+        for (const [k, v] of Object.entries(data.vis) as [string, number[]][]) data.vis[k] = v.concat(d.vis[k] ?? new Array(d.frames.length).fill(v[v.length - 1]));
+        data.frames.push(...d.frames);
+        data.points.push(...(d.labels ?? []).map((l: any) => ({ ...l, from })));
+        for (const st of [1, 2, 3]) laterStages.push([st + base, await unzip(`s${st}.bin.gz`)]);
+    }
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     // sharp on high-density screens: ?cardpr=<n> overrides for measurement
     const dprFlag = Number(new URLSearchParams(location.search).get('cardpr')) || 0;
@@ -491,6 +509,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         list.forEach(([mesh, group]) => groups[group].add(mesh));
     };
     await build(first);
+    for (const [stage, bytes] of laterStages) await build(decodeStage(data, stage, bytes));
     // far city: a list of boxes drawn as instances
     const unit = new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5);
     geometries.push(unit);
@@ -674,6 +693,14 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             on = top.z < 1 ? on / 7 : 0;
             out.push({ name, x: (top.x + 1) / 2 * w, y: (1 - top.y) / 2 * h, on });
         }
+        // label points of later scenes: shown from their first frame on, faded by distance (they name devices close to the camera)
+        for (const pt of data.points) {
+            if (f < pt.from) { out.push({ name: pt.name, x: 0, y: 0, on: 0 }); continue; }
+            top.set(pt.p[0], pt.p[2], -pt.p[1]);   // Blender Z-up to three.js Y-up
+            const dist = camera.position.distanceTo(top), enter = Math.min(1, (lastFrame - pt.from) / 12);
+            top.project(camera);
+            out.push({ name: pt.name, x: (top.x + 1) / 2 * w, y: (1 - top.y) / 2 * h, on: top.z < 1 ? Math.max(0, Math.min(1, (16 - dist) / 5)) * enter : 0 });
+        }
         return out;
     };
     const resize = (w: number, h: number) => { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
@@ -758,5 +785,5 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         renderer.dispose();
         renderer.forceContextLoss();
     };
-    return { renderer, scene, camera, render, animating, resize, labels, dispose, frames: data.frames.length, timings, complete };
+    return { renderer, scene, camera, render, animating, resize, labels, dispose, frames: carFrames, total: data.frames.length, timings, complete };
 }

@@ -4,7 +4,7 @@ import { readiness } from '@/lib/engine/readiness';
 import { registry } from '@/lib/engine/registry';
 import { scheduler } from '@/lib/engine/scheduler';
 import { adaptiveDpr } from '@/lib/engine/adaptiveDpr';
-import { scene02Progress, scene03Progress, scene04Progress } from '@/lib/scene01/progress';
+import { scene02Progress, scene03Progress, scene04Progress, storyProgress } from '@/lib/scene01/progress';
 import type { CarScene } from '@/lib/scene04/carScene';
 import { CAR_STILLS, carFiles, prefetchCar } from '@/lib/scene04/carFiles';
 import type { Lang } from '@/content/scene01';
@@ -16,7 +16,15 @@ const CAR_LABELS: Record<string, { en: string; ar: string }> = {
   'HOSPITAL': { en: 'Hospital', ar: 'المستشفى' },
   'STREET METERS': { en: 'Street meters', ar: 'عدّادات الشوارع' },
   'CAR PARK': { en: 'Car park', ar: 'موقف السيارات' },
+  // Scene 05 Paid parking: device labels at the Blender label points (Arabic drafted, awaits owner/PM review)
+  'Bay sensor': { en: 'Bay sensor', ar: 'حسّاس الموقف' },
+  'Guidance': { en: 'Guidance', ar: 'لوحة الإرشاد' },
+  'CCTV': { en: 'CCTV', ar: 'كاميرا مراقبة' },
+  'ANPR': { en: 'ANPR', ar: 'قارئ اللوحات' },
+  'Barrier 02': { en: 'Barrier 02', ar: 'الحاجز 02' },
+  'Pay station': { en: 'Pay station', ar: 'محطة الدفع' },
 };
+const paid = storyProgress('paid');
 type R = { l: number; t: number; r: number; b: number };
 const hit = (a: R, b: R) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
 
@@ -45,7 +53,8 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
       } catch { wanted = -1; /* no picture: the desert stays until the scene is ready */ }
     };
     const show = () => { vis = ss(0, HANDOFF, q); const on = (car || still.src) && vis > 0; el.style.opacity = String(on ? vis : 0); el.style.visibility = on ? 'visible' : 'hidden'; };
-    const frame = () => car ? Math.max(0, (q - HANDOFF) / (1 - HANDOFF)) * (car.frames - 1) : 0;
+    /** car film 0 … frames-1; Scene 05 continues from the car's last frame through the frames appended after it */
+    const frame = () => !car ? 0 : paid.ref.current > 0 && car.total > car.frames ? car.frames - 1 + paid.ref.current * (car.total - car.frames) : Math.max(0, (q - HANDOFF) / (1 - HANDOFF)) * (car.frames - 1);
     const tags = new Map<string, HTMLElement>(); list.current?.querySelectorAll<HTMLElement>('[data-place]').forEach(e => tags.set(e.dataset.place!, e));
     let excl: R[] = [], tick = 0;
     const placeLabels = () => {
@@ -87,8 +96,9 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
     const early = () => { background(); if (readiness.has('desert') || scene02Progress.ref.current > 0.4 || scene03Progress.ref.current > 0) void load(); };
     const onP4 = (p: number) => { q = p; dirty = true; if (p > 0) { void load(); void standIn(); } show(); };
     const offReady = readiness.subscribe(early);
+    const offPaid = paid.subscribe(() => { dirty = true; });
     const off1 = scene04Progress.subscribe(onP4), off2 = scene02Progress.subscribe(early), off3 = scene03Progress.subscribe(early); onP4(q); early();
-    return () => { abort.abort(); offReady(); readiness.unmark('car'); offRegistry(); offFrame(); off1(); off2(); off3(); ro.disconnect(); canvas.removeEventListener('webglcontextlost', lost); car?.dispose(); canvas.remove(); still.remove(); stills.forEach(u => URL.revokeObjectURL(u)); };
+    return () => { abort.abort(); offReady(); readiness.unmark('car'); offRegistry(); offFrame(); offPaid(); off1(); off2(); off3(); ro.disconnect(); canvas.removeEventListener('webglcontextlost', lost); car?.dispose(); canvas.remove(); still.remove(); stills.forEach(u => URL.revokeObjectURL(u)); };
   }, [onError]);
   return (
     <div ref={box} className="s04-car" aria-hidden="true" style={{ opacity: 0, visibility: 'hidden' }}>
