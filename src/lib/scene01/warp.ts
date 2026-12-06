@@ -21,3 +21,9 @@ export const EARTH_WARP = warp([[0, 0], [0.9, 0.84], [1, 1]]);
 /** Scene 02, the landing over Madinah: the clouds break quickly, the MADINAH marker and its gold lines keep most of the scroll,
  *  then a short descent straight to the horse (it reads as one desert, not two). */
 export const DIVE_WARP = warp([[0, 0], [0.1, 0.17], [0.77, 0.69], [1, 1]]);
+/** Scene 04, the car film (owner 2026-12-07: "camera feeling fix", the flight to the garage gentle, nothing else changed). Measured from the
+ *  live camera: the climb to the city view (film frames ~70-100) and the drop to the garage (~140-190) change height by up to 40 % per frame.
+ *  Those passages get more scroll (weight 1 + 3 x height-change rate, smoothed over ±10 frames, height changes below 4 m ignored); the drive's
+ *  pace, the overview hold and the garage keep exactly their scroll. The car scene grows from 700 to 885 vh (lib/story/scenes.ts).
+ *  Knots every 5 film frames; the first 8 % (desert cross-fade) keeps its 56 vh. */
+export const CAR_WARP = warp([[0,0],[0.0633,0.08],[0.0785,0.0992],[0.0938,0.1185],[0.109,0.1377],[0.1242,0.157],[0.1395,0.1762],[0.1547,0.1955],[0.1699,0.2147],[0.1852,0.234],[0.2004,0.2532],[0.2156,0.2725],[0.2315,0.2917],[0.2534,0.311],[0.2869,0.3302],[0.3277,0.3495],[0.3657,0.3687],[0.3969,0.3879],[0.4219,0.4072],[0.4419,0.4264],[0.4586,0.4457],[0.4741,0.4649],[0.4893,0.4842],[0.5046,0.5034],[0.5199,0.5227],[0.5352,0.5419],[0.5504,0.5612],[0.5657,0.5804],[0.581,0.5997],[0.5963,0.6189],[0.6125,0.6382],[0.6315,0.6574],[0.6564,0.6767],[0.6909,0.6959],[0.7342,0.7151],[0.7752,0.7344],[0.8027,0.7536],[0.8203,0.7729],[0.8355,0.7921],[0.8507,0.8114],[0.866,0.8306],[0.8812,0.8499],[0.8964,0.8691],[0.9117,0.8884],[0.9269,0.9076],[0.9421,0.9269],[0.9574,0.9461],[0.9726,0.9654],[0.9878,0.9846],[1,1]]);

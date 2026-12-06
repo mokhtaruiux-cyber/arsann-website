@@ -1,7 +1,7 @@
 /** The whole story in order (plan: docs/reports/SCENES_5_TO_15_PLAN_AND_21_DEC_SCHEDULE_2026-12-06.md §3).
  *  One list drives the scroll length, the share of each scene, deep links and (later) the scene menu.
  *  Only scenes marked `live` take scroll length; a scene goes live when its Blender export is approved and wired.
- *  With scenes 1–4 live, lengths() gives exactly the numbers the site used before this list existed. */
+ *  With scenes 1–4 live and the car at 700, lengths() gave exactly the numbers the site used before this list existed. */
 export type StoryScene = {
   id: string;
   /** deep link: /en/#<slug> */
@@ -15,11 +15,12 @@ export type StoryScene = {
 };
 
 export const STORY: readonly StoryScene[] = [
-  // Owner 2026-12-05: Earth 560 (end clouds halved by EARTH_WARP), landing 150 (DIVE_WARP), horse 400, car 700.
+  // Owner 2026-12-05: Earth 560 (end clouds halved by EARTH_WARP), landing 150 (DIVE_WARP), horse 400, car 700 (885 since 2026-12-07).
   { id: 'earth', slug: 'earth', title: { en: 'From space' }, vh: 560, live: true },
   { id: 'landing', slug: 'landing', title: { en: 'Into the desert' }, vh: 150, live: true },
   { id: 'horse', slug: 'heritage', title: { en: 'Where the horse walked' }, vh: 400, live: true },
-  { id: 'car', slug: 'journey', title: { en: 'The journey' }, vh: 700, live: true },
+  // 700 -> 885 (owner 2026-12-07): the extra scroll goes only to the climb and the flight down to the garage (CAR_WARP in lib/scene01/warp.ts)
+  { id: 'car', slug: 'journey', title: { en: 'The journey' }, vh: 885, live: true },
   { id: 'paid', slug: 'paid-parking', title: { en: 'Paid parking' }, vh: 400, live: true, batch: 'A' },
   { id: 'hardware', slug: 'hardware', title: { en: 'The hardware of arrival' }, vh: 400, live: false, batch: 'A' },
   { id: 'ticketless', slug: 'ticketless', title: { en: 'No ticket. No stop.' }, vh: 300, live: false, batch: 'A' },

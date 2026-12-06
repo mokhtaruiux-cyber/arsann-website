@@ -14,7 +14,7 @@ import type { Lang } from '@/content/scene01';
 import { scene01Progress, scene02Progress, scene04Progress } from '@/lib/scene01/progress';
 import { Scene03Content } from './Scene03Content';
 import { Scene02Content } from './Scene02Content';
-import { DIVE_WARP, EARTH_WARP } from '@/lib/scene01/warp';
+import { CAR_WARP, DIVE_WARP, EARTH_WARP } from '@/lib/scene01/warp';
 import { Scene03HorseCanvas } from './Scene03HorseCanvas';
 import { Scene03BlenderCanvas } from './Scene03BlenderCanvas';
 import { readVariant } from '@/lib/recon/variant';
@@ -128,7 +128,7 @@ function Scene01Live({ lang, enabled, onFallback }: { lang: Lang; enabled: boole
   return (
     <>
     {loading && <ArsannLoader lang={lang} ready={ready} onDismiss={dismissLoader} />}
-    <ScrollController gate={enabled ? gate : undefined} lengthVh={L.total} split={L.split} split2={L.split2} split3={L.split3} later={later} warp1={EARTH_WARP} warp2={DIVE_WARP} touch={compact} locked={loading}>
+    <ScrollController gate={enabled ? gate : undefined} lengthVh={L.total} split={L.split} split2={L.split2} split3={L.split3} later={later} warp4={CAR_WARP} warp1={EARTH_WARP} warp2={DIVE_WARP} touch={compact} locked={loading}>
       <div className="s01-poster" data-hidden={ready} aria-hidden="true" />
       <div className="s01-canvas" data-ready={ready} data-shell={shell}>
         {enabled && <CanvasBoundary onError={onAssetError}><ExperienceCanvas sunGlow onShell={onShell} paused={earthPaused} variant={variant} progressRef={scene01Progress.ref} projection={projection} onReady={onReady} onContextLost={onLost} onAssetError={onAssetError} onStats={onStats} /></CanvasBoundary>}
