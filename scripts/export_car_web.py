@@ -18,6 +18,9 @@ HINGE = bpy.data.objects["Barrier 01 hinge"]
 PALMS = bpy.data.collections.get("Palm asset (car scene)")
 FIRST, LAST = int(ENV("ARS_FIRST", 1)), int(ENV("ARS_LAST", 240))
 ONLY = bpy.data.collections[ENV("ARS_ONLY")] if ENV("ARS_ONLY") else None
+# objects left out by name (regex), e.g. placeholder shapes that a later scene's export replaces with modelled hardware
+import re
+SKIP = re.compile(ENV("ARS_SKIP")) if ENV("ARS_SKIP") else None
 
 
 def in_only(o):
@@ -318,6 +321,8 @@ for inst in dg.object_instances:
         continue
     holder = (inst.parent if inst.is_instance else o).original
     if ONLY and not in_only(holder):
+        continue
+    if SKIP and (SKIP.search(holder.name) or SKIP.search(o.original.name)):
         continue
     if inst.is_instance and holder.instance_collection and holder.instance_collection == PALMS:
         if holder.name not in seen_palm:
