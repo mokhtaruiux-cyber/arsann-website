@@ -25,6 +25,7 @@ const CAR_LABELS: Record<string, { en: string; ar: string }> = {
   'Pay station': { en: 'Pay station', ar: 'محطة الدفع' },
 };
 const paid = storyProgress('paid');
+const laterProgress = (id: string) => storyProgress(id).ref.current;
 type R = { l: number; t: number; r: number; b: number };
 const hit = (a: R, b: R) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
 
@@ -54,7 +55,11 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
     };
     const show = () => { vis = ss(0, HANDOFF, q); const on = (car || still.src) && vis > 0; el.style.opacity = String(on ? vis : 0); el.style.visibility = on ? 'visible' : 'hidden'; };
     /** car film 0 … frames-1; Scene 05 continues from the car's last frame through the frames appended after it */
-    const frame = () => !car ? 0 : paid.ref.current > 0 && car.total > car.frames ? car.frames - 1 + paid.ref.current * (car.total - car.frames) : Math.max(0, (q - HANDOFF) / (1 - HANDOFF)) * (car.frames - 1);
+    const frame = () => {
+      if (!car) return 0;
+      for (let i = car.segments.length - 1; i >= 0; i--) { const s = car.segments[i], p = laterProgress(s.id); if (p > 0) return s.from - 1 + p * (s.to - s.from + 1); }
+      return Math.max(0, (q - HANDOFF) / (1 - HANDOFF)) * (car.frames - 1);
+    };
     const tags = new Map<string, HTMLElement>(); list.current?.querySelectorAll<HTMLElement>('[data-place]').forEach(e => tags.set(e.dataset.place!, e));
     let excl: R[] = [], tick = 0;
     const placeLabels = () => {
@@ -96,7 +101,7 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
     const early = () => { background(); if (readiness.has('desert') || scene02Progress.ref.current > 0.4 || scene03Progress.ref.current > 0) void load(); };
     const onP4 = (p: number) => { q = p; dirty = true; if (p > 0) { void load(); void standIn(); } show(); };
     const offReady = readiness.subscribe(early);
-    const offPaid = paid.subscribe(() => { dirty = true; });
+    const offLater = ['paid', 'hardware'].map(id => storyProgress(id).subscribe(() => { dirty = true; })); const offPaid = () => offLater.forEach(o => o());
     const off1 = scene04Progress.subscribe(onP4), off2 = scene02Progress.subscribe(early), off3 = scene03Progress.subscribe(early); onP4(q); early();
     return () => { abort.abort(); offReady(); readiness.unmark('car'); offRegistry(); offFrame(); offPaid(); off1(); off2(); off3(); ro.disconnect(); canvas.removeEventListener('webglcontextlost', lost); car?.dispose(); canvas.remove(); still.remove(); stills.forEach(u => URL.revokeObjectURL(u)); };
   }, [onError]);

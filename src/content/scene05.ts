@@ -10,3 +10,13 @@ export const SCENE5 = {
 };
 export const SCENE5_EYEBROW: Record<Lang, string> = { en: '05 — PAID PARKING', ar: '٠٥ — المواقف المدفوعة' };
 export const SCENE5_NUM: Record<Lang, string> = { en: '05', ar: '٠٥' };
+
+/** Scene 06 The hardware of arrival (plan §1 s09, §11): heading and the 8-item list. Driven by storyProgress('hardware'). Arabic drafted for review. */
+export const SCENE6 = {
+  at: [0.05, 0.13, 1.2, 1.3] as [number, number, number, number],
+  listAt: [0.35, 0.47] as [number, number],
+  en: { head: 'The hardware of arrival.', services: ['ANPR cameras', 'CCTV', 'Barriers', 'Parking meters', 'Space sensors', 'Digital signage · guidance', 'Entry & exit terminals', 'Payment systems · EV chargers'] },
+  ar: { head: 'معدّات الوصول.', services: ['كاميرات قراءة اللوحات', 'كاميرات المراقبة', 'الحواجز', 'عدّادات المواقف', 'حسّاسات المواقف', 'اللوحات الرقمية · الإرشاد', 'أجهزة الدخول والخروج', 'أنظمة الدفع · شواحن المركبات الكهربائية'] },
+};
+export const SCENE6_EYEBROW: Record<Lang, string> = { en: '06 — HARDWARE', ar: '٠٦ — المعدّات' };
+export const SCENE6_NUM: Record<Lang, string> = { en: '06', ar: '٠٦' };

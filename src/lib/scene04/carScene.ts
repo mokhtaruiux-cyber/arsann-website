@@ -30,6 +30,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const carFrames = data.frames.length;
     const laterStages: [number, ArrayBuffer][] = [];
     data.points = [] as { name: string; p: number[]; from: number }[];
+    const segments: { id: string; from: number; to: number }[] = [];   // film frames of each later scene
     for (const L of LATER_SCENES) {
         if (!STORY.find(s => s.id === L.id)?.live) continue;
         const files = await carFiles(L.dir), unzip = async (n: string) => gunzip(await files.file(n));
@@ -40,6 +41,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         data.instances.push(...d.instances.map((it: any) => ({ ...it, g: it.g + nGeom })));
         for (const [k, v] of Object.entries(data.vis) as [string, number[]][]) data.vis[k] = v.concat(d.vis[k] ?? new Array(d.frames.length).fill(v[v.length - 1]));
         data.frames.push(...d.frames);
+        segments.push({ id: L.id, from, to: data.frames.length - 1 });
         data.points.push(...(d.labels ?? []).map((l: any) => ({ ...l, from })));
         for (const st of [1, 2, 3]) laterStages.push([st + base, await unzip(`s${st}.bin.gz`)]);
     }
@@ -785,5 +787,5 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         renderer.dispose();
         renderer.forceContextLoss();
     };
-    return { renderer, scene, camera, render, animating, resize, labels, dispose, frames: carFrames, total: data.frames.length, timings, complete };
+    return { renderer, scene, camera, render, animating, resize, labels, dispose, frames: carFrames, total: data.frames.length, segments, timings, complete };
 }
