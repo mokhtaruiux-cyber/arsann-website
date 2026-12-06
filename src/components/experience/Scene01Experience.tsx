@@ -1,6 +1,6 @@
 'use client';
 import { GATE_TIMEOUT_MS, readiness } from '@/lib/engine/readiness';
-import { Component, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Component, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ArsannLoader } from './ArsannLoader';
 import { ExperienceCanvas } from './ExperienceCanvas';   // static import: three.js + the canvas ride in the first parallel JS download instead of a second, later request (the canvas only ever renders on the client: `enabled` is false on the server)
 import { ScrollController } from './ScrollController';
@@ -18,6 +18,7 @@ import { DIVE_WARP, EARTH_WARP } from '@/lib/scene01/warp';
 import { Scene03HorseCanvas } from './Scene03HorseCanvas';
 import { Scene03BlenderCanvas } from './Scene03BlenderCanvas';
 import { readVariant } from '@/lib/recon/variant';
+import { lengths } from '@/lib/story/scenes';
 import { StudioMount } from '../studio/StudioMount';
 
 let webglOk: boolean | null = null;
@@ -33,7 +34,8 @@ function hasWebGL() {
 }
 /** Scroll length per scene in vh. Phones get ~55 % of the desktop length: a normal swipe then moves the story a clear step instead of needing very long drags. */
 // Owner 2026-12-05: less scroll for the same story (Earth 700 -> 560 with its end clouds halved by EARTH_WARP; landing 260 -> 150 by DIVE_WARP; horse 450 -> 400).
-const lengths = (compact: boolean) => { const k = compact ? 0.55 : 1, a = 560 * k, b = 150 * k, c = 400 * k, d = 700 * k, t = a + b + c + d; return { total: t, split: a / t, split2: (a + b) / t, split3: (a + b + c) / t }; };
+// Lengths and hand-offs now come from the one story list (lib/story/scenes.ts); same numbers while scenes 1–4 are the live ones.
+const LATER = (spans: ReturnType<typeof lengths>['spans']) => spans.slice(spans.findIndex(s => s.id === 'car') + 1);
 const isCompact = () => window.matchMedia('(max-width: 820px), (pointer: coarse)').matches;
 const subscribeCompact = (cb: () => void) => { const m = window.matchMedia('(max-width: 820px), (pointer: coarse)'); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb); };
 type Mode = 'pending' | 'live' | FallbackReason;
@@ -64,7 +66,7 @@ export function Scene01Experience({ lang }: { lang: Lang }) {
 }
 
 function Scene01Live({ lang, enabled, onFallback }: { lang: Lang; enabled: boolean; onFallback: (reason: FallbackReason) => void }) {
-  const compact = useSyncExternalStore(subscribeCompact, isCompact, () => true); const L = lengths(compact); const [ready, setReady] = useState(false); const [shell, setShell] = useState(false); const [earthPaused, setEarthPaused] = useState(false); const [variant] = useState(() => readVariant());
+  const compact = useSyncExternalStore(subscribeCompact, isCompact, () => true); const L = lengths(compact); const later = useMemo(() => LATER(L.spans), [L.spans]); const [ready, setReady] = useState(false); const [shell, setShell] = useState(false); const [earthPaused, setEarthPaused] = useState(false); const [variant] = useState(() => readVariant());
   const projection = useRef<ProjectedCity[]>([]); const lowFps = useRef(0);
   const onStats = useCallback((s: ReconStats) => {
     if (!document.hidden && s.quality === 'low' && s.tier === 'low' && s.frames >= 30 && s.fps < 20) {
@@ -126,7 +128,7 @@ function Scene01Live({ lang, enabled, onFallback }: { lang: Lang; enabled: boole
   return (
     <>
     {loading && <ArsannLoader lang={lang} ready={ready} onDismiss={dismissLoader} />}
-    <ScrollController gate={enabled ? gate : undefined} lengthVh={L.total} split={L.split} split2={L.split2} split3={L.split3} warp1={EARTH_WARP} warp2={DIVE_WARP} touch={compact} locked={loading}>
+    <ScrollController gate={enabled ? gate : undefined} lengthVh={L.total} split={L.split} split2={L.split2} split3={L.split3} later={later} warp1={EARTH_WARP} warp2={DIVE_WARP} touch={compact} locked={loading}>
       <div className="s01-poster" data-hidden={ready} aria-hidden="true" />
       <div className="s01-canvas" data-ready={ready} data-shell={shell}>
         {enabled && <CanvasBoundary onError={onAssetError}><ExperienceCanvas sunGlow onShell={onShell} paused={earthPaused} variant={variant} progressRef={scene01Progress.ref} projection={projection} onReady={onReady} onContextLost={onLost} onAssetError={onAssetError} onStats={onStats} /></CanvasBoundary>}

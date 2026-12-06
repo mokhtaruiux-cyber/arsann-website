@@ -33,3 +33,18 @@ export const scene04Progress = {
   publish(p: number) { this.ref.current = p; this.listeners.forEach(l => l(p)); },
   subscribe(l: Listener) { this.listeners.add(l); return () => { this.listeners.delete(l); }; },
 };
+
+export type Progress = typeof scene04Progress;
+const makeProgress = (): Progress => ({
+  ref: { current: 0 },
+  listeners: new Set<Listener>(),
+  publish(p: number) { this.ref.current = p; this.listeners.forEach(l => l(p)); },
+  subscribe(l: Listener) { this.listeners.add(l); return () => { this.listeners.delete(l); }; },
+});
+const later = new Map<string, Progress>();
+/** Progress (0..1) of a scene after the car (ids from lib/story/scenes.ts), created on first use; stays 0 until that scene is live. */
+export function storyProgress(id: string): Progress {
+  let p = later.get(id);
+  if (!p) later.set(id, p = makeProgress());
+  return p;
+}
