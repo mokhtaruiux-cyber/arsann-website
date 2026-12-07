@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
   // redirects are not supported by static export: public/index.html forwards '/' to '/en/' there.
   ...(isExport ? {} : { async redirects() { return [{ source: '/', destination: '/en', permanent: false }]; } }),
   // cacheComponents/partialPrefetching DISABLED for the 3D routes: with them ON, Next 16 keeps the previous route mounted (Activity) so the WebGL context is never released.
+  // dev only: other devices on the Wi-Fi (phone test) are blocked by Next 16 unless their address is listed, e.g. ARS_DEV_ORIGINS=192.168.1.3 npm run dev
+  ...(process.env.ARS_DEV_ORIGINS ? { allowedDevOrigins: process.env.ARS_DEV_ORIGINS.split(',').map(s => s.trim()).filter(Boolean) } : {}),
   cacheComponents: false,
   distDir: process.env.NEXT_DIST_DIR || ".next",
   turbopack: {
