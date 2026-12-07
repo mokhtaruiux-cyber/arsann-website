@@ -1,0 +1,280 @@
+{
+ "url": "http://127.0.0.1:4100/en/",
+ "profile": "desk2x",
+ "readyMs": 3006,
+ "errors": [],
+ "H": 59704,
+ "earth": {
+  "frames": 1250,
+  "fps": 57.6,
+  "p50": 16.6,
+  "p95": 20,
+  "p99": 37.4,
+  "max": 268.4,
+  "over33": 14,
+  "over50": 8,
+  "drawsMax": null,
+  "trisMax": null
+ },
+ "landing": {
+  "frames": 336,
+  "fps": 60.3,
+  "p50": 16.6,
+  "p95": 18.4,
+  "p99": 21.6,
+  "max": 22.7,
+  "over33": 0,
+  "over50": 0,
+  "drawsMax": null,
+  "trisMax": null
+ },
+ "horse": {
+  "frames": 958,
+  "fps": 58.2,
+  "p50": 16.7,
+  "p95": 23.2,
+  "p99": 27.2,
+  "max": 38.8,
+  "over33": 1,
+  "over50": 0,
+  "drawsMax": null,
+  "trisMax": null
+ },
+ "longTasks": [
+  {
+   "at": 11133,
+   "ms": 78,
+   "P": 0.028
+  },
+  {
+   "at": 12629,
+   "ms": 169,
+   "P": 0.035
+  },
+  {
+   "at": 13544,
+   "ms": 81,
+   "P": 0.039
+  },
+  {
+   "at": 13667,
+   "ms": 151,
+   "P": 0.04
+  },
+  {
+   "at": 14078,
+   "ms": 260,
+   "P": 0.041
+  },
+  {
+   "at": 27067,
+   "ms": 130,
+   "P": 0.105
+  }
+ ],
+ "longTaskCount": 6,
+ "longTaskMs": 869,
+ "loaf": [
+  {
+   "at": 7,
+   "ms": 192,
+   "block": 116,
+   "render": 148,
+   "sy": 0,
+   "scripts": [
+    {
+     "ms": 17,
+     "inv": "http://127.0.0.1:4100/_next/static/chunks/3hcg696yt7n09.js",
+     "fn": "",
+     "src": "3hcg696yt7n09.js:0",
+     "fl": 0
+    }
+   ],
+   "P": 0
+  },
+  {
+   "at": 252,
+   "ms": 184,
+   "block": 133,
+   "render": 1,
+   "sy": 0,
+   "scripts": [
+    {
+     "ms": 183,
+     "inv": "MessagePort.onmessage",
+     "fn": "z",
+     "src": "092r-mewpaf3q.js:225801",
+     "fl": 3
+    }
+   ],
+   "P": 0
+  },
+  {
+   "at": 12624,
+   "ms": 176,
+   "block": 121,
+   "render": 1,
+   "sy": 2103,
+   "scripts": [
+    {
+     "ms": 170,
+     "inv": "Response.arrayBuffer.then",
+     "fn": "",
+     "src": "0ou9pkaij6o4v.js:3558",
+     "fl": 0
+    }
+   ],
+   "P": 0.035
+  },
+  {
+   "at": 13657,
+   "ms": 163,
+   "block": 104,
+   "render": 2,
+   "sy": 2373,
+   "scripts": [
+    {
+     "ms": 151,
+     "inv": "TimerHandler:setTimeout",
+     "fn": "t",
+     "src": "2c-ovcze0t5zy.js:337090",
+     "fl": 0
+    }
+   ],
+   "P": 0.04
+  },
+  {
+   "at": 14072,
+   "ms": 268,
+   "block": 212,
+   "render": 2,
+   "sy": 2477,
+   "scripts": [
+    {
+     "ms": 260,
+     "inv": "TimerHandler:setTimeout",
+     "fn": "",
+     "src": ":-1",
+     "fl": 0
+    }
+   ],
+   "P": 0.041
+  }
+ ],
+ "gpuMemMB": {
+  "tex0": 83.8,
+  "tex1": 278.8,
+  "tex2": 103.9,
+  "rb0": 16.6,
+  "rb1": 215.3,
+  "rb2": 18,
+  "liveTextures": 69
+ },
+ "recon": {
+  "fps": 57.9,
+  "avgMs": 17.26,
+  "p95Ms": 18,
+  "maxMs": 175,
+  "spikes33": 9,
+  "frames": 900,
+  "calls": 63,
+  "triangles": 84004,
+  "geometries": 67,
+  "textures": 8,
+  "programs": 16,
+  "maxTex": 16384,
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2 Pro, Unspecified Version)",
+  "tier": "low",
+  "quality": "low",
+  "camera": "CAM_SCENE01 fov=32.4 pos=4.45,3.96,-3.68"
+ },
+ "canvases": [
+  "2592x1675",
+  "2592x1675",
+  "2592x1675"
+ ],
+ "downloadKB": {
+  "total": 24194,
+  "earth": 1913,
+  "desertDive": 0,
+  "horseWalk": 5853,
+  "js": 2115
+ },
+ "biggest": [
+  {
+   "n": "/models/scene04/s1.bin.gz?v=11f536d36f",
+   "s": 12436,
+   "kb": 9297
+  },
+  {
+   "n": "/models/scene03/heritage-blender.glb?v=20261205a",
+   "s": 11011,
+   "kb": 5312
+  },
+  {
+   "n": "/models/scene04/s2.bin.gz?v=11f536d36f",
+   "s": 12513,
+   "kb": 2117
+  },
+  {
+   "n": "/models/scene01/v3/scene01_origin.notex.glb",
+   "s": 5,
+   "kb": 1187
+  },
+  {
+   "n": "/models/scene04/s3.bin.gz?v=11f536d36f",
+   "s": 12532,
+   "kb": 545
+  },
+  {
+   "n": "/audio/scene03/wind.mp3",
+   "s": 424,
+   "kb": 482
+  },
+  {
+   "n": "/_next/static/chunks/33vbglkbcj74y.js",
+   "s": 5,
+   "kb": 375
+  },
+  {
+   "n": "/_next/static/chunks/2c-ovcze0t5zy.js",
+   "s": 5,
+   "kb": 348
+  },
+  {
+   "n": "/textures/scene01/v4/day_global_2048.webp",
+   "s": 823,
+   "kb": 300
+  },
+  {
+   "n": "/models/scene04/tex/short01_diffuse.webp?v=11f536d36f",
+   "s": 12508,
+   "kb": 294
+  },
+  {
+   "n": "/models/scene04/scene.json.gz?v=11f536d36f",
+   "s": 12396,
+   "kb": 265
+  },
+  {
+   "n": "/_next/static/chunks/1klrcta1pnvrg.js",
+   "s": 5,
+   "kb": 257
+  },
+  {
+   "n": "/_next/static/chunks/092r-mewpaf3q.js",
+   "s": 5,
+   "kb": 224
+  },
+  {
+   "n": "/models/scene04/ground.webp?v=11f536d36f",
+   "s": 12430,
+   "kb": 194
+  },
+  {
+   "n": "/textures/scene01/v4/puffs.webp",
+   "s": 860,
+   "kb": 187
+  }
+ ]
+}
