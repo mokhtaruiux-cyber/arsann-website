@@ -2,8 +2,8 @@
  *  nozzles under the canopy, the side manifolds, the boiler's vent), not float as clouds. Each exported nozzle ("steam jet | …") emits a
  *  thin hot jet along its direction that slows within `reach` metres (where it meets the car or the floor), then spreads, billows,
  *  rises and thins out; the vent ("steam vent | …") breathes a slow plume. Particles are evaluated in the vertex shader from their
- *  seed and the clock, so a frame costs one draw call. On/off per nozzle follows its vis track (film frames), eased over ~0.6 s so a
- *  jet that stops lets its last steam drift away. Coordinates are Blender's (Z up); add the group under the Z-up world group. */
+ *  seed and the clock, so a frame costs one draw call. On/off per nozzle follows its vis track (film frames), eased in over ~0.4 s and out over
+ *  ~3 s, so a jet that stops lets its steam hang and drift away. Coordinates are Blender's (Z up); add the group under the Z-up world group. */
 import * as THREE from 'three';
 
 export type SteamEmitter = { name: string; kind: 'jet' | 'vent'; p: number[]; d: number[]; reach: number; vis: number[] };
@@ -17,7 +17,7 @@ vec3 perp(vec3 d){ vec3 a = abs(d.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0
 void main(){
   int e = int(aInfo.x + 0.5); float on = uOn[e]; float reach = aInfo.y;
   bool vent = aSeed.w > 1.5;
-  float life = vent ? 4.2 : 1.9 + aSeed.z * 0.8;
+  float life = vent ? 5.0 : 3.0 + aSeed.z * 0.8;   // owner 2026-12-08: steam that hangs ~3 s, not ~1 s
   float age = fract(uTime / life + aSeed.x);
   float t = age * life;
   vec3 d = normalize(aDir); vec3 u = perp(d); vec3 w = cross(d, u);
@@ -31,16 +31,16 @@ void main(){
     float s = reach * (1.0 - exp(-t * 9.0 / max(reach, 0.2)));               // fast jet that stops at the surface
     float after = max(0.0, t - 0.12);
     p += d * s;
-    p += side * (0.02 + 0.55 * sqrt(after) * (0.5 + aSeed.z));               // fans out once it hits
-    p += vec3(0.0, 0.0, 1.0) * (0.22 * after * after + 0.08 * after);        // hot vapour rises
+    p += side * (0.02 + 0.5 * sqrt(after) * (0.5 + aSeed.z));                // fans out once it hits
+    p += vec3(0.0, 0.0, 1.0) * (0.09 * after * after + 0.06 * after);        // hot vapour rises (slowly, so it lingers round the car)
     p += vec3(sin(t * 2.1 + aSeed.y * 11.0), cos(t * 1.7 + aSeed.z * 13.0), sin(t * 1.3 + aSeed.x * 5.0)) * 0.09 * after;
   }
-  float size = vent ? 0.10 + 0.55 * age : 0.07 + 0.85 * pow(age, 0.6) * (0.7 + 0.6 * aSeed.z);
+  float size = vent ? 0.10 + 0.55 * age : 0.07 + 1.05 * pow(age, 0.6) * (0.7 + 0.6 * aSeed.z);
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
   gl_PointSize = clamp(size * uScale / -mv.z, 1.0, 512.0);
   float fade = smoothstep(0.0, vent ? 0.06 : 0.015, age) * (1.0 - smoothstep(0.35, 1.0, age));   // jets show right at the nozzle
-  vAlpha = on * fade * (vent ? 0.16 : 0.24) * (vent ? 1.0 : mix(1.9, 0.8, sqrt(age)));
+  vAlpha = on * fade * (vent ? 0.16 : 0.26) * (vent ? 1.0 : mix(1.9, 0.9, sqrt(age)));
   vSeed = aSeed; vAge = age;
 }`;
 const FRAG = `
@@ -60,7 +60,7 @@ void main(){
 
 export function createSteam(emitters: SteamEmitter[]) {
   const list = emitters.slice(0, MAX);
-  const per = (e: SteamEmitter) => e.kind === 'vent' ? 70 : 90;
+  const per = (e: SteamEmitter) => e.kind === 'vent' ? 90 : 200;   // twice as dense (owner 2026-12-08)
   const total = list.reduce((s, e) => s + per(e), 0);
   const origin = new Float32Array(total * 3), dir = new Float32Array(total * 3), seed = new Float32Array(total * 4), info = new Float32Array(total * 2);
   let s = 0x2f6b1 >>> 0; const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
@@ -94,7 +94,7 @@ export function createSteam(emitters: SteamEmitter[]) {
     const f = Math.round(frame); let any = false;
     list.forEach((e, i) => {
       const want = e.vis[Math.min(e.vis.length - 1, Math.max(0, f))] ? 1 : 0;
-      on[i] += (want - on[i]) * Math.min(1, dt / 0.6);
+      on[i] += (want - on[i]) * Math.min(1, dt / (want ? 0.4 : 3.0));   // switches on fast; when a jet stops its steam hangs ~3 s
       if (on[i] < 0.002 && !want) on[i] = 0;
       if (on[i] > 0) any = true;
     });
