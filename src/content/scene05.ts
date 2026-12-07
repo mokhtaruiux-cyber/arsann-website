@@ -33,3 +33,14 @@ export const SCENE7 = {
 };
 export const SCENE7_EYEBROW: Record<Lang, string> = { en: '07 — TICKETLESS', ar: '٠٧ — بلا تذاكر' };
 export const SCENE7_NUM: Record<Lang, string> = { en: '07', ar: '٠٧' };
+
+/** Scene 08 EV charging (plan §1 s07): off-street EV in the garage (charging post on the bay 04/05 line with the parked car plugged in, wall boxes on the
+ *  right-hand piers). On-street EV comes with batch B. Driven by storyProgress('ev'). Arabic drafted for review. */
+export const SCENE8 = {
+  at: [0.04, 0.12, 1.2, 1.3] as [number, number, number, number],
+  listAt: [0.4, 0.5] as [number, number],
+  en: { head: 'Park. Charge. Move.', services: ['Off-street EV charging', 'On-street EV charging', 'Charger · vehicle · session', 'Payment', 'Occupancy'] },
+  ar: { head: 'اركن. اشحن. انطلق.', services: ['شحن المركبات داخل المواقف', 'شحن المركبات على الشارع', 'الشاحن · المركبة · الجلسة', 'الدفع', 'الإشغال'] },
+};
+export const SCENE8_EYEBROW: Record<Lang, string> = { en: '08 — EV CHARGING', ar: '٠٨ — شحن المركبات الكهربائية' };
+export const SCENE8_NUM: Record<Lang, string> = { en: '08', ar: '٠٨' };

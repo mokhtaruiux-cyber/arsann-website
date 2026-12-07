@@ -210,3 +210,6 @@ The city file already holds most service set pieces from the Figma services fram
 - **Scene 07 Ticketless:** uses entry lane 01 and Barrier 01, the barrier the web already animates per frame; the car does not stop ("No stop"), the barrier
   opens as the plate is read. 5-step bar as in §1 s12. Daylight, like the rest of batch A (no night variant unless the owner asks).
 - Handover with the continue prompt: `docs/handoff/HANDOFF_2026-12-07.md`.
+- **Update, late 2026-12-07:** Scene 07 Ticketless (ARS-089) and Scene 08 EV charging (ARS-090) built and on the local page. In Scene 08 our own car
+  reverses into an EV bay and plugs in (owner). Garage floor unified to one charcoal material; car tyres rest on the floor; wheels spin and steer on the web.
+  Next: owner review of 05–08, phone test, then batch B (valet, on-street incl. on-street EV, steam wash).

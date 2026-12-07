@@ -55,15 +55,53 @@ toggled = [o for o in S.objects if hide_curve(o)]
 vis = {o.name: [] for o in toggled}
 frames = []
 cam = bpy.data.objects[ENV("ARS_CAMERA")] if ENV("ARS_CAMERA") else S.camera
+# Our car's wheels (owner 2026-12-07: "wheels sunk and not rotating"): each wheel (roll + steering) is its own group, with its matrix relative to
+# the car in every frame, so the page spins and steers them. And the tyres touch the ground: in every frame the floor under the four wheels is
+# measured (ray cast, our car hidden) and the car is lifted when its tyres would sit in it (garage floor, apron, kerbs). Never lowered.
+WHEELS = sorted((o for o in S.objects if o.name.startswith("Wheel roll wheel") and under(o, ROOT)), key=lambda o: o.name)
+TYRE_DROP = 0.038 + 0.002            # tyre bottom sits 3.8 cm below the motion root; rest it 2 mm above the floor (no z-fighting)
+CAR_PARTS = {o.name for o in S.objects if under(o, ROOT)}
+
+
+def floor_below(dg, x, y, z):
+    """Highest surface under (x, y) below height z that is not part of our car (rays pass through the car's own body)."""
+    for _ in range(8):
+        hit, loc, _n, _i, ob, _m = S.ray_cast(dg, Vector((x, y, z)), Vector((0, 0, -1)), distance=3.0)
+        if not hit:
+            return None
+        if ob.name not in CAR_PARTS:
+            return loc.z
+        z = loc.z - 0.001
+    return None
+
+
+lift = []
 for f in range(FIRST, LAST + 1):
     S.frame_set(f)
     bpy.context.view_layer.update()
     for o in toggled:
         vis[o.name].append(0 if o.hide_render else 1)
     m = cam.matrix_world
+    rz = ROOT.matrix_world.translation.z
+    dg = bpy.context.evaluated_depsgraph_get(); ground = -1e9
+    for w in WHEELS:
+        p = w.matrix_world.translation
+        gz = floor_below(dg, p.x, p.y, rz + 0.9)
+        if gz is not None:
+            ground = max(ground, gz)
+    lift.append(max(0.0, ground + TYRE_DROP - rz) if ground > -1e8 else 0.0)
+    rinv = ROOT.matrix_world.inverted()
     frames.append({"cam": [round(v, 5) for r in m for v in r], "lens": round(cam.data.lens, 3),
                    "car": [round(v, 5) for r in ROOT.matrix_world for v in r],
-                   "bar": [round(v, 5) for r in HINGE.matrix_world for v in r]})
+                   "bar": [round(v, 5) for r in HINGE.matrix_world for v in r],
+                   "w": [[round(v, 4) for r in (rinv @ w.matrix_world) for v in r] for w in WHEELS]})
+# smooth the lift over a few frames so the car settles onto a kerb instead of jumping; then add it to the car's height
+K = 6
+for i, fr in enumerate(frames):
+    win = lift[max(0, i - K): i + K + 1]
+    dz = max(sum(win) / len(win), lift[i] * 0.85)
+    fr["car"][11] = round(fr["car"][11] + dz, 5)
+print("WEB lift cm min/max", round(min(lift) * 100, 1), round(max(lift) * 100, 1), "at frames", lift.index(max(lift)) + FIRST)
 S.frame_set(FIRST)
 # show everything that is ever visible, so it gets exported once (not saved)
 for o in toggled:
@@ -78,6 +116,7 @@ for o in S.objects:
 bpy.context.view_layer.update()
 ROOT_INV = ROOT.matrix_world.inverted()
 HINGE_INV = HINGE.matrix_world.inverted()
+WHEEL_INV = [w.matrix_world.inverted() for w in WHEELS]
 
 
 # ---------------------------------------------------------------- lighter copies for parked / traffic cars
@@ -99,6 +138,14 @@ for o in S.objects:
 # Bay 03 "SMART PARKING" panel: the lettering ran edge to edge (6.42 m text on a 6.43 m panel). Owner 2026-12-07: widen the
 # panel for real-sign margins, about 45 cm each side. Scaled in world X about the panel centre; only in this export, the .blend is untouched.
 PANEL_X, PANEL_K = 98.325, 1.14
+# One floor for the whole garage (owner 2026-12-07): the entry apron took a lighter warm concrete; garage floor and apron now share the
+# garage floor material, in a charcoal-black polished finish (set on the exported material below). Only in this export.
+FLOOR = "FC | garage power floated floor"
+for name in ("Parking floor", "Entry apron"):
+    o = bpy.data.objects.get(name)
+    if o is not None and bpy.data.materials.get(FLOOR):
+        for sl in o.material_slots:
+            sl.link = "OBJECT"; sl.material = bpy.data.materials[FLOOR]
 for name in ("Smart Parking | architectural backing", "Smart Parking | face", "Smart Parking | inset luminous rule"):
     o = bpy.data.objects.get(name)
     if o is not None:
@@ -378,7 +425,8 @@ for inst in dg.object_instances:
             horizon.extend([round(float(lo[0] + hi[0]) / 2), round(float(lo[1] + hi[1]) / 2), round(float(hi[0] - lo[0]) / 2),
                             round(float(hi[1] - lo[1]) / 2), round(float(hi[2])), m])
         continue
-    group = "car" if under(holder, ROOT) else "bar" if under(holder, HINGE) else "static"
+    wheel = next((k for k, w in enumerate(WHEELS) if under(holder, w)), None)
+    group = f"w{wheel}" if wheel is not None else "car" if under(holder, ROOT) else "bar" if under(holder, HINGE) else "static"
     tog = holder.name if holder.name in vis else ""
     if src.name.startswith("Barrier gate arm"):
         pts = [mw @ Vector(c) for c in o.bound_box]
@@ -388,7 +436,7 @@ for inst in dg.object_instances:
             gi = box_geometry(lo[0] + k * step, lo[0] + (k + 1) * step, lo[1], hi[1], lo[2], hi[2], red if k % 2 else white)
             put(gi, group, tog, (HINGE_INV if group == "bar" else Matrix.Identity(4)))
         continue
-    light = LOD.get(src.data.name) if group != "car" and src.type == "MESH" and not GARAGE(mw.translation) else None   # full car model around the garage and entry
+    light = LOD.get(src.data.name) if group != "car" and wheel is None and src.type == "MESH" and not GARAGE(mw.translation) else None   # full car model around the garage and entry
     key = (o.type, o.data.name_full, light is not None, src.name if src.modifiers or o.type != "MESH" else "",
            tuple(s.material.name if s.material else "" for s in o.material_slots))
     if key not in geom_cache:
@@ -403,7 +451,7 @@ for inst in dg.object_instances:
             limit = HEAVY
             if holder.users_collection and holder.users_collection[0].name.startswith("09 |"):
                 limit = 600
-            if count <= limit or near or group == "car" or src.name.startswith(("CB |", "FC |", "T horizon")):
+            if count <= limit or near or group == "car" or wheel is not None or src.name.startswith(("CB |", "FC |", "T horizon")):
                 slots = [s.material for s in o.material_slots] or list(me.materials)
                 parts = mesh_parts(me, slots)
         o.to_mesh_clear()
@@ -412,7 +460,7 @@ for inst in dg.object_instances:
     if not parts:
         continue
     tri_total += count
-    rel = ROOT_INV @ mw if group == "car" else HINGE_INV @ mw if group == "bar" else mw
+    rel = ROOT_INV @ mw if group == "car" else HINGE_INV @ mw if group == "bar" else WHEEL_INV[wheel] @ mw if wheel is not None else mw
     for gi in parts:
         put(gi, group, tog, rel)
 
@@ -439,6 +487,9 @@ def write(name, data):
 
 geo_gz = write("geo.bin.gz", gzip.compress(bytes(blob), 9))
 inst_gz = write("inst.bin.gz", gzip.compress(bytes(inst_blob), 9))
+for d in materials:
+    if d["name"] == FLOOR:
+        d["c"], d["r"] = [0.042, 0.042, 0.045], 0.42
 doc = json.dumps({"materials": materials, "geoms": geoms, "instances": inst, "horizon": horizon, "palms": palms, "frames": frames, "vis": vis, "labels": labels,
                   "sun": {"dir": sun_dir, "color": sun_col}, "fps": S.render.fps}, separators=(",", ":")).encode()
 json_gz = write("car.json.gz", gzip.compress(doc, 9))

@@ -39,6 +39,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         data.materials.push(...d.materials);
         data.geoms.push(...d.geoms.map((g: any) => ({ ...g, mat: g.mat + nMat, s: g.s + base })));
         data.instances.push(...d.instances.map((it: any) => ({ ...it, g: it.g + nGeom })));
+        // pieces that switch on inside a later scene (e.g. Scene 08's charging cable) are hidden through everything before it
+        for (const k of Object.keys(d.vis)) if (!(k in data.vis)) data.vis[k] = new Array(from).fill(0);
         for (const [k, v] of Object.entries(data.vis) as [string, number[]][]) data.vis[k] = v.concat(d.vis[k] ?? new Array(d.frames.length).fill(v[v.length - 1]));
         data.frames.push(...d.frames);
         segments.push({ id: L.id, from, to: data.frames.length - 1 });
@@ -303,6 +305,11 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     for (const key of ['car', 'bar']) {
         groups[key].matrixAutoUpdate = false;
         world.add(groups[key]);
+    }
+    // our car's four wheels (roll + steering), placed relative to the car in every frame (frames[i].w)
+    const WHEELS = (data.frames[0].w ?? []).length;
+    for (let k = 0; k < WHEELS; k++) {
+        const w = new THREE.Group(); w.matrixAutoUpdate = false; groups[`w${k}`] = w; groups.car.add(w);
     }
     const toggled: [THREE.Object3D, number[]][] = [];
     /** Overview labels: the text is drawn by the page (sharp, in the site's font); the 3D text and its dark chip are not drawn. */
@@ -652,6 +659,14 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             groups[key].matrixWorldNeedsUpdate = true;
             if (key === 'car')
                 carPos.copy(out.p).applyMatrix4(Z_UP);
+        }
+        for (let k = 0; k < WHEELS; k++) {
+            const fw = f.w?.[k] ?? g.w?.[k], gw = g.w?.[k] ?? fw;
+            if (!fw) continue;
+            ma.fromArray(fw).transpose(); ma.decompose(a.p, a.q, a.s);
+            ma.fromArray(gw).transpose(); ma.decompose(b.p, b.q, b.s);
+            groups[`w${k}`].matrix.compose(a.p.lerp(b.p, t), a.q.slerp(b.q, t), a.s.lerp(b.s, t));
+            groups[`w${k}`].matrixWorldNeedsUpdate = true;
         }
         blend('cam', out, Z_UP);
         camera.position.copy(out.p);
