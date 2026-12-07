@@ -70,3 +70,15 @@ export const SCENE10 = {
 };
 export const SCENE10_EYEBROW: Record<Lang, string> = { en: '10 — ON-STREET', ar: '١٠ — المواقف على الشارع' };
 export const SCENE10_NUM: Record<Lang, string> = { en: '10', ar: '١٠' };
+
+/** Scene 11 Steam wash (plan s08, batch B): our car pulls out of street bay 10, drives round to a new open steam-wash lot north of the garage and
+ *  stops under the canopy; steam sweeps from the front of the car to the rear and the status post turns READY → STEAMING → DONE. No attendant
+ *  (as Scene 09: the system is shown). Text from the reference. Driven by storyProgress('wash'). Arabic drafted for review. */
+export const SCENE11 = {
+  at: [0.04, 0.12, 1.2, 1.3] as [number, number, number, number],
+  subAt: [0.7, 0.77] as [number, number],   // once the steam starts (film 2603 of 2262–2749)
+  en: { head: 'Steam. Not water.', sub: 'A premium amenity inside the journey.' },
+  ar: { head: 'بخار. لا ماء.', sub: 'خدمة متميّزة ضمن الرحلة.' },
+};
+export const SCENE11_EYEBROW: Record<Lang, string> = { en: '11 — STEAM WASH', ar: '١١ — الغسيل بالبخار' };
+export const SCENE11_NUM: Record<Lang, string> = { en: '11', ar: '١١' };

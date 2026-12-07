@@ -34,6 +34,10 @@ const CAR_LABELS: Record<string, { en: string; ar: string }> = {
   'Pay meter': { en: 'Pay meter', ar: 'عدّاد الدفع' },
   'Street guidance': { en: 'Guidance', ar: 'لوحة الإرشاد' },
   'EV on-street': { en: 'EV · On-street', ar: 'شحن على الشارع' },
+  // Scene 11 Steam wash (Arabic drafted, awaits owner/PM review)
+  'Steam bay': { en: 'Steam wash', ar: 'الغسيل بالبخار' },
+  'Steam unit': { en: 'Steam unit', ar: 'وحدة البخار' },
+  'Wash status': { en: 'Wash status', ar: 'حالة الغسيل' },
 };
 const paid = storyProgress('paid');
 const laterProgress = (id: string) => storyProgress(id).ref.current;
@@ -126,7 +130,7 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
     const early = () => { background(); if (scene02Progress.ref.current > 0.6 || scene03Progress.ref.current > 0) void load(); };
     const onP4 = (p: number) => { q = p; dirty = true; if (p > 0) { void load(); void standIn(); } show(); };
     const offReady = readiness.subscribe(early);
-    const offLater = ['paid', 'hardware', 'ticketless', 'ev', 'valet', 'onstreet'].map(id => storyProgress(id).subscribe(() => { dirty = true; })); const offPaid = () => offLater.forEach(o => o());
+    const offLater = ['paid', 'hardware', 'ticketless', 'ev', 'valet', 'onstreet', 'wash'].map(id => storyProgress(id).subscribe(() => { dirty = true; })); const offPaid = () => offLater.forEach(o => o());
     const off1 = scene04Progress.subscribe(onP4), off2 = scene02Progress.subscribe(early), off3 = scene03Progress.subscribe(early); onP4(q); early();
     return () => { abort.abort(); delete root.dataset.carCover; offReady(); readiness.unmark('car'); offRegistry(); offFrame(); offPaid(); off1(); off2(); off3(); ro.disconnect(); canvas.removeEventListener('webglcontextlost', lost); car?.dispose(); canvas.remove(); still.remove(); stills.forEach(u => URL.revokeObjectURL(u)); };
   }, [onError]);

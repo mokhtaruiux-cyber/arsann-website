@@ -129,7 +129,7 @@ semibold = bpy.data.fonts.load(os.path.join(FONTS, "GeneralSans-Semibold.otf"), 
 medium = bpy.data.fonts.load(os.path.join(FONTS, "GeneralSans-Medium.otf"), check_existing=True)
 for o in S.objects:
     if o.type == "FONT":
-        if GARAGE(o.matrix_world.translation) or o.name.startswith(("VALET |", "S10 |")):   # Scene 09/10 lettering too (ARS-098, ARS-100)
+        if GARAGE(o.matrix_world.translation) or o.name.startswith(("VALET |", "S10 |", "S11 |")):   # Scene 09/10/11 lettering too (ARS-098, ARS-100, ARS-109)
             o.data.resolution_u = 12
             if not any(ord(ch) > 0x5FF for ch in o.data.body):        # Latin only; Arabic would take Zarid Sans
                 bold = o.data.font is not None and "bold" in o.data.font.name.lower()
@@ -616,6 +616,19 @@ for top in sorted({top_of(o) for o in sedans}, key=lambda o: o.name):
         put(glass_geo[sig], "static", next((o.name for o in parts if o.name in vis), ""), top.matrix_world); glass_n += 1
 print("WEB sedan glasshouses", glass_n, "kinds", len(glass_geo))
 
+# Our own car had no window or roof glass either (owner 2026-12-08: "car glass is transparent??"): the same kind of tinted glasshouse,
+# slightly see-through so the driver still shows, moving with the car. The page draws it from outside only (front faces), so the cockpit
+# camera inside the car looks out through it unchanged.
+if not ONLY:
+    HERO_TINT = principled("Our car | tinted glass", (0.012, 0.016, 0.02), 0.0, 0.05)
+    next(n for n in HERO_TINT.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"].default_value = 0.78
+    hero = [o for o in S.objects if o.type == "MESH" and under(o, ROOT) and o.data.name.startswith("model3") and not o.hide_render]
+    pts = glass_points(hero, ROOT) if hero else None
+    gh = glasshouse(pts) if pts is not None else None
+    if gh is not None:
+        put(add_geometry(gh[0], gh[1], material(HERO_TINT)), "car", "", Matrix.Identity(4))
+    print("WEB our car glasshouse", gh is not None, "from", len(hero), "parts")
+
 # moving traffic: the template sedan, near and far copies, in its own space (one placement each; the page makes the instances)
 if traffic is not None:
     gh = glasshouse(glass_points([TRAFFIC[0]], TRAFFIC[0]))
@@ -633,6 +646,12 @@ sun = next((o for o in S.objects if o.type == "LIGHT" and o.data.type == "SUN" a
 sun_dir = list((sun.matrix_world.to_quaternion() @ Vector((0, 0, 1)))) if sun else [0.3, -0.5, 0.8]
 sun_col = list(sun.data.color) if sun else [1, 0.95, 0.85]
 
+# steam nozzles (Scene 11, ARS-109): empties "steam jet | …" / "steam vent | …"; the page draws soft vapour from each point along its -Z,
+# running "reach" metres before it billows; on/off comes from the empty's hide_render keys (its vis track)
+steam = [{"name": o.name, "kind": "vent" if o.name.startswith("steam vent") else "jet", "p": [round(v, 3) for v in o.matrix_world.translation],
+          "d": [round(v, 4) for v in (o.matrix_world.to_3x3() @ Vector((0, 0, -1))).normalized()], "reach": round(float(o.get("reach", 1.0)), 3)}
+         for o in S.objects if o.type == "EMPTY" and o.name.startswith(("steam jet |", "steam vent |")) and (not ONLY or in_only(o))]
+print("WEB steam emitters", len(steam))
 # label anchors: empties named "label | <text>" (in ARS_ONLY when set); the page draws its labels at these points
 labels = [{"name": o.name.split("|", 1)[1].strip(), "p": [round(v, 3) for v in o.matrix_world.translation]}
           for o in S.objects if o.type == "EMPTY" and o.name.startswith("label |") and (not ONLY or in_only(o))]
@@ -655,7 +674,7 @@ inst_gz = write("inst.bin.gz", gzip.compress(bytes(inst_blob), 9))
 for d in materials:
     if d["name"] == FLOOR:
         d["c"], d["r"] = [0.042, 0.042, 0.045], 0.42
-doc = json.dumps({**({"traffic": traffic} if traffic else {}), "materials": materials, "geoms": geoms, "instances": inst, "horizon": horizon, "palms": palms, "frames": frames, "vis": vis, "labels": labels,
+doc = json.dumps({**({"traffic": traffic} if traffic else {}), "materials": materials, "geoms": geoms, "instances": inst, "horizon": horizon, "palms": palms, "frames": frames, "vis": vis, "labels": labels, **({"steam": steam} if steam else {}),
                   "sun": {"dir": sun_dir, "color": sun_col}, "fps": S.render.fps}, separators=(",", ":")).encode()
 json_gz = write("car.json.gz", gzip.compress(doc, 9))
 tex = {f: os.path.getsize(os.path.join(TEX, f)) for f in os.listdir(TEX)}

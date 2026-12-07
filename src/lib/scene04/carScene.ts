@@ -6,6 +6,7 @@ import { carAudio } from './carAudio';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { carFiles, LATER_SCENES } from './carFiles';
+import { createSteam } from './steam';
 import { decodeStageAsync, type Decoded } from './unpack';
 import { STORY } from '@/lib/story/scenes';
 import { createTrails, type TrailPath } from './lightTrails';
@@ -31,6 +32,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const carFrames = data.frames.length;
     const laterStages: [number, ArrayBuffer][] = [];
     data.points = [] as { name: string; p: number[]; from: number; near: number }[];
+    const steamPts: { name: string; kind: 'jet' | 'vent'; p: number[]; d: number[]; reach: number }[] = [...(data.steam ?? [])];   // ARS-109
     const segments: { id: string; from: number; to: number }[] = [];   // film frames of each later scene
     for (const L of LATER_SCENES) {
         if (!STORY.find(s => s.id === L.id)?.live) continue;
@@ -48,6 +50,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         await breathe();
         segments.push({ id: L.id, from, to: data.frames.length - 1 });
         data.points.push(...(d.labels ?? []).map((l: any) => ({ ...l, from, near: L.near ?? 16 })));
+        steamPts.push(...(d.steam ?? []));
         for (const st of [1, 2, 3]) laterStages.push([st + base, await unzip(`s${st}.bin.gz`)]);
     }
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -245,6 +248,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             m.opacity = Math.max(d.a, 0.14);
             m.depthWrite = false;
         }
+        if (d.name === 'Our car | tinted glass') m.side = THREE.FrontSide;   // ARS-109: seen from outside only; the cockpit camera looks out through it
         return m;
     });
     // the overview labels and arcs are overlay graphics: flat colour, no lighting or haze
@@ -735,7 +739,10 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     };
     const resize = (w: number, h: number) => { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
     const buffer = new THREE.Vector2();
-    let trailsLive = false;
+    let trailsLive = false, steamLive = false;
+    // steam of the wash scene (ARS-109): drawn from the exported nozzle points, on/off from their vis tracks
+    const steam = steamPts.length ? createSteam(steamPts.map(e => ({ ...e, vis: data.vis[e.name] ?? [] }))) : null;
+    if (steam) world.add(steam.group);
     const makeTrails = () => {
         const park = markers.get('CAR PARK');
         if (trails || !park || arcs.size < 4 || markers.size < 5) return;
@@ -792,10 +799,11 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         carAudio.frame = frame; carAudio.speed = speeds[Math.min(last, Math.max(0, Math.round(frame)))] ?? 0; carAudio.gap = camera.position.distanceTo(carPos); carAudio.height = camera.position.y; carAudio.garage = inGarage(frame) ? 1 : 0; carAudio.ready = true;
         renderer.getDrawingBufferSize(buffer);
         trailsLive = trails ? trails.update(frame, time, buffer.x, buffer.y, renderer.getPixelRatio()) : false;
+        steamLive = steam ? steam.update(frame, time, buffer.y, camera.fov) : false;
         renderer.render(scene, camera);
     };
     /** true while light trails or the boulevard traffic are on screen: they move on their own, so the page keeps drawing */
-    const animating = () => trailsLive || trafficLive;
+    const animating = () => trailsLive || trafficLive || steamLive;
     const tBuilt = performance.now();
     resize(canvas.clientWidth || 1280, canvas.clientHeight || 720);
     apply(0);
@@ -872,7 +880,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         geometries.forEach(g => g.dispose());
         materials.forEach(m => m.dispose());
         textures.forEach(t => t.dispose());
-        skyTex.dispose(); groundMap.dispose(); trails?.dispose(); mirrorRoad?.dispose(); mirrorGarage?.dispose();
+        skyTex.dispose(); groundMap.dispose(); trails?.dispose(); steam?.dispose(); mirrorRoad?.dispose(); mirrorGarage?.dispose();
         env.dispose();
         sun.shadow.map?.dispose();
         renderer.dispose();
