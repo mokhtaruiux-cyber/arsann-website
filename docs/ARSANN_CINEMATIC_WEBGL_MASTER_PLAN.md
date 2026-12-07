@@ -1232,3 +1232,40 @@ Full text: `docs/reports/SCENES_5_TO_15_PLAN_AND_21_DEC_SCHEDULE_2026-12-06.md`.
 - game-style performance techniques that keep quality: precomputed visibility per camera segment, streaming and unloading, baked lighting, KTX2, mesh compression, instancing, shader pre-compile, and per-scene budgets.
 
 Owner decision 2026-12-06: the new scenes follow the existing Blender → preview video → export → web pipeline (§27 route); no hand-written scene geometry.
+
+## 29. Release plan: one scene a day (2026-12-08, owner decision)
+
+**Owner decision (2026-12-08).** Push one scene a day, and slow the release pace to keep to the project contract.
+
+**Where things stand.**
+- `main` (production, GitHub Pages) is at ARS-076 and shows scenes 1–4: Earth, landing, horse walk and car.
+- Scenes 5–11 are built and committed locally on `services/2026-12-07-batch-a` (ARS-077…114), which stays the working branch.
+- The release branch is `release/daily-scenes`. It is cut from that branch, so it carries every fix. All scenes after the one released that day are switched off: `live: false` in `src/lib/story/scenes.ts`, and their `public/models/sceneNN/` folders are left out. A switched-off scene takes no scroll length, downloads nothing and shows no text. This was checked on the page: it ends on the last live scene, the counter reads that scene's number, no file of a later scene is requested, and the console is clean.
+
+**Schedule.** Each day needs the owner's "push" in chat. Nothing goes to `main` without it.
+
+| Day | Scene | Also in that push |
+|---|---|---|
+| 1 | 05 Paid parking | All performance work since `main`, measured in `docs/audit/2026-12-08/README.md`. Earth without stalls while the car loads (ARS-102/103). Phone hand-off and garage upload fixes (ARS-095). Car scene start (ARS-111/112/113). Street cars with real glass, paints and moving traffic (ARS-104…107). Our car's tinted glass (ARS-109). The gentler car flights (ARS-081). Scenes 1–4 keep their numbers. |
+| 2 | 06 The hardware of arrival | |
+| 3 | 07 No ticket. No stop. | |
+| 4 | 08 EV charging | |
+| 5 | 09 Valet | |
+| 6 | 10 On-street parking | |
+| 7 | 11 Steam wash | Arabic copy needs the owner's review first. |
+
+**How to release day N** (scene folder `sceneNN`, story id `<id>`):
+
+```
+git switch release/daily-scenes
+git checkout services/2026-12-07-batch-a -- public/models/sceneNN
+# set live: true for <id> in src/lib/story/scenes.ts
+npx tsc --noEmit -p . && NEXT_DIST_DIR=.next-bench EXPORT=1 npx next build && git checkout tsconfig.json
+# check the page ends on scene NN, then commit "Release day N: Scene NN <title>"
+# only after the owner says push:  git push origin release/daily-scenes:main
+node scripts/verify-deploy.mjs
+```
+
+A fix made later on the working branch reaches the release branch by cherry-pick (`git cherry-pick <sha>`). Scenes 12–17 (batches C and D) follow the same path once they are built and approved.
+
+**What the day-1 bundle still contains.** The JavaScript bundle still holds the copy (headings, labels) of scenes 6–11. Nothing on the page shows it, but it can be read in the source. Stripping it would mean re-adding code every day, so it stays unless the owner wants it out.
