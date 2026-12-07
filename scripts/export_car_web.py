@@ -123,12 +123,13 @@ WHEEL_INV = [w.matrix_world.inverted() for w in WHEELS]
 # Garage and entry (the services scenes' area): text in the site's typeface (General Sans, public/fonts) and smooth curves;
 # everywhere else text keeps 2 curve steps (owner 2026-12-07: garage markings looked faceted, e.g. an octagonal "O").
 GARAGE = lambda p: 60 < p.x < 135 and -80 < p.y < 20
+STREET10 = lambda p: 38 < p.x < 60 and 0 < p.y < 66      # Scene 10's street bays (ARS-100): cars seen at eye level keep a mid-detail model
 FONTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "public", "fonts")
 semibold = bpy.data.fonts.load(os.path.join(FONTS, "GeneralSans-Semibold.otf"), check_existing=True)
 medium = bpy.data.fonts.load(os.path.join(FONTS, "GeneralSans-Medium.otf"), check_existing=True)
 for o in S.objects:
     if o.type == "FONT":
-        if GARAGE(o.matrix_world.translation) or o.name.startswith("VALET |"):   # Scene 09's hotel lettering too (ARS-098)
+        if GARAGE(o.matrix_world.translation) or o.name.startswith(("VALET |", "S10 |")):   # Scene 09/10 lettering too (ARS-098, ARS-100)
             o.data.resolution_u = 12
             if not any(ord(ch) > 0x5FF for ch in o.data.body):        # Latin only; Arabic would take Zarid Sans
                 bold = o.data.font is not None and "bold" in o.data.font.name.lower()
@@ -150,7 +151,7 @@ for name in ("Smart Parking | architectural backing", "Smart Parking | face", "S
     o = bpy.data.objects.get(name)
     if o is not None:
         o.matrix_world = Matrix.Translation((PANEL_X, 0, 0)) @ Matrix.Diagonal((PANEL_K, 1, 1, 1)) @ Matrix.Translation((-PANEL_X, 0, 0)) @ o.matrix_world
-LOD = {}
+LOD, LOD_MID = {}, {}
 parked = {o.data for o in bpy.data.objects if o.type == "MESH" and o.data.name.startswith("model3") and not under(o, ROOT)}
 for me in parked:
     me.calc_loop_triangles()
@@ -160,6 +161,8 @@ for me in parked:
     tmp = bpy.data.objects.new("lod tmp", me); S.collection.objects.link(tmp)
     md = tmp.modifiers.new("d", "DECIMATE"); md.ratio = max(0.1, 300 / n) if n < 3000 else 0.1
     LOD[me.name] = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    md.ratio = 0.3 if n >= 3000 else min(1.0, 3 * md.ratio)
+    LOD_MID[me.name] = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
     bpy.data.objects.remove(tmp)
 bpy.context.view_layer.update()
 
@@ -436,8 +439,8 @@ for inst in dg.object_instances:
             gi = box_geometry(lo[0] + k * step, lo[0] + (k + 1) * step, lo[1], hi[1], lo[2], hi[2], red if k % 2 else white)
             put(gi, group, tog, (HINGE_INV if group == "bar" else Matrix.Identity(4)))
         continue
-    light = LOD.get(src.data.name) if group != "car" and wheel is None and src.type == "MESH" and not GARAGE(mw.translation) else None   # full car model around the garage and entry
-    key = (o.type, o.data.name_full, light is not None, src.name if src.modifiers or o.type != "MESH" else "",
+    light = (LOD_MID if STREET10(mw.translation) else LOD).get(src.data.name) if group != "car" and wheel is None and src.type == "MESH" and not GARAGE(mw.translation) else None   # full car model around the garage and entry, mid-detail on Scene 10's street
+    key = (o.type, o.data.name_full, light.name if light is not None else "", src.name if src.modifiers or o.type != "MESH" else "",
            tuple(s.material.name if s.material else "" for s in o.material_slots))
     if key not in geom_cache:
         me = light if light is not None else o.to_mesh()
@@ -448,6 +451,7 @@ for inst in dg.object_instances:
             near = 60 < mw.translation.x < 135 and -80 < mw.translation.y < 20
             p = mw @ (sum((Vector(c) for c in o.bound_box), Vector()) / 8)
             near = near or (60 < p.x < 135 and -80 < p.y < 20)
+            near = near or STREET10(mw.translation)                     # Scene 10's street bays (ARS-100)
             limit = HEAVY
             if holder.users_collection and holder.users_collection[0].name.startswith("09 |"):
                 limit = 600

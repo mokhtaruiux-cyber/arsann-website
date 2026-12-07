@@ -58,3 +58,15 @@ export const SCENE9 = {
 };
 export const SCENE9_EYEBROW: Record<Lang, string> = { en: '09 — VALET', ar: '٠٩ — خدمة صفّ السيارات' };
 export const SCENE9_NUM: Record<Lang, string> = { en: '09', ar: '٠٩' };
+
+/** Scene 10 On-street (plan s06, batch B): on the side street our car drove up in Scene 09 — 60° bays with in-ground sensors (red/green), pay meters,
+ *  a guidance sign, two on-street EV bays (one charging). Our car stays at the valet. Film frames 1745–1984; the camera is down on the street from
+ *  ≈ 0.53 and glides along the bays. Driven by storyProgress('onstreet'). Arabic drafted for review. */
+export const SCENE10 = {
+  at: [0.04, 0.12, 1.2, 1.3] as [number, number, number, number],
+  listAt: [0.58, 0.68] as [number, number],   // as our car drives down past the bays
+  en: { head: 'One street. One system.', services: ['Meters', 'Sensors', 'Payment', 'Guidance', 'On-street EV charging'] },
+  ar: { head: 'شارع واحد. نظام واحد.', services: ['العدّادات', 'الحسّاسات', 'الدفع', 'الإرشاد', 'شحن المركبات على الشارع'] },
+};
+export const SCENE10_EYEBROW: Record<Lang, string> = { en: '10 — ON-STREET', ar: '١٠ — المواقف على الشارع' };
+export const SCENE10_NUM: Record<Lang, string> = { en: '10', ar: '١٠' };

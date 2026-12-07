@@ -26,7 +26,7 @@ export const STORY: readonly StoryScene[] = [
   { id: 'ticketless', slug: 'ticketless', title: { en: 'No ticket. No stop.' }, vh: 400, live: true, batch: 'A' },
   { id: 'ev', slug: 'ev-charging', title: { en: 'EV charging' }, vh: 400, live: true, batch: 'A' },
   { id: 'valet', slug: 'valet', title: { en: 'Valet' }, vh: 900, live: true, batch: 'B' },
-  { id: 'onstreet', slug: 'on-street', title: { en: 'On-street parking' }, vh: 300, live: false, batch: 'B' },
+  { id: 'onstreet', slug: 'on-street', title: { en: 'On-street parking' }, vh: 850, live: true, batch: 'B' },
   { id: 'wash', slug: 'steam-wash', title: { en: 'Steam wash' }, vh: 300, live: false, batch: 'B' },
   { id: 'digital', slug: 'operating-system', title: { en: 'One operating system' }, vh: 400, live: false, batch: 'C' },
   { id: 'app', slug: 'app', title: { en: 'Find. Enter. Pay. Request. Charge.' }, vh: 350, live: false, batch: 'C' },

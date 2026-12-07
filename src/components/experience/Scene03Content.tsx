@@ -3,9 +3,9 @@ import { useEffect, useRef } from 'react';
 import { DICT, type Lang } from '@/content/scene01';
 import { SCENE3_EYEBROW, SCENE3_NUM, SCENE3_SHOTS, SCENE4_EYEBROW, SCENE4_NUM } from '@/content/scene03';
 import { scene03Progress, scene04Progress, storyProgress } from '@/lib/scene01/progress';
-import { SCENE5, SCENE5_EYEBROW, SCENE5_NUM, SCENE6, SCENE6_EYEBROW, SCENE6_NUM, SCENE7, SCENE7_EYEBROW, SCENE7_NUM, SCENE8, SCENE8_EYEBROW, SCENE8_NUM, SCENE9, SCENE9_EYEBROW, SCENE9_NUM } from '@/content/scene05';
+import { SCENE5, SCENE5_EYEBROW, SCENE5_NUM, SCENE6, SCENE6_EYEBROW, SCENE6_NUM, SCENE7, SCENE7_EYEBROW, SCENE7_NUM, SCENE8, SCENE8_EYEBROW, SCENE8_NUM, SCENE9, SCENE9_EYEBROW, SCENE9_NUM, SCENE10, SCENE10_EYEBROW, SCENE10_NUM } from '@/content/scene05';
 
-const paid = storyProgress('paid'), hardware = storyProgress('hardware'), ticketless = storyProgress('ticketless'), ev = storyProgress('ev'), valet = storyProgress('valet');
+const paid = storyProgress('paid'), hardware = storyProgress('hardware'), ticketless = storyProgress('ticketless'), ev = storyProgress('ev'), valet = storyProgress('valet'), onstreet = storyProgress('onstreet');
 import { Scene04, useCarMode } from './Scene04';
 import { RiseWords, riseController } from '@/lib/text/rise';
 
@@ -27,6 +27,7 @@ export function Scene03Content({ lang }: { lang: Lang }) {
     const s7 = el.querySelector<HTMLElement>('[data-shot7]'), steps7 = el.querySelector<HTMLElement>('[data-steps7]'), head7 = s7 ? riseController(s7, 'all') : null; let in7 = false;
     const s8 = el.querySelector<HTMLElement>('[data-shot8]'), list8 = el.querySelector<HTMLElement>('[data-list8]'), head8 = s8 ? riseController(s8, 'all') : null; let in8 = false;
     const s9 = el.querySelector<HTMLElement>('[data-shot9]'), steps9 = el.querySelector<HTMLElement>('[data-steps9]'), head9 = s9 ? riseController(s9, 'head') : null, sub9 = s9?.querySelector<HTMLElement>('[data-sub9]'), subC9 = sub9 ? riseController(sub9, 'sub') : null; let in9 = false;
+    const s10 = el.querySelector<HTMLElement>('[data-shot10]'), list10 = el.querySelector<HTMLElement>('[data-list10]'), head10 = s10 ? riseController(s10, 'all') : null; let in10 = false;
     const step9 = Array.from(el.querySelectorAll<HTMLElement>('[data-step9]'));
     const step7 = Array.from(el.querySelectorAll<HTMLElement>('[data-step7]'));
     const scrim = el.querySelector<HTMLElement>('[data-scrim]'); const sun = el.querySelector<HTMLElement>('[data-sun]'); const ui = el.querySelector<HTMLElement>('[data-ui]');
@@ -45,7 +46,10 @@ export function Scene03Content({ lang }: { lang: Lang }) {
       const [a6, b6, c6, e6] = SCENE6.at, v6 = ss(a6, b6, p6) * (1 - ss(c6, e6, p6)) * (1 - ss(0, 0.04, ticketless.ref.current));
       const p7 = ticketless.ref.current, [a7, b7, c7, e7] = SCENE7.at, v7 = ss(a7, b7, p7) * (1 - ss(c7, e7, p7)) * (1 - ss(0, 0.04, ev.ref.current));
       const p8 = ev.ref.current, [a8, b8, c8, e8] = SCENE8.at, v8 = ss(a8, b8, p8) * (1 - ss(c8, e8, p8)) * (1 - ss(0, 0.04, valet.ref.current));
-      const p9 = valet.ref.current, [a9, b9, c9, e9] = SCENE9.at, v9 = ss(a9, b9, p9) * (1 - ss(c9, e9, p9));
+      const p9 = valet.ref.current, [a9, b9, c9, e9] = SCENE9.at, v9 = ss(a9, b9, p9) * (1 - ss(c9, e9, p9)) * (1 - ss(0, 0.04, onstreet.ref.current));
+      const p10 = onstreet.ref.current, [a10, b10, c10, e10] = SCENE10.at, v10 = ss(a10, b10, p10) * (1 - ss(c10, e10, p10));
+      if (s10) { s10.style.opacity = String(v10); s10.style.visibility = v10 > 0.01 ? 'visible' : 'hidden'; head10?.set(v10 > 0.01); s10.style.transform = `translate3d(0, ${((1 - ss(a10, b10, p10)) * 18).toFixed(1)}px, 0)`; textOpacity = Math.max(textOpacity, v10); }
+      if (list10) { const lo = ss(SCENE10.listAt[0], SCENE10.listAt[1], p10); list10.style.opacity = String(lo); list10.style.transform = `translate3d(0, ${((1 - lo) * 12).toFixed(1)}px, 0)`; }
       if (s9) { s9.style.opacity = String(v9); s9.style.visibility = v9 > 0.01 ? 'visible' : 'hidden'; head9?.set(v9 > 0.01); s9.style.transform = `translate3d(0, ${((1 - ss(a9, b9, p9)) * 18).toFixed(1)}px, 0)`; textOpacity = Math.max(textOpacity, v9); }
       if (sub9) { const so = ss(0.14, 0.22, p9); sub9.style.opacity = String(so); subC9?.set(so > 0.01 && v9 > 0.01); }
       if (steps9) { const so = ss(SCENE9.stepsAt[0], SCENE9.stepsAt[1], p9); steps9.style.opacity = String(so); steps9.style.transform = `translate3d(0, ${((1 - so) * 12).toFixed(1)}px, 0)`; step9.forEach((s, i) => { s.dataset.on = String(p9 >= SCENE9.step[i]); s.style.setProperty('--fill', ss(SCENE9.step[i] - 0.05, SCENE9.step[i], p9).toFixed(3)); }); }
@@ -62,13 +66,14 @@ export function Scene03Content({ lang }: { lang: Lang }) {
       if (num && (p7 > 0) !== in7) { in7 = p7 > 0; inCar = null; }
       if (num && (p8 > 0) !== in8) { in8 = p8 > 0; inCar = null; }
       if (num && (p9 > 0) !== in9) { in9 = p9 > 0; inCar = null; }
-      const car = p4 > 0; if (car !== inCar) { inCar = car; brows.forEach(b => { b.textContent = (car ? SCENE4_EYEBROW : SCENE3_EYEBROW)[lang]; }); if (num) num.textContent = (in9 ? SCENE9_NUM : in8 ? SCENE8_NUM : in7 ? SCENE7_NUM : in6 ? SCENE6_NUM : in5 ? SCENE5_NUM : car ? SCENE4_NUM : SCENE3_NUM)[lang]; }   // the car drive is scene 04
+      if (num && (p10 > 0) !== in10) { in10 = p10 > 0; inCar = null; }
+      const car = p4 > 0; if (car !== inCar) { inCar = car; brows.forEach(b => { b.textContent = (car ? SCENE4_EYEBROW : SCENE3_EYEBROW)[lang]; }); if (num) num.textContent = (in10 ? SCENE10_NUM : in9 ? SCENE9_NUM : in8 ? SCENE8_NUM : in7 ? SCENE7_NUM : in6 ? SCENE6_NUM : in5 ? SCENE5_NUM : car ? SCENE4_NUM : SCENE3_NUM)[lang]; }   // the car drive is scene 04
       el.dataset.car = p4 > 0 ? 'true' : 'false'; if (scrim) scrim.style.opacity = String(textOpacity * (0.64 - .30*ss(0,.08,p4)));
       if (sun) sun.style.opacity = String(ss(0, 0.1, p4) * (1 - ss(0.58, 0.68, p4)));   // warm midday sun over the daylight part of the drive, gone inside the garage
       let cur = 0; SCENE3_SHOTS.forEach((sh, i) => { const p = sh.scene === 3 ? p3 : p4; if (p >= sh.at[0] && (sh.scene === 3 || p4 > 0)) cur = i; }); ticks.forEach((t, i) => { t.dataset.active = String(i === cur); });
       if (ui) ui.style.opacity = String(ss(0.0, 0.08, p3));
     };
-    apply(); const o1 = scene03Progress.subscribe(apply), o2 = scene04Progress.subscribe(apply), o5 = paid.subscribe(apply), o6 = hardware.subscribe(apply), o7 = ticketless.subscribe(apply), o8 = ev.subscribe(apply), o9 = valet.subscribe(apply); return () => { o1(); o2(); o5(); o6(); o7(); o8(); o9(); head5?.kill(); head6?.kill(); head7?.kill(); head8?.kill(); head9?.kill(); subC9?.kill(); heads.forEach(h => h.kill()); subs.forEach(h => h?.kill()); };
+    apply(); const o1 = scene03Progress.subscribe(apply), o2 = scene04Progress.subscribe(apply), o5 = paid.subscribe(apply), o6 = hardware.subscribe(apply), o7 = ticketless.subscribe(apply), o8 = ev.subscribe(apply), o9 = valet.subscribe(apply), o10 = onstreet.subscribe(apply); return () => { o1(); o2(); o5(); o6(); o7(); o8(); o9(); o10(); head10?.kill(); head5?.kill(); head6?.kill(); head7?.kill(); head8?.kill(); head9?.kill(); subC9?.kill(); heads.forEach(h => h.kill()); subs.forEach(h => h?.kill()); };
   }, [lang]);
   return (
     <div ref={root} className="s03-root" data-car-mode={carMode} dir={d.dir} lang={lang} style={{ visibility: 'hidden' }}>
@@ -109,6 +114,11 @@ export function Scene03Content({ lang }: { lang: Lang }) {
         <h2 className="t-h1"><RiseWords text={SCENE9[lang].head} /></h2>
         <p className="t-body s01-body" data-sub9="" style={{ opacity: 0 }}><RiseWords text={SCENE9[lang].sub} part="sub" /></p>
         <ol data-steps9="" className="s07-steps s09-ticket" style={{ opacity: 0 }}>{SCENE9[lang].steps.map(([k, v]) => <li key={k} data-step9="" data-on="false"><span className="t-caption s07-k">{k}</span><span className="t-body s07-v">{v}</span></li>)}</ol>
+      </section>
+      <section data-shot10="" className="s03-block s05-block" style={{ opacity: 0, visibility: 'hidden' }}>
+        <p className="t-caption s01-eyebrow">{SCENE10_EYEBROW[lang]}</p>
+        <h2 className="t-h1"><RiseWords text={SCENE10[lang].head} /></h2>
+        <ul data-list10="" className="t-body s01-body s05-services" style={{ opacity: 0 }}>{SCENE10[lang].services.map(x => <li key={x}>{x}</li>)}</ul>
       </section>
       <nav data-ui className="s03-ui" aria-hidden="true"><span className="s01-progress-num" data-num="">{SCENE3_NUM[lang]}</span><div className="s03-ticks">{SCENE3_SHOTS.map(s => <i key={s.id} data-tick={s.id} data-active="false" />)}</div></nav>
     </div>
