@@ -193,6 +193,8 @@ html[dir="rtl"] .s01-block[data-zone="safe"]{ inset-inline-start:auto; left:var(
 /* Scene 02 sits on top of Scene 01 once the clouds have closed. The Scene 01 end-frame gradient (the dark left / top / bottom scrims) is carried into the start of Scene 02
    and lowered while the camera zooms in (--s2-scrim 1 -> 0 over the first 40 % of Scene 02); copy, labels and progress fade out at once (--s2-text). */
 .s02-canvas{ position:absolute; inset:0; z-index:8; opacity:0; visibility:hidden; pointer-events:none; }
+/* ARS-095: the car film fully covers the screen: the Earth and the desert/horse canvases below it are not composited (Scene04CarLive sets the flag) */
+html[data-car-cover] .s01-canvas, html[data-car-cover] .s02-canvas{ visibility:hidden !important; }
 .s01-stage[data-s2="true"] .s01-block, .s01-stage[data-s2="true"] .s01-cue, .s01-stage[data-s2="true"] .s01-labels, .s01-stage[data-s2="true"] .s01-progress{ opacity:var(--s2-text, 0) !important; }
 .s01-stage[data-s2="true"] .s01-scrim{ opacity:var(--s2-scrim, 1) !important; }
 

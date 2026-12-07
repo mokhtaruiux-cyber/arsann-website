@@ -1,5 +1,5 @@
 'use client';
-import { adaptiveDpr } from '@/lib/engine/adaptiveDpr';
+import { adaptiveDpr, isPhone } from '@/lib/engine/adaptiveDpr';
 import { readiness } from '@/lib/engine/readiness';
 /** Scene 03 from the Blender v10 work copy (one GLB: horse, man, braided leather lead with snap clip, thobe, shemagh, dunes, strand tail/mane hair; live sand tracks from Scene03SandTracks).
  *  Default heritage scene (owner approved). ?scene03=old falls back to the previous Scene03HorseCanvas.
@@ -79,7 +79,8 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
       mixer.update(0); gold = createGoldLink(g.scene, scene);
       void prewarm().then(() => { if (dead) return; ready = true; el.dataset.glbReady = 'true'; if (!standalone) readiness.mark('desert'); });
     }).catch((e: unknown) => { console.error("desert scene failed to prepare", e); });
-    const resize = () => { const w = Math.max(2, el.clientWidth), h = Math.max(2, el.clientHeight); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+    let released = false;   // ARS-095: phones give back the drawing buffers while the car covers the desert (see below)
+    const resize = () => { if (released) return; const w = Math.max(2, el.clientWidth), h = Math.max(2, el.clientHeight); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
     const ro = new ResizeObserver(resize); ro.observe(el); resize();
     const target = new THREE.Vector3();
     const back = V(0, 0, 1), right = V(1, 0, 0), up = V(0, 1, 0);
@@ -140,11 +141,18 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
     };
     // ARS-071: skip the frame when nobody can see the desert. The hide flag is set on the scene wrapper (.s02-canvas), not on el's own parent,
     // so the old check never fired and the desert rendered behind the Earth and behind the car the whole time (two full 3D scenes at once on a phone).
-    let car: HTMLElement | null = null;
+    // ARS-095: the car sets data-car-cover on <html> only while it fully covers the screen with a drawn frame (the CSS then hides this canvas).
     const unseen = () => { for (let n: HTMLElement | null = el, k = 0; n && k < 4; n = n.parentElement, k++) if (n.style.visibility === 'hidden') return true;
-      car ??= document.querySelector<HTMLElement>('.s04-car'); return !!car && car.style.visibility === 'visible' && car.style.opacity === '1'; };
+      return 'carCover' in document.documentElement.dataset; };
+    // Phones: after half a second under the car, free the canvas's colour/depth/MSAA buffers and the 2048² shadow map (~40 MB at phone size).
+    // Geometry, textures and compiled shaders stay, so coming back needs no reload: the buffers are made again in the first frame that shows the desert.
+    const phone = isPhone(); let hiddenFor = 0;
+    const release = () => { released = true; renderer.setSize(1, 1, false); sun.shadow.map?.dispose(); sun.shadow.map = null; };
     const sharp = adaptiveDpr(d => { renderer.setPixelRatio(d); resize(); }, renderer.getPixelRatio());
-    const off = scheduler.add('render', () => { const dt = Math.min(clock.getDelta(), .1); if (!ready || (!standalone && unseen())) return; mixer?.update(dt);
+    const off = scheduler.add('render', () => { const dt = Math.min(clock.getDelta(), .1);
+      if (!ready || (!standalone && unseen())) { if (ready && phone && !released && ++hiddenFor > 30) release(); return; }
+      hiddenFor = 0; if (released) { released = false; resize(); }
+      mixer?.update(dt);
       // The walk cycle plays in place; each footfall presses a print that then travels back with the ground in the sand shader. The dunes themselves never move.
       if (tracks && mixer) { tracks.update(mixer.time); desertWalk.time = mixer.time; } draw(read(), standalone ? 1 : Math.min(1, Math.max(0, diveProgressRef.current ?? 0))); sharp.frame(); }, 21, 'desert-blender');
     return () => { dead = true; off(); ro.disconnect(); deck?.dispose(); plants?.dispose(); delete el.dataset.glbReady; if (!standalone) readiness.unmark('desert'); depthProxies.forEach(d => d.dispose()); renderer.dispose(); scene.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach(x => x?.dispose()); }); renderer.domElement.remove(); };

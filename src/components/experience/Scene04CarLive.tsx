@@ -55,7 +55,12 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
         if (!car && wanted === at) { still.src = stills.get(at)!; still.style.display = 'block'; show(); }
       } catch { wanted = -1; /* no picture: the desert stays until the scene is ready */ }
     };
-    const show = () => { vis = ss(0, HANDOFF, q); const on = (car || still.src) && vis > 0; el.style.opacity = String(on ? vis : 0); el.style.visibility = on ? 'visible' : 'hidden'; };
+    // ARS-095: while the car fully covers the screen, the desert and the Earth below it are hidden (data-car-cover on <html>), so a phone
+    // composites one canvas instead of three, and a car frame that is ever missing shows nothing instead of the horse scene underneath.
+    const root = document.documentElement;
+    const show = () => { vis = ss(0, HANDOFF, q); const on = (car || still.src) && vis > 0; el.style.opacity = String(on ? vis : 0); el.style.visibility = on ? 'visible' : 'hidden';
+      const cover = on && vis >= 1 && (!!car || (still.style.display === 'block' && still.complete));
+      if (cover !== ('carCover' in root.dataset)) { if (cover) root.dataset.carCover = ''; else delete root.dataset.carCover; } };
     /** car film 0 … frames-1; Scene 05 continues from the car's last frame through the frames appended after it */
     const frame = () => {
       if (!car) return 0;
@@ -80,10 +85,16 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
       }
     };
     let sharp: ReturnType<typeof adaptiveDpr> | null = null;   // ARS-072: phones lower sharpness (not detail) if the city cannot hold ~45 fps
-    const draw = () => { if (!car || vis <= 0 || !(dirty || car.animating())) return; dirty = false; car.render(frame(), scheduler.ambient()); placeLabels(); scheduler.markRender('car');
-      sharp ??= adaptiveDpr(d => { if (!car) return; car.renderer.setPixelRatio(d); car.resize(el.clientWidth, el.clientHeight); dirty = true; }, car.renderer.getPixelRatio(), 1); sharp.frame(); };
+    // A canvas is cleared whenever its size changes. Draw again in the same task, so the cleared buffer is never what the screen shows
+    // (phones resize on every address-bar move, and adaptiveDpr changes the pixel ratio right after a render).
+    const redraw = () => { if (car && vis > 0) { car.render(frame(), scheduler.ambient()); placeLabels(); } else dirty = true; };
+    let warming = true;   // ARS-095: upload the scene to the GPU a little per frame before and while it plays (carScene warmStep)
+    const draw = () => {
+      if (car && warming) { warming = !car.warmStep(); if (vis > 0) dirty = true; }   // a warm step touches the canvas: draw the real frame after it
+      if (!car || vis <= 0 || !(dirty || car.animating())) return; dirty = false; car.render(frame(), scheduler.ambient()); placeLabels(); scheduler.markRender('car');
+      sharp ??= adaptiveDpr(d => { if (!car) return; car.renderer.setPixelRatio(d); car.resize(el.clientWidth, el.clientHeight); redraw(); }, car.renderer.getPixelRatio(), 1); sharp.frame(); };
     const offFrame = scheduler.add('render', draw, 30, 'car');
-    const ro = new ResizeObserver(() => { car?.resize(el.clientWidth, el.clientHeight); dirty = true; }); ro.observe(el);
+    const ro = new ResizeObserver(() => { if (!car) return; car.resize(el.clientWidth, el.clientHeight); redraw(); }); ro.observe(el);
     const offRegistry = registry.register({ id: 'car', label: 'Car drive (live three.js)', info: () => car ? { frame: +frame().toFixed(1), drawCalls: car.renderer.info.render.calls, triangles: car.renderer.info.render.triangles, geometries: car.renderer.info.memory.geometries, textures: car.renderer.info.memory.textures, ...car.timings } : { loading: started } });
     const lost = (e: Event) => { e.preventDefault(); if (!abort.signal.aborted) onError(); };
     canvas.addEventListener('webglcontextlost', lost);
@@ -105,7 +116,7 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
     const offReady = readiness.subscribe(early);
     const offLater = ['paid', 'hardware', 'ticketless', 'ev'].map(id => storyProgress(id).subscribe(() => { dirty = true; })); const offPaid = () => offLater.forEach(o => o());
     const off1 = scene04Progress.subscribe(onP4), off2 = scene02Progress.subscribe(early), off3 = scene03Progress.subscribe(early); onP4(q); early();
-    return () => { abort.abort(); offReady(); readiness.unmark('car'); offRegistry(); offFrame(); offPaid(); off1(); off2(); off3(); ro.disconnect(); canvas.removeEventListener('webglcontextlost', lost); car?.dispose(); canvas.remove(); still.remove(); stills.forEach(u => URL.revokeObjectURL(u)); };
+    return () => { abort.abort(); delete root.dataset.carCover; offReady(); readiness.unmark('car'); offRegistry(); offFrame(); offPaid(); off1(); off2(); off3(); ro.disconnect(); canvas.removeEventListener('webglcontextlost', lost); car?.dispose(); canvas.remove(); still.remove(); stills.forEach(u => URL.revokeObjectURL(u)); };
   }, [onError]);
   return (
     <div ref={box} className="s04-car" aria-hidden="true" style={{ opacity: 0, visibility: 'hidden' }}>

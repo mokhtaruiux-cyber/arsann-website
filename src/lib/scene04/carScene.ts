@@ -790,6 +790,32 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             onStage?.(4);
         }
     })();
+    // ---- GPU warm-up (ARS-095). three uploads a mesh's buffers and a texture the first time the camera draws them, so the first car frame
+    // after the desert paid for ~600 geometries at once (about 1 s on an M2, several seconds on a phone) and the garage for ~100 more as the
+    // car passed the barrier. warmStep() uploads a few meshes per call through a 1-pixel scissor, on a layer only a warm-up camera sees,
+    // while the car canvas is still hidden; nothing about the look changes, the work just moves out of the film's frames.
+    const WARM = 31, warmed = new WeakSet<THREE.Object3D>(), warmCam = camera.clone(), texQueue = [groundMap, ...textures];
+    warmCam.layers.set(WARM);
+    scene.traverse(o => { if ((o as THREE.Light).isLight) o.layers.enable(WARM); });   // same lights, so the same shader programs
+    const warmStep = (perCall = 48) => {
+        for (let k = 0; k < 4 && texQueue.length; k++) renderer.initTexture(texQueue.shift()!);
+        const chunk: THREE.Mesh[] = [];
+        scene.traverse(o => { if (chunk.length < perCall && (o as THREE.Mesh).isMesh && !warmed.has(o)) chunk.push(o as THREE.Mesh); });
+        if (!chunk.length) return !texQueue.length;
+        const saved = chunk.map(m => [m.visible, m.frustumCulled] as const);
+        const hidden: THREE.Object3D[] = [];   // a hidden parent (e.g. a later scene's group) would hide the chunk too
+        for (const m of chunk) { warmed.add(m); m.layers.enable(WARM); m.visible = true; m.frustumCulled = false;
+            for (let p = m.parent; p; p = p.parent) if (!p.visible) { hidden.push(p); p.visible = true; } }
+        const shadows = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
+        renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1);
+        try { renderer.render(scene, warmCam); }
+        finally {
+            renderer.setScissorTest(false); renderer.shadowMap.autoUpdate = shadows;
+            chunk.forEach((m, i) => { m.layers.disable(WARM); [m.visible, m.frustumCulled] = saved[i]; });
+            hidden.forEach(p => { p.visible = false; });
+        }
+        return false;
+    };
     const dispose = () => {
         scene.traverse(o => { if (o instanceof THREE.InstancedMesh)
             o.dispose(); });
@@ -802,5 +828,5 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         renderer.dispose();
         renderer.forceContextLoss();
     };
-    return { renderer, scene, camera, render, animating, resize, labels, dispose, frames: carFrames, total: data.frames.length, segments, timings, complete };
+    return { renderer, scene, camera, render, animating, resize, labels, dispose, warmStep, frames: carFrames, total: data.frames.length, segments, timings, complete };
 }
