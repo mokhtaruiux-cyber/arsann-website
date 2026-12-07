@@ -629,6 +629,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const mirrors: THREE.MeshBasicMaterial[] = [];
     let mirrorRoad: THREE.WebGLCubeRenderTarget | null = null, mirrorGarage: THREE.WebGLCubeRenderTarget | null = null;
     const GARAGE_FROM = 172;   // the car passes the barrier
+    const GARAGE_UNTIL = 1262;   // film index: Scene 09's drive takes the car out of the portal (ARS-099)
+    const inGarage = (frame: number) => frame >= GARAGE_FROM && frame < GARAGE_UNTIL;
     const last = data.frames.length - 1;
     const a = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() }, b = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() };
     const carPos = new THREE.Vector3(), ma = new THREE.Matrix4();
@@ -691,7 +693,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             c.near.forEach(m => m.visible = close); c.farOnes.forEach(m => m.visible = !close);
         }
         neonAt(frame);
-        if (mirrorRoad && mirrorGarage) { const env = frame >= GARAGE_FROM ? mirrorGarage.texture : mirrorRoad.texture; for (const m of mirrors) if (m.envMap !== env) m.envMap = env; }   // same kind of texture: no shader rebuild
+        if (mirrorRoad && mirrorGarage) { const env = inGarage(frame) ? mirrorGarage.texture : mirrorRoad.texture; for (const m of mirrors) if (m.envMap !== env) m.envMap = env; }   // same kind of texture: no shader rebuild
         sun.target.position.copy(carPos);
         sun.position.copy(carPos).addScaledVector(sunDir, 30);
     };
@@ -742,7 +744,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     };
     const render = (frame: number, time = performance.now() / 1000) => {
         lastFrame = frame; apply(frame); makeTrails();
-        carAudio.frame = frame; carAudio.speed = speeds[Math.min(last, Math.max(0, Math.round(frame)))] ?? 0; carAudio.gap = camera.position.distanceTo(carPos); carAudio.height = camera.position.y; carAudio.garage = frame >= GARAGE_FROM ? 1 : 0; carAudio.ready = true;
+        carAudio.frame = frame; carAudio.speed = speeds[Math.min(last, Math.max(0, Math.round(frame)))] ?? 0; carAudio.gap = camera.position.distanceTo(carPos); carAudio.height = camera.position.y; carAudio.garage = inGarage(frame) ? 1 : 0; carAudio.ready = true;
         renderer.getDrawingBufferSize(buffer);
         trailsLive = trails ? trails.update(frame, time, buffer.x, buffer.y, renderer.getPixelRatio()) : false;
         renderer.render(scene, camera);

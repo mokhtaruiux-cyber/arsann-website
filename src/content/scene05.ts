@@ -45,13 +45,14 @@ export const SCENE8 = {
 export const SCENE8_EYEBROW: Record<Lang, string> = { en: '08 — EV CHARGING', ar: '٠٨ — شحن المركبات الكهربائية' };
 export const SCENE8_NUM: Record<Lang, string> = { en: '08', ar: '٠٨' };
 
-/** Scene 09 Valet (plan §1, batch B): our car flies over from the garage to the CB Hotel canopy, rolls to the valet podium (film frames 1201–1440,
- *  the car stops at 1398 ≈ progress 0.82). No valet person: the system shows itself as a digital ticket. `step` = Scene 09 progress at which each
- *  ticket state lights. Driven by storyProgress('valet'). Arabic drafted for review. */
+/** Scene 09 Valet (plan §1, batch B): our car unplugs, drives out of the garage and up a new side street to the CB Hotel canopy while the camera
+ *  rises over the city, then comes down to eye level as it rolls to the valet podium (film frames 1201–1744: turns into the hotel lane at 1605 ≈ 0.75,
+ *  stops at 1680 ≈ 0.88). No valet person: the system shows itself as a digital ticket. `step` = Scene 09 progress at which each ticket state lights.
+ *  Driven by storyProgress('valet'). Arabic drafted for review. */
 export const SCENE9 = {
   at: [0.04, 0.12, 1.2, 1.3] as [number, number, number, number],
-  stepsAt: [0.5, 0.58] as [number, number],
-  step: [0.62, 0.84, 0.94],
+  stepsAt: [0.72, 0.78] as [number, number],
+  step: [0.80, 0.90, 0.96],
   en: { head: 'Hospitality, engineered.', sub: 'Registered, parked, returned — every step an event.', steps: [['Registered', 'RUH 4821 · podium 01'], ['Parked', 'keys in cabinet · bay B2'], ['Returned', 'on request · 4 min']] as [string, string][] },
   ar: { head: 'ضيافة بهندسة دقيقة.', sub: 'تسجيل، صفّ، إعادة — كل خطوة حدث.', steps: [['مسجّلة', 'RUH 4821 · المنصة ٠١'], ['مصفوفة', 'المفاتيح في الخزانة · الموقف B2'], ['مُعادة', 'عند الطلب · ٤ دقائق']] as [string, string][] },
 };
