@@ -175,8 +175,9 @@ for me in parked:
 bpy.context.view_layer.update()
 
 # ---------------------------------------------------------------- street cars (owner 2026-12-07, ARS-104 … ARS-106; this export only, the .blend is untouched)
-# Left out: the black box behind the steering wheel ("Driver information display"), and the boxy low-poly pickup on the boulevard by the palms.
-DROP = re.compile(r"^(Driver information display \| unbranded|Boulevard car 0 \|)")
+# Left out: the black box behind the steering wheel ("Driver information display"), and the boxy low-poly cars (the pickup on the boulevard by
+# the palms, ARS-104; owner 2026-12-07: all the others too, ARS-107: the curbside row at the start and the far boulevard/avenue ones).
+DROP = re.compile(r"^(Driver information display \| unbranded|Boulevard car \d+ \||Curbside car \d+ \|)")
 # Interior of the other sedans: hidden behind their tinted glass, so the lighter copies leave it out.
 INTERIOR = re.compile(r"^(alcantara|leather|cerebro|balca|tesla_gps_screen)(\.\d+)?$|^model3_(seat|seats|console|dash)_|_(alcantara|leather|cerebro|balca|der)_\d")
 

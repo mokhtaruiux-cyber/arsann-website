@@ -97,7 +97,7 @@ for o in S.objects:
         continue
     t = o.matrix_world.translation
     traffic = o.name.startswith("Traffic Sedan | Model 3") and abs(t.x) < 12 and -345 < t.y < 250    # driven by the page since ARS-106
-    dropped = o.name.startswith("Boulevard car 0 |")                                                 # left out of the export (ARS-104)
+    dropped = o.name.startswith(("Boulevard car ", "Curbside car "))                                 # left out of the export (ARS-104, ARS-107)
     if any(under(o, m) for m in moving) or o.name.startswith("Gold") or traffic or dropped:
         o.hide_render = True                                # moving things must not leave their shadow behind
         continue
