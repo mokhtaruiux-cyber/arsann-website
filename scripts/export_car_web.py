@@ -1,7 +1,7 @@
 # Web export of the car scene (Scene 04): car.json + geo.bin.gz + inst.bin.gz + tex/*.webp in export/car_raw, then: node scripts/pack_car.mjs
 # Never saves the .blend; every change below is made in memory only.
 # Run:  Blender -b <ARSANN_City_v11_car_web.blend> --python scripts/export_car_web.py   (the web copy has the seated driver)
-import bpy, json, os, math, gzip
+import bpy, bmesh, json, os, math, gzip
 import numpy as np
 from mathutils import Matrix, Vector
 
@@ -153,18 +153,134 @@ for name in ("Smart Parking | architectural backing", "Smart Parking | face", "S
         o.matrix_world = Matrix.Translation((PANEL_X, 0, 0)) @ Matrix.Diagonal((PANEL_K, 1, 1, 1)) @ Matrix.Translation((-PANEL_X, 0, 0)) @ o.matrix_world
 LOD, LOD_MID = {}, {}
 parked = {o.data for o in bpy.data.objects if o.type == "MESH" and o.data.name.startswith("model3") and not under(o, ROOT)}
+
+
+def decimated(me, ratio):
+    """A lighter copy of a car mesh. Mirror-symmetric collapse (owner 2026-12-07, ARS-106: the far cars looked dented and blotchy at 10 %)."""
+    tmp = bpy.data.objects.new("lod tmp", me); S.collection.objects.link(tmp)
+    md = tmp.modifiers.new("d", "DECIMATE"); md.ratio = ratio; md.use_symmetry = True; md.symmetry_axis = "X"
+    out = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bpy.data.objects.remove(tmp)
+    return out
+
+
 for me in parked:
     me.calc_loop_triangles()
     n = len(me.loop_triangles)
     if n <= 400:
         continue
-    tmp = bpy.data.objects.new("lod tmp", me); S.collection.objects.link(tmp)
-    md = tmp.modifiers.new("d", "DECIMATE"); md.ratio = max(0.1, 300 / n) if n < 3000 else 0.1
-    LOD[me.name] = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-    md.ratio = 0.3 if n >= 3000 else min(1.0, 3 * md.ratio)
-    LOD_MID[me.name] = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-    bpy.data.objects.remove(tmp)
+    ratio = max(0.15, 300 / n) if n < 3000 else 0.15
+    LOD[me.name] = decimated(me, ratio)
+    LOD_MID[me.name] = decimated(me, 0.3 if n >= 3000 else min(1.0, 3 * ratio))
 bpy.context.view_layer.update()
+
+# ---------------------------------------------------------------- street cars (owner 2026-12-07, ARS-104 … ARS-106; this export only, the .blend is untouched)
+# Left out: the black box behind the steering wheel ("Driver information display"), and the boxy low-poly pickup on the boulevard by the palms.
+DROP = re.compile(r"^(Driver information display \| unbranded|Boulevard car 0 \|)")
+# Interior of the other sedans: hidden behind their tinted glass, so the lighter copies leave it out.
+INTERIOR = re.compile(r"^(alcantara|leather|cerebro|balca|tesla_gps_screen)(\.\d+)?$|^model3_(seat|seats|console|dash)_|_(alcantara|leather|cerebro|balca|der)_\d")
+
+
+def principled(name, c, metal, rough):
+    mat = bpy.data.materials.new(name); mat.use_nodes = True
+    b = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    b.inputs["Base Color"].default_value = (*c, 1.0); b.inputs["Metallic"].default_value = metal; b.inputs["Roughness"].default_value = rough
+    return mat
+
+
+# The sedans' roofs were 50 % see-through black glass and every car the same flat grey: dark tinted glass, and real metallic paints, one per car.
+TINT = principled("Sedan | tinted glass", (0.012, 0.016, 0.02), 0.0, 0.06)
+PAINT_SPEC = (("pearl white", (0.78, 0.78, 0.76), 0.3, 0.22), ("solid black", (0.012, 0.012, 0.014), 0.6, 0.18),
+              ("midnight silver", (0.15, 0.16, 0.17), 0.9, 0.25), ("deep blue", (0.02, 0.045, 0.15), 0.9, 0.25),
+              ("ultra red", (0.3, 0.012, 0.016), 0.8, 0.22), ("quicksilver", (0.42, 0.43, 0.44), 1.0, 0.25))
+PAINTS = [principled(f"Sedan paint | {n}", c, m, r) for n, c, m, r in PAINT_SPEC]
+INSTANCED_PAINT = principled("Sedan paint | instanced", (1.0, 1.0, 1.0), 0.8, 0.24)   # moving traffic: the page gives each car its colour
+
+
+def top_of(o):
+    while o.parent:
+        o = o.parent
+    return o
+
+
+sedans = [o for o in S.objects if o.type == "MESH" and o.data.name.startswith("model3") and not under(o, ROOT)]
+SEDAN_NAMES = {o.name for o in sedans}
+
+# The sedan model has no window or roof glass at all, only openings (that was the "transparent roof"). Each sedan gets a tinted
+# glasshouse: the convex hull of its outer body above the beltline (lower at the windscreen, higher over the boot), drawn just inside
+# the pillars and frames. A Model 3's roof is glass, so the whole top reads as dark glass, like the real car.
+OUTSIDE = re.compile(r"^(alcantara|leather|cerebro|balca|tesla_gps_screen|white|material.*|rede|long|pov.*|g71m0|g100m\d)(\.\d+)?$")
+
+
+def glass_points(objs, ref):
+    inv, out = ref.matrix_world.inverted(), []
+    for o in objs:
+        if INTERIOR.search(o.data.name):
+            continue
+        me, keep = o.data, set()
+        for p in me.polygons:
+            m = o.material_slots[p.material_index].material if p.material_index < len(o.material_slots) else None
+            if m is not None and not OUTSIDE.match(m.name):
+                keep.update(p.vertices)
+        if keep:
+            M = inv @ o.matrix_world
+            co = np.array([me.vertices[i].co[:] for i in keep], dtype=np.float64)
+            out.append(co @ np.array(M.to_3x3()).T + np.array(M.translation))
+    return np.concatenate(out) if out else None
+
+
+def glasshouse(pts):
+    """Triangles (positions, smooth normals) of the tinted glasshouse around the points of one sedan, in its own space."""
+    lo, hi = pts.min(axis=0), pts.max(axis=0)
+    ahead = -1.0 if abs(lo[1]) < abs(hi[1]) else 1.0          # the front overhang is the shorter end
+    y = pts[:, 1] * -ahead                                      # front now at -y
+    belt = np.where(y < -0.4, 0.9, np.where(y < 0.8, 0.97, 1.0))
+    sel = pts[(pts[:, 2] > belt) & (np.abs(pts[:, 0]) < 0.86)]
+    if len(sel) < 20:
+        return None
+    bm = bmesh.new()
+    for q in sel:
+        bm.verts.new(q)
+    res = bmesh.ops.convex_hull(bm, input=bm.verts, use_existing_faces=False)
+    bmesh.ops.delete(bm, geom=list({e for e in res["geom_interior"] + res["geom_unused"] if isinstance(e, bmesh.types.BMVert)}), context="VERTS")
+    c = sum((v.co for v in bm.verts), Vector()) / len(bm.verts)
+    for v in bm.verts:
+        v.co = c + (v.co - c) * 0.985
+    bm.normal_update()
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.z < -0.5], context="FACES_ONLY")
+    bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(2.0), verts=bm.verts, edges=bm.edges)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    bm.normal_update()
+    pos = np.array([l.vert.co[:] for f in bm.faces for l in f.loops], dtype=np.float32)
+    nor = np.array([l.vert.normal[:] for f in bm.faces for l in f.loops], dtype=np.float32)
+    bm.free()
+    return pos, nor
+paint_of = {name: k % len(PAINTS) for k, name in enumerate(sorted({top_of(o).name for o in sedans}))}
+for o in sedans:
+    for sl in o.material_slots:
+        nm = sl.material.name if sl.material else ""
+        new = TINT if nm.startswith("glass") else PAINTS[paint_of[top_of(o).name]] if re.match(r"^body(\.\d+)?$", nm) else None
+        if new is not None:
+            sl.link = "OBJECT"; sl.material = new
+
+# Moving traffic on the central boulevard (owner: "far cars … auto animated"): its sedans are exported once, as a template in the car's own
+# space (a near and a far copy); the page drives each one along its lane (northbound x 13.1, southbound x -12.9, the lanes beside ours).
+TRAFFIC = [] if ONLY else sorted((o for o in S.objects if o.name.startswith("Traffic Sedan | Model 3") and not o.hide_render
+                                  and abs(o.matrix_world.translation.x) < 12 and -345 < o.matrix_world.translation.y < 250), key=lambda o: o.name)
+TRAFFIC_SET = {o.name for o in TRAFFIC}
+traffic = None
+if TRAFFIC:
+    t0 = TRAFFIC[0]
+    _, _, sca = t0.matrix_world.decompose()
+    TRAFFIC_REL = Matrix.Diagonal((*sca, 1.0))
+    TRAFFIC_NEAR, TRAFFIC_FAR = decimated(t0.data, 0.2), decimated(t0.data, 0.05)
+    cars = []
+    for k, o in enumerate(TRAFFIC):
+        p = o.matrix_world.translation
+        north = math.cos(o.matrix_world.to_euler().z) < 0          # the model's front is its -Y: turned 180° it drives north
+        cars.append([13.1 if north else -12.9, round(p.y, 2), round(p.z, 3), 1 if north else -1, k % len(PAINTS)])
+    traffic = {"cars": cars, "span": [-340, 245], "speed": [12.5, 13.5], "near": 90,
+               "paints": [[round(v, 4) for v in c] for _, c, _, _ in PAINT_SPEC]}
 
 
 # ---------------------------------------------------------------- materials
@@ -318,7 +434,10 @@ def add_geometry(pos, nor, mat, uv=None):
     return len(geoms) - 1
 
 
-def mesh_parts(me, slots):
+part_cache = {}   # (geometry key, material slot, material) -> geometry: a sedan in another paint shares every other part (ARS-105)
+
+
+def mesh_parts(me, slots, drop=None, ckey=None):
     me.calc_loop_triangles()
     n = len(me.loop_triangles)
     if not n:
@@ -334,7 +453,12 @@ def mesh_parts(me, slots):
     for mi in np.unique(tri_m):
         mask = np.repeat(tri_m == mi, 3)
         m = slots[mi] if mi < len(slots) else None
+        if drop is not None and m is not None and drop.search(m.name):
+            continue
         idx = material(m)
+        pk = (ckey, int(mi), idx) if ckey is not None else None
+        if pk in part_cache:
+            parts.append(part_cache[pk]); continue
         uv = None
         if idx in uv_names and len(me.uv_layers):
             layer = me.uv_layers.get(uv_names[idx]) or next((l for l in me.uv_layers if l.active_render), me.uv_layers[0])
@@ -342,6 +466,8 @@ def mesh_parts(me, slots):
             layer.uv.foreach_get("vector", data)
             uv = data.reshape(-1, 2)[tri_l][mask]
         parts.append(add_geometry(pos[mask], nor[mask], idx, uv))
+        if pk is not None:
+            part_cache[pk] = parts[-1]
     return parts
 
 
@@ -393,6 +519,8 @@ for inst in dg.object_instances:
         continue
     if SKIP and (SKIP.search(holder.name) or SKIP.search(o.original.name)):
         continue
+    if DROP.search(holder.name) or DROP.search(o.original.name) or holder.name in TRAFFIC_SET:
+        continue
     if inst.is_instance and holder.instance_collection and holder.instance_collection == PALMS:
         if holder.name not in seen_palm:
             seen_palm.add(holder.name)
@@ -440,6 +568,8 @@ for inst in dg.object_instances:
             put(gi, group, tog, (HINGE_INV if group == "bar" else Matrix.Identity(4)))
         continue
     light = (LOD_MID if STREET10(mw.translation) else LOD).get(src.data.name) if group != "car" and wheel is None and src.type == "MESH" and not GARAGE(mw.translation) else None   # full car model around the garage and entry, mid-detail on Scene 10's street
+    if light is not None and INTERIOR.search(src.data.name):         # interior pieces of a lighter sedan copy (ARS-106)
+        continue
     key = (o.type, o.data.name_full, light.name if light is not None else "", src.name if src.modifiers or o.type != "MESH" else "",
            tuple(s.material.name if s.material else "" for s in o.material_slots))
     if key not in geom_cache:
@@ -457,7 +587,7 @@ for inst in dg.object_instances:
                 limit = 600
             if count <= limit or near or group == "car" or wheel is not None or src.name.startswith(("CB |", "FC |", "T horizon")):
                 slots = [s.material for s in o.material_slots] or list(me.materials)
-                parts = mesh_parts(me, slots)
+                parts = mesh_parts(me, slots, INTERIOR if light is not None else None, key[:4] if src.name in SEDAN_NAMES else None)
         o.to_mesh_clear()
         geom_cache[key] = (parts, count)
     parts, count = geom_cache[key]
@@ -467,6 +597,36 @@ for inst in dg.object_instances:
     rel = ROOT_INV @ mw if group == "car" else HINGE_INV @ mw if group == "bar" else WHEEL_INV[wheel] @ mw if wheel is not None else mw
     for gi in parts:
         put(gi, group, tog, rel)
+
+# tinted glasshouses of the parked sedans (one geometry per kind of sedan, placed at each sedan)
+glass_geo, glass_n = {}, 0
+for top in sorted({top_of(o) for o in sedans}, key=lambda o: o.name):
+    if top.name in TRAFFIC_SET or top.matrix_world.translation.z < -50:
+        continue
+    parts = [o for o in sedans if top_of(o) == top and not o.hide_render]
+    if not parts or (ONLY and not any(in_only(o) for o in parts + [top])):
+        continue
+    sig = tuple(sorted((o.data.name, tuple(round(v, 3) for r in (top.matrix_world.inverted() @ o.matrix_world) for v in r)) for o in parts))
+    if sig not in glass_geo:
+        pts = glass_points(parts, top)
+        gh = glasshouse(pts) if pts is not None else None
+        glass_geo[sig] = add_geometry(gh[0], gh[1], material(TINT)) if gh is not None else None
+    if glass_geo[sig] is not None:
+        put(glass_geo[sig], "static", next((o.name for o in parts if o.name in vis), ""), top.matrix_world); glass_n += 1
+print("WEB sedan glasshouses", glass_n, "kinds", len(glass_geo))
+
+# moving traffic: the template sedan, near and far copies, in its own space (one placement each; the page makes the instances)
+if traffic is not None:
+    gh = glasshouse(glass_points([TRAFFIC[0]], TRAFFIC[0]))
+    if gh is not None:
+        gi = add_geometry(gh[0], gh[1], material(TINT))
+        put(gi, "traffic", "", Matrix.Identity(4)); put(gi, "trafficFar", "", Matrix.Identity(4))
+    slots = [s.material for s in TRAFFIC[0].material_slots]
+    slots = [INSTANCED_PAINT if m is not None and re.match(r"^(body(\.\d+)?|Sedan paint \| .+)$", m.name) else TINT if m is not None and m.name.startswith("glass") else m for m in slots]
+    for group, me in (("traffic", TRAFFIC_NEAR), ("trafficFar", TRAFFIC_FAR)):
+        for gi in mesh_parts(me, slots, INTERIOR):
+            put(gi, group, "", TRAFFIC_REL)
+        me.calc_loop_triangles(); print("WEB traffic", group, len(me.loop_triangles), "triangles (before the interior is left out),", len(traffic["cars"]), "cars")
 
 sun = next((o for o in S.objects if o.type == "LIGHT" and o.data.type == "SUN" and not o.hide_render), None)
 sun_dir = list((sun.matrix_world.to_quaternion() @ Vector((0, 0, 1)))) if sun else [0.3, -0.5, 0.8]
@@ -494,7 +654,7 @@ inst_gz = write("inst.bin.gz", gzip.compress(bytes(inst_blob), 9))
 for d in materials:
     if d["name"] == FLOOR:
         d["c"], d["r"] = [0.042, 0.042, 0.045], 0.42
-doc = json.dumps({"materials": materials, "geoms": geoms, "instances": inst, "horizon": horizon, "palms": palms, "frames": frames, "vis": vis, "labels": labels,
+doc = json.dumps({**({"traffic": traffic} if traffic else {}), "materials": materials, "geoms": geoms, "instances": inst, "horizon": horizon, "palms": palms, "frames": frames, "vis": vis, "labels": labels,
                   "sun": {"dir": sun_dir, "color": sun_col}, "fps": S.render.fps}, separators=(",", ":")).encode()
 json_gz = write("car.json.gz", gzip.compress(doc, 9))
 tex = {f: os.path.getsize(os.path.join(TEX, f)) for f in os.listdir(TEX)}

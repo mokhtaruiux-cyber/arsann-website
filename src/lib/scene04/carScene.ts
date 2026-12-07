@@ -314,6 +314,11 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     for (let k = 0; k < WHEELS; k++) {
         const w = new THREE.Group(); w.matrixAutoUpdate = false; groups[`w${k}`] = w; groups.car.add(w);
     }
+    // ARS-106 moving traffic: the exporter sends one sedan (near and far copies, in the car's own space) and where each car starts;
+    // the template groups stay hidden, and each car is an instance driven along its lane by the ambient clock (see drive()).
+    const TRAFFIC: { cars: [number, number, number, number, number][]; span: [number, number]; speed: [number, number]; near: number; paints: number[][] } | undefined = data.traffic;
+    if (TRAFFIC)
+        for (const key of ['traffic', 'trafficFar']) { const g = new THREE.Group(); g.visible = false; groups[key] = g; world.add(g); }
     const toggled: [THREE.Object3D, number[]][] = [];
     /** Overview labels: the text is drawn by the page (sharp, in the site's font); the 3D text and its dark chip are not drawn. */
     const markers = new Map<string, { mesh: THREE.InstancedMesh; vis: number[] }>();
@@ -426,7 +431,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     materials.forEach((m: any) => { if (/^T lamp/.test(m.name)) cutOut(m); });   // street lamp heads (their poles are in the static palette)
     const palette = new Map<string, number>();
     const plain = (m: any) => m.type === 'MeshStandardMaterial' && !m.map && !m.transparent && !m.envMap && !m.emissive.getHex()
-        && !detailed.has(m) && !/^ARSANN|^mirror|^T window|grass|T leaf|T roof|T water|T wall|road paint/.test(m.name) && !limitFor(m.name);
+        && !detailed.has(m) && !/^ARSANN|^mirror|^Sedan paint \| instanced|^T window|grass|T leaf|T roof|T water|T wall|road paint/.test(m.name) && !limitFor(m.name);
     const shared = (m: any, group: string) => {
         const rough = Math.round(m.roughness * 4) / 4, metal = Math.round(m.metalness * 2) / 2, key = `${group}|${rough}|${metal}`;
         if (!palette.has(key)) {
@@ -745,15 +750,52 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         trails = createTrails(paths);
         world.add(trails.group);
     };
+    let fleet: { near: THREE.InstancedMesh[]; far: THREE.InstancedMesh[] } | null = null, trafficLive = false;
+    const ZERO = new THREE.Matrix4().makeScale(0, 0, 0), tm = new THREE.Matrix4();
+    /** ARS-106: once the template sedan is built, one instanced mesh per part, a car per instance, each in its own paint. */
+    const makeFleet = () => {
+        if (fleet || !TRAFFIC || !groups.traffic.children.length || !groups.trafficFar.children.length) return;
+        const n = TRAFFIC.cars.length, colour = new THREE.Color();
+        const instance = (key: string) => (groups[key].children as THREE.Mesh[]).map(m => {
+            const im = new THREE.InstancedMesh(m.geometry, m.material, n);
+            im.frustumCulled = false; im.castShadow = m.castShadow; im.receiveShadow = true;
+            for (let k = 0; k < n; k++) im.setMatrixAt(k, ZERO);
+            if (/^Sedan paint \| instanced/.test((m.material as THREE.Material).name))
+                TRAFFIC.cars.forEach((c, k) => im.setColorAt(k, colour.setRGB(TRAFFIC.paints[c[4]][0], TRAFFIC.paints[c[4]][1], TRAFFIC.paints[c[4]][2])));
+            world.add(im);
+            return im;
+        });
+        fleet = { near: instance('traffic'), far: instance('trafficFar') };
+    };
+    /** Drive the boulevard traffic for this moment: constant speed per lane, wrapping at the boulevard's ends (the far end is behind
+     *  the opening camera, the near end at Kingdom Centre's canopy); the near copy within TRAFFIC.near metres of the camera, the far copy beyond.
+     *  A car that would touch ours (only where our car turns across its lane) is left out for that moment. Positions in Blender space. */
+    const drive = (frame: number, time: number) => {
+        makeFleet();
+        if (!fleet || !TRAFFIC) return false;
+        const on = !inGarage(frame);
+        for (const im of [...fleet.near, ...fleet.far]) im.visible = on;
+        if (!on) return false;
+        const [y0, y1] = TRAFFIC.span, L = y1 - y0, cx = camera.position.x, cy = -camera.position.z, cz = camera.position.y;
+        TRAFFIC.cars.forEach(([x, y, z, dir], k) => {
+            const v = TRAFFIC.speed[dir > 0 ? 0 : 1], yy = ((((y - y0 + dir * v * time) % L) + L) % L) + y0;
+            const clear = Math.hypot(x - carPos.x, yy + carPos.z) > 6, near = Math.hypot(x - cx, yy - cy, z - cz) < TRAFFIC.near;
+            tm.makeRotationZ(dir > 0 ? Math.PI : 0).setPosition(x, yy, z);
+            for (const im of fleet!.near) im.setMatrixAt(k, clear && near ? tm : ZERO);
+            for (const im of fleet!.far) im.setMatrixAt(k, clear && !near ? tm : ZERO);
+        });
+        for (const im of [...fleet.near, ...fleet.far]) im.instanceMatrix.needsUpdate = true;
+        return true;
+    };
     const render = (frame: number, time = performance.now() / 1000) => {
-        lastFrame = frame; apply(frame); makeTrails();
+        lastFrame = frame; apply(frame); makeTrails(); trafficLive = drive(frame, time);
         carAudio.frame = frame; carAudio.speed = speeds[Math.min(last, Math.max(0, Math.round(frame)))] ?? 0; carAudio.gap = camera.position.distanceTo(carPos); carAudio.height = camera.position.y; carAudio.garage = inGarage(frame) ? 1 : 0; carAudio.ready = true;
         renderer.getDrawingBufferSize(buffer);
         trailsLive = trails ? trails.update(frame, time, buffer.x, buffer.y, renderer.getPixelRatio()) : false;
         renderer.render(scene, camera);
     };
-    /** true while light trails are on screen: they move on their own, so the page keeps drawing */
-    const animating = () => trailsLive;
+    /** true while light trails or the boulevard traffic are on screen: they move on their own, so the page keeps drawing */
+    const animating = () => trailsLive || trafficLive;
     const tBuilt = performance.now();
     resize(canvas.clientWidth || 1280, canvas.clientHeight || 720);
     apply(0);

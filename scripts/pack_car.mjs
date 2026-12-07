@@ -18,7 +18,7 @@ const bin = read('geo.bin.gz'), inst = read('inst.bin.gz');
 
 // ---- which stage: 1 = the drive (city, road, our car, driver), 2 = parked cars and garage, 3 = fine detail
 const DETAIL = /grass blade|T leaf|T window|T roof|T water tank|Cycad|leaflet/i;
-const PARKED = /aluminium|black finished iron|chrome|g100m6|alcantara|^body|^black|FC \| garage/i;
+const PARKED = /aluminium|black finished iron|chrome|g100m6|alcantara|^body|^black|^Sedan |FC \| garage/i;   // ^Sedan: the sedans' own paints and tinted glass (ARS-105)
 const stageOfItem = it => {
   const name = data.materials[data.geoms[it.g].mat].name;
   if (it.group !== 'static') return 1;

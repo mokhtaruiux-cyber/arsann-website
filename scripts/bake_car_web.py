@@ -95,7 +95,10 @@ moving = [bpy.data.objects["Tesla | motion root (forward +Y)"], bpy.data.objects
 for o in S.objects:
     if o == cam:
         continue
-    if any(under(o, m) for m in moving) or o.name.startswith("Gold"):
+    t = o.matrix_world.translation
+    traffic = o.name.startswith("Traffic Sedan | Model 3") and abs(t.x) < 12 and -345 < t.y < 250    # driven by the page since ARS-106
+    dropped = o.name.startswith("Boulevard car 0 |")                                                 # left out of the export (ARS-104)
+    if any(under(o, m) for m in moving) or o.name.startswith("Gold") or traffic or dropped:
         o.hide_render = True                                # moving things must not leave their shadow behind
         continue
     if o.type == "LIGHT":
