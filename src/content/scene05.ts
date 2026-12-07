@@ -20,3 +20,16 @@ export const SCENE6 = {
 };
 export const SCENE6_EYEBROW: Record<Lang, string> = { en: '06 — HARDWARE', ar: '٠٦ — المعدّات' };
 export const SCENE6_NUM: Record<Lang, string> = { en: '06', ar: '٠٦' };
+
+/** Scene 07 Ticketless (plan §1 s12, §11): "No ticket. No stop. Just arrive." and the 5-step bar that fills as the car rolls up entry lane 01.
+ *  `step` = Scene 07 progress at which each step lights, matched to the film: plate read as the camera nears the portal, Barrier 01 lifting from frame 800,
+ *  fully open at 818 (Scene 07 runs film frames 721–960). Arabic drafted for review. */
+export const SCENE7 = {
+  at: [0.04, 0.12, 1.2, 1.3] as [number, number, number, number],
+  stepsAt: [0.08, 0.16] as [number, number],
+  step: [0.12, 0.22, 0.28, 0.33, 0.40],
+  en: { head: 'No ticket. No stop. Just arrive.', steps: [['Vehicle', 'RUH 4821'], ['Camera', 'ANPR 01 · read'], ['Arsann OS', 'matched · 0.4 s'], ['Account', 'paid · wallet'], ['Access', 'barrier open']] as [string, string][] },
+  ar: { head: 'بلا تذكرة. بلا توقف. فقط وصول.', steps: [['المركبة', 'RUH 4821'], ['الكاميرا', 'ANPR ٠١ · تمت القراءة'], ['نظام أرسان', 'مطابقة · ٠٫٤ ث'], ['الحساب', 'مدفوع · المحفظة'], ['الدخول', 'الحاجز مفتوح']] as [string, string][] },
+};
+export const SCENE7_EYEBROW: Record<Lang, string> = { en: '07 — TICKETLESS', ar: '٠٧ — بلا تذاكر' };
+export const SCENE7_NUM: Record<Lang, string> = { en: '07', ar: '٠٧' };

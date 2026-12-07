@@ -240,6 +240,15 @@ html.lenis, html.lenis body{ height:auto; }
 .s05-services{ list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(2, max-content); gap:6px 32px; }
 .s05-services li::before{ content:''; display:inline-block; width:6px; height:6px; margin-inline-end:10px; border-radius:50%; background:var(--arsann-light-gold); vertical-align:middle; }
 @media (max-width:640px){ .s05-services{ grid-template-columns:1fr; gap:4px; } }
+/* Scene 07: the 5-step ticketless flow. Each step's top rule fills in gold as the car rolls in (--fill 0..1, set from storyProgress('ticketless')). */
+.s07-steps{ list-style:none; margin:18px 0 0; padding:0; display:flex; flex-direction:column; max-width:420px; }
+.s07-steps li{ --fill:0; position:relative; display:grid; grid-template-columns:112px 1fr; align-items:baseline; gap:12px; padding:5px 0 5px 18px; opacity:.45; transition:opacity .3s ease; }
+.s07-steps li::before{ content:''; position:absolute; left:0; top:0; bottom:0; width:2px; background:rgba(255,255,255,.22); }
+.s07-steps li::after{ content:''; position:absolute; left:0; top:0; width:2px; height:calc(var(--fill) * 100%); background:var(--arsann-light-gold); }
+[dir="rtl"] .s07-steps li{ padding:5px 18px 5px 0; }
+[dir="rtl"] .s07-steps li::before, [dir="rtl"] .s07-steps li::after{ left:auto; right:0; }
+.s07-steps li[data-on="true"]{ opacity:1; }
+.s07-k{ letter-spacing:.08em; text-transform:uppercase; }
 
 /* Car scene, daylight part: no milky white veil - a light warm scrim just under the copy, plus sunlight from the upper right (screen blend) so the clear-sky daytime of the render survives */
 html[data-sky="day"] .s03-root[data-car="true"] .s03-scrim{ --scrim: 255,238,208; }
