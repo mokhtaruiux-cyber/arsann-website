@@ -81,9 +81,21 @@ HINGE_INV = HINGE.matrix_world.inverted()
 
 
 # ---------------------------------------------------------------- lighter copies for parked / traffic cars
+# Garage and entry (the services scenes' area): text in the site's typeface (General Sans, public/fonts) and smooth curves;
+# everywhere else text keeps 2 curve steps (owner 2026-12-07: garage markings looked faceted, e.g. an octagonal "O").
+GARAGE = lambda p: 60 < p.x < 135 and -80 < p.y < 20
+FONTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "public", "fonts")
+semibold = bpy.data.fonts.load(os.path.join(FONTS, "GeneralSans-Semibold.otf"), check_existing=True)
+medium = bpy.data.fonts.load(os.path.join(FONTS, "GeneralSans-Medium.otf"), check_existing=True)
 for o in S.objects:
     if o.type == "FONT":
-        o.data.resolution_u = 2
+        if GARAGE(o.matrix_world.translation):
+            o.data.resolution_u = 12
+            if not any(ord(ch) > 0x5FF for ch in o.data.body):        # Latin only; Arabic would take Zarid Sans
+                bold = o.data.font is not None and "bold" in o.data.font.name.lower()
+                o.data.font = o.data.font_bold = o.data.font_italic = o.data.font_bold_italic = semibold if bold else medium
+        else:
+            o.data.resolution_u = 2
 LOD = {}
 parked = {o.data for o in bpy.data.objects if o.type == "MESH" and o.data.name.startswith("model3") and not under(o, ROOT)}
 for me in parked:
@@ -369,7 +381,7 @@ for inst in dg.object_instances:
             gi = box_geometry(lo[0] + k * step, lo[0] + (k + 1) * step, lo[1], hi[1], lo[2], hi[2], red if k % 2 else white)
             put(gi, group, tog, (HINGE_INV if group == "bar" else Matrix.Identity(4)))
         continue
-    light = LOD.get(src.data.name) if group != "car" and src.type == "MESH" else None
+    light = LOD.get(src.data.name) if group != "car" and src.type == "MESH" and not GARAGE(mw.translation) else None   # full car model around the garage and entry
     key = (o.type, o.data.name_full, light is not None, src.name if src.modifiers or o.type != "MESH" else "",
            tuple(s.material.name if s.material else "" for s in o.material_slots))
     if key not in geom_cache:
