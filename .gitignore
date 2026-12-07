@@ -41,3 +41,11 @@ yarn-error.log*
 .next-prod/
 .next-loader-check/
 export/car_raw/
+
+# local scratch: benchmark builds, raw Blender exports (packed copies live in public/models), QA screenshots
+/.next-bench/
+/.next-before/
+/export/*raw*/
+/export/car_raw.*/
+/export/v3/
+/qa/
