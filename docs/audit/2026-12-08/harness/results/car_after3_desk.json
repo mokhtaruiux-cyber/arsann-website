@@ -1,0 +1,250 @@
+{
+ "url": "http://127.0.0.1:4100/en/",
+ "profile": "desk2x",
+ "readyMs": 3021,
+ "errors": [],
+ "H": 68640,
+ "carSteps": [
+  {
+   "n": "merge FC | RZ asphalt cross street 4",
+   "at": 31469,
+   "ms": 32
+  },
+  {
+   "n": "compile 80 meshes",
+   "at": 31839,
+   "ms": 48
+  },
+  {
+   "n": "mirror road",
+   "at": 33122,
+   "ms": 34
+  }
+ ],
+ "earth": {
+  "frames": 1447,
+  "fps": 59.3,
+  "p50": 16.6,
+  "p95": 19.5,
+  "p99": 23.2,
+  "max": 155.7,
+  "over33": 7,
+  "over50": 3,
+  "drawsMax": null,
+  "trisMax": null
+ },
+ "desert": {
+  "frames": 1030,
+  "fps": 59.6,
+  "p50": 16.6,
+  "p95": 21.4,
+  "p99": 30.4,
+  "max": 80.4,
+  "over33": 9,
+  "over50": 4,
+  "drawsMax": null,
+  "trisMax": null
+ },
+ "carStart": {
+  "frames": 506,
+  "fps": 55.2,
+  "p50": 16.8,
+  "p95": 26.2,
+  "p99": 28.7,
+  "max": 31.8,
+  "over33": 0,
+  "over50": 0,
+  "drawsMax": null,
+  "trisMax": null
+ },
+ "car": {
+  "frames": 1440,
+  "fps": 60,
+  "p50": 16.6,
+  "p95": 18.4,
+  "p99": 19.1,
+  "max": 20.8,
+  "over33": 0,
+  "over50": 0,
+  "drawsMax": null,
+  "trisMax": null
+ },
+ "longTasks": [
+  {
+   "at": 11157,
+   "ms": 78,
+   "P": 0.024
+  },
+  {
+   "at": 26699,
+   "ms": 142,
+   "P": 0.092
+  },
+  {
+   "at": 47148,
+   "ms": 66,
+   "P": 0.181
+  }
+ ],
+ "longTaskCount": 3,
+ "longTaskMs": 286,
+ "loaf": [
+  {
+   "at": 8,
+   "ms": 178,
+   "block": 121,
+   "render": 169,
+   "sy": 0,
+   "scripts": [],
+   "P": 0
+  },
+  {
+   "at": 260,
+   "ms": 200,
+   "block": 149,
+   "render": 1,
+   "sy": 0,
+   "scripts": [
+    {
+     "ms": 199,
+     "inv": "MessagePort.onmessage",
+     "fn": "z",
+     "src": "092r-mewpaf3q.js:225801",
+     "fl": 3
+    }
+   ],
+   "P": 0
+  },
+  {
+   "at": 26686,
+   "ms": 156,
+   "block": 92,
+   "render": 142,
+   "sy": 6298,
+   "scripts": [
+    {
+     "ms": 142,
+     "inv": "FrameRequestCallback",
+     "fn": "t",
+     "src": "126zx7g966pwo.js:14100",
+     "fl": 3
+    }
+   ],
+   "P": 0.092
+  }
+ ],
+ "gpuMemMB": {
+  "tex0": 83.8,
+  "tex1": 278.8,
+  "tex2": 103.9,
+  "rb0": 16.6,
+  "rb1": 215.3,
+  "rb2": 18,
+  "liveTextures": 70
+ },
+ "recon": {
+  "fps": 59.2,
+  "avgMs": 16.89,
+  "p95Ms": 18,
+  "maxMs": 143,
+  "spikes33": 2,
+  "frames": 900,
+  "calls": 63,
+  "triangles": 84004,
+  "geometries": 67,
+  "textures": 8,
+  "programs": 16,
+  "maxTex": 16384,
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2 Pro, Unspecified Version)",
+  "tier": "low",
+  "quality": "low",
+  "camera": "CAM_SCENE01 fov=32.4 pos=4.45,3.96,-3.68"
+ },
+ "canvases": [
+  "2592x1675",
+  "2592x1675",
+  "2592x1675"
+ ],
+ "downloadKB": {
+  "total": 25961,
+  "car": 14862,
+  "js": 2126
+ },
+ "biggest": [
+  {
+   "n": "/models/scene04/s1.bin.gz?v=e8d7625458",
+   "s": 26890,
+   "kb": 9652
+  },
+  {
+   "n": "/models/scene03/heritage-blender.glb?v=20261205a",
+   "s": 11030,
+   "kb": 5312
+  },
+  {
+   "n": "/models/scene04/s2.bin.gz?v=e8d7625458",
+   "s": 26978,
+   "kb": 3168
+  },
+  {
+   "n": "/models/scene01/v3/scene01_origin.notex.glb",
+   "s": 5,
+   "kb": 1187
+  },
+  {
+   "n": "/models/scene04/s3.bin.gz?v=e8d7625458",
+   "s": 26997,
+   "kb": 545
+  },
+  {
+   "n": "/audio/scene03/wind.mp3",
+   "s": 441,
+   "kb": 482
+  },
+  {
+   "n": "/models/scene10/s2.bin.gz?v=569f128fa4",
+   "s": 30575,
+   "kb": 458
+  },
+  {
+   "n": "/_next/static/chunks/33vbglkbcj74y.js",
+   "s": 5,
+   "kb": 375
+  },
+  {
+   "n": "/_next/static/chunks/2c-ovcze0t5zy.js",
+   "s": 5,
+   "kb": 348
+  },
+  {
+   "n": "/textures/scene01/v4/day_global_2048.webp",
+   "s": 852,
+   "kb": 300
+  },
+  {
+   "n": "/models/scene04/tex/short01_diffuse.webp?v=e8d7625458",
+   "s": 26973,
+   "kb": 294
+  },
+  {
+   "n": "/models/scene04/scene.json.gz?v=e8d7625458",
+   "s": 26940,
+   "kb": 265
+  },
+  {
+   "n": "/_next/static/chunks/1klrcta1pnvrg.js",
+   "s": 5,
+   "kb": 257
+  },
+  {
+   "n": "/_next/static/chunks/092r-mewpaf3q.js",
+   "s": 5,
+   "kb": 224
+  },
+  {
+   "n": "/models/scene04/ground.webp?v=e8d7625458",
+   "s": 26882,
+   "kb": 192
+  }
+ ]
+}

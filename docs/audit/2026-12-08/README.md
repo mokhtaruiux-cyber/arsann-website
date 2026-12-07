@@ -80,3 +80,31 @@ Still open:
 - **Phone Earth:** about 11–14 frames over 50 ms. These come from the desert being prepared during the Earth: its WebP textures are decoded with `createImageBitmap` (about 330 ms at P 0.067), and its first frames compile shaders (about 190 ms).
   - Fix: the desert GLB needs KTX2 textures, with the duplicated ground and eye images dropped. That is a Blender re-export, so it waits for owner approval.
 - **Car scene's own start (P ≈ 0.23–0.27):** single build steps of 1–1.8 s. These come from building stage 2 geometry and compiling its shaders, while the car scene itself is on screen. This is outside the Earth and desert bands and is the next candidate.
+
+## ARS-111: car scene start (same machine, static build, `harness/bench_car_start.mjs`)
+
+The benchmark scrolls with real input from the top through the whole car film (to P 0.33). Bands are desert 0.105–0.181, car start 0.181–0.22 and car film 0.22–0.325.
+
+Every build step that blocks the page for more than 30 ms is now a `car:` performance measure, and the harness lists them as `carSteps`.
+
+Profiling (`PROF=1` writes a `.cpuprofile`) showed four causes. Stage 2 geometry was not the problem.
+
+| Cause | Phone (before) | Fix |
+|---|---|---|
+| Mirror cube capture was the first draw into a render target. Every material recompiled synchronously, and the city uploaded in one task. | 0.55 s, plus 0.19 s after it | Wait until the warm-up is done. Compile the render-target programs first, through stand-ins in chunks of 24. |
+| The first draw right after the build uploaded every texture and buffer in view. | 0.45–0.49 s | Show the still picture until the warm-up has caught up (at most 3 s). Then switch to the live canvas and release the scroll gate. |
+| `compile()` of all 983 stage-1 meshes ran in one task. | 0.27 s | Compile in chunks of 80 meshes, one task each. The programs link in parallel. |
+| Bounding spheres of a whole stage were one task. A warm step uploaded 4 textures plus meshes, and images were decoded during upload. | 0.2 s and 0.35 s | Yield between geometries. Upload one texture per warm step. Decode images with `img.decode()` first. |
+
+Also fixed: the warm-up stopped for good if it caught up before stage 2 arrived. Stage 2 and 3 meshes then uploaded on their first visible frame.
+
+Results (fps / p95 / p99 / worst ms / frames over 50 ms):
+
+| Run | Car start | Car film | Long tasks after P 0.1 |
+|---|---|---|---|
+| desk2x before | 55.2 / 26 / 29.5 / 58.6 / 1 | 60 / 17.3 / 17.8 / 20.7 / 0 | 4, 603 ms, max 280 |
+| desk2x after | 55.2 / 26.2 / 28.7 / **31.8** / 0 | 60 / 18.4 / 19.1 / 20.8 / 0 | **1, 66 ms** |
+| phone before (A / B) | 28.8 / 26.9 fps; worst 470 / 553 | 44.7 / 29.9 fps; worst 436 / 458 | 8 tasks, 1795 / 1910 ms, max 426 / 512 |
+| phone after (A / B) | **39.8 / 42.7 fps; worst 109 / 110** | 43.5 / 36.7 fps; **worst 157 / 154** | 11 / 12 tasks, **1021 / 1188 ms, max 200 / 197** |
+
+Still open on the phone: frames of about 100 ms from the stage-1 merges (cement pavers, cross street, palettes, 33–75 ms each) and from warm steps. Also still open: a real-phone test.

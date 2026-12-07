@@ -102,7 +102,16 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
     // (phones resize on every address-bar move, and adaptiveDpr changes the pixel ratio right after a render).
     const redraw = () => { if (car && vis > 0) { car.render(frame(), scheduler.ambient()); placeLabels(); } else dirty = true; };
     let warming = true;   // ARS-095: upload the scene to the GPU a little per frame before and while it plays (carScene warmStep)
+    // ARS-111: a built scene waits here, with its still picture on screen, until the warm-up has caught up (at most 3 s). On a phone the
+    // build often ends while the reader already waits at the scroll gate, and the first live frame then uploaded the whole view at once (0.45 s).
+    let built: CarScene | null = null, builtAt = 0;
+    const go = () => {
+      if (!built) return; car = built; built = null;
+      car.resize(el.clientWidth, el.clientHeight); if (vis > 0) car.render(frame()); dirty = true; still.style.display = 'none'; show(); readiness.mark('car');
+      console.info('[scene04] car scene ready', car.timings);
+    };
     const draw = () => {
+      if (built) { if (built.warmStep()) warming = false; if (!warming || built.caughtUp() || performance.now() - builtAt > 3000) go(); return; }
       if (car && warming) { warming = !car.warmStep(); if (vis > 0) dirty = true; }   // a warm step touches the canvas: draw the real frame after it
       if (!car || vis <= 0 || !(dirty || car.animating())) return; dirty = false; car.render(frame(), scheduler.ambient()); placeLabels(); scheduler.markRender('car');
       sharp ??= adaptiveDpr(d => { if (!car) return; car.renderer.setPixelRatio(d); car.resize(el.clientWidth, el.clientHeight); redraw(); }, car.renderer.getPixelRatio(), 1); sharp.frame(); };
@@ -118,9 +127,8 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
         const made = await createCarScene(canvas, abort.signal, { onStage: () => { dirty = true; } });
         if (abort.signal.aborted) { made.dispose(); return; }
         if (process.env.NODE_ENV !== 'production') (window as unknown as { __car?: CarScene }).__car = made;   // dev-only inspection hook
-        car = made; car.resize(el.clientWidth, el.clientHeight); car.render(frame()); dirty = true; still.style.display = 'none'; show(); readiness.mark('car');
+        built = made; builtAt = performance.now(); made.resize(el.clientWidth, el.clientHeight);
         made.complete.catch(err => { if (!abort.signal.aborted) console.warn('[scene04] some car scene detail did not load', err); });
-        console.info('[scene04] car scene ready', car.timings);
       } catch (err) { if (!abort.signal.aborted) { console.error('[scene04] live car scene failed, using the image sequence', err); onError(); } }
     };
     // ARS-103: nothing of the car film (12 MB download, gunzip + JSON parse + geometry build, GPU warm-up) may run while the Earth is on screen:
@@ -132,7 +140,7 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
     const offReady = readiness.subscribe(early);
     const offLater = ['paid', 'hardware', 'ticketless', 'ev', 'valet', 'onstreet', 'wash'].map(id => storyProgress(id).subscribe(() => { dirty = true; })); const offPaid = () => offLater.forEach(o => o());
     const off1 = scene04Progress.subscribe(onP4), off2 = scene02Progress.subscribe(early), off3 = scene03Progress.subscribe(early); onP4(q); early();
-    return () => { abort.abort(); delete root.dataset.carCover; offReady(); readiness.unmark('car'); offRegistry(); offFrame(); offPaid(); off1(); off2(); off3(); ro.disconnect(); canvas.removeEventListener('webglcontextlost', lost); car?.dispose(); canvas.remove(); still.remove(); stills.forEach(u => URL.revokeObjectURL(u)); };
+    return () => { abort.abort(); delete root.dataset.carCover; offReady(); readiness.unmark('car'); offRegistry(); offFrame(); offPaid(); off1(); off2(); off3(); ro.disconnect(); canvas.removeEventListener('webglcontextlost', lost); (car ?? built)?.dispose(); canvas.remove(); still.remove(); stills.forEach(u => URL.revokeObjectURL(u)); };
   }, [onError]);
   return (
     <div ref={box} className="s04-car" aria-hidden="true" style={{ opacity: 0, visibility: 'hidden' }}>

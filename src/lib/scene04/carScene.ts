@@ -12,6 +12,8 @@ import { STORY } from '@/lib/story/scenes';
 import { createTrails, type TrailPath } from './lightTrails';
 
 const breathe = () => new Promise<void>(r => setTimeout(r, 0));
+/** ARS-111: name any piece of the build that blocked the page for more than 30 ms (a `car:` performance measure, read by the audit harness). */
+const slow = (label: string, start: number) => { const end = performance.now(); if (end - start > 30) performance.measure(`car:${label}`, { start, end }); };
 /** The files are gzipped; a server may already have undone that, so look at the first bytes. */
 const gunzip = async (blob: Blob) => {
     const head = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
@@ -26,7 +28,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const t0 = performance.now();
     const store = await carFiles();
     const pack = async (name: string) => gunzip(await store.file(name));
-    const data: any = JSON.parse(new TextDecoder().decode(await pack('scene.json.gz')));
+    const json = await pack('scene.json.gz'), tp = performance.now();
+    const data: any = JSON.parse(new TextDecoder().decode(json)); slow('parse scene.json', tp);
     await breathe();   // ARS-103: let a frame through between parses (the whole build was one 0.7 s task on a phone)
     // ---- later scenes in the same city (Scene 05 …): their new pieces, camera frames and label points continue the car film
     const carFrames = data.frames.length;
@@ -68,6 +71,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         const local = URL.createObjectURL(await store.file(name));
         try {
             const t = await loader.loadAsync(local);
+            await (t.image as HTMLImageElement).decode?.().catch(() => {});   // ARS-111: decode off the main thread now, not inside the first upload
             t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
             return t;
         } finally { URL.revokeObjectURL(local); }
@@ -293,7 +297,9 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const tFetched = performance.now();
     const geometries: THREE.BufferGeometry[] = [];
     let slice = performance.now();
+    let doing = '';
     const rest = async () => {
+        slow(doing, slice);
         if (performance.now() - slice > 6) {
             await breathe();
             signal.throwIfAborted();
@@ -449,6 +455,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const place = new THREE.Matrix4();
     /** Turn one decoded stage into meshes. */
     const build = async ({ geoms, rows: placements }: Decoded) => {
+        slice = performance.now(); doing = 'geoms';
         const made = new Map<number, THREE.BufferGeometry>(), batches = new Map<string, { m: number; group: string; parts: THREE.BufferGeometry[] }>(), baked = new Set<number>(), kept = new Set<number>();
         for (const [id, d] of geoms) {
             const geo = new THREE.BufferGeometry();
@@ -457,9 +464,11 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             if (d.uv) geo.setAttribute('uv', new THREE.BufferAttribute(d.uv, 2));
             geo.setIndex(new THREE.BufferAttribute(d.index, 1));
             made.set(id, keep(geo));
+            await rest();   // ARS-111: the bounding spheres of a whole stage were one 0.2 s task on a phone
         }
         for (const [index, rows] of placements) {
             const it = data.instances[index], g = data.geoms[it.g], source = made.get(it.g)!;
+            doing = `place ${materials[g.mat].name} n${it.n} ni${g.ni}`;
             const at = (k: number) => { const r = rows.subarray(k * 12, k * 12 + 12); return place.set(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11], 0, 0, 0, 1); };
             // Small, rarely repeated pieces are merged together per material, which turns thousands of draw calls into a few hundred.
             if (!it.tog && !materials[g.mat].transparent && (it.n === 1 || it.n * g.ni < 30000)) {
@@ -509,6 +518,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             await rest();
         }
         for (const b of batches.values()) {
+            doing = `merge ${materials[b.m].name} ${b.parts.length}`;
             const merged = mergeGeometries(b.parts, false);
             if (!merged)
                 throw new Error('car scene: could not merge geometry');
@@ -522,12 +532,22 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     };
     /** Add what build() made, after its shaders are ready so that nothing stutters when it appears. */
     const show = async () => {
-        openJunction();
+        let t = performance.now();
+        openJunction(); slow('openJunction', t);
         const list = pending; pending = [];
-        const holder = new THREE.Group();
-        list.forEach(([mesh]) => holder.add(mesh));
-        await renderer.compileAsync(holder, camera, scene);
-        list.forEach(([mesh, group]) => groups[group].add(mesh));
+        // ARS-111: compile() builds every new shader program at once (0.27 s for stage 1 on a phone); hand it ~80 meshes per task instead.
+        // The programs then link in parallel (KHR_parallel_shader_compile) and are all waited for together.
+        const ready: Promise<unknown>[] = [];
+        for (let i = 0; i < list.length; i += 80) {
+            const holder = new THREE.Group();
+            list.slice(i, i + 80).forEach(([mesh]) => holder.add(mesh));
+            t = performance.now();
+            ready.push(renderer.compileAsync(holder, camera, scene)); slow(`compile ${Math.min(80, list.length - i)} meshes`, t);
+            await breathe();
+        }
+        await Promise.all(ready);
+        t = performance.now();
+        list.forEach(([mesh, group]) => groups[group].add(mesh)); slow('add', t);
     };
     await build(first);
     for (const [stage, bytes] of laterStages) await build(await decodeStageAsync(data, stage, bytes));
@@ -808,30 +828,58 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     resize(canvas.clientWidth || 1280, canvas.clientHeight || 720);
     apply(0);
     await show();
-    await renderer.compileAsync(scene, camera);
+    let tc = performance.now(); const allReady = renderer.compileAsync(scene, camera); slow('compile scene', tc);
+    await allReady;
     const tCompiled = performance.now();
     const timings = { fetchMs: Math.round(tFetched - t0), buildMs: Math.round(tBuilt - tFetched), compileMs: Math.round(tCompiled - tBuilt), firstViewMs: Math.round(tCompiled - t0), fullMs: 0 };
     let lastFrame = 0;
+    let stagesDone = false, warmedAll = () => {};
+    const warmDone = new Promise<void>(r => { warmedAll = r; });
     const complete = (async () => {
         for (const stage of [2, 3]) {
             const bytes = await pack(`s${stage}.bin.gz`);
             signal.throwIfAborted();
             await build(await decodeStageAsync(data, stage, bytes));
-            apply(lastFrame);
+            tc = performance.now(); apply(lastFrame); slow('apply', tc);
             await show();
             onStage?.(stage);
         }
         timings.fullMs = Math.round(performance.now() - t0);
+        stagesDone = true;   // ARS-111: until now the warm-up must keep going (it used to stop for good if it caught up before stage 2 arrived)
         await breathe();
         if (materials.some((m: any) => mirrorNames.test(m.name))) {
-            const capture = (frame: number) => {
-                const rt = new THREE.WebGLCubeRenderTarget(512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+            // ARS-111: the capture used to stall the page 0.35 s (desktop) because it was the first draw in a cube render target: every
+            // material compiled again (a render target has no tone mapping, so the programs differ) and the whole city uploaded in one task.
+            // Now it waits until the warm-up has uploaded the city, and the render-target programs are compiled in parallel first.
+            await Promise.race([warmDone, new Promise(r => setTimeout(r, 15000))]);
+            signal.throwIfAborted();
+            const make = () => new THREE.WebGLCubeRenderTarget(512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+            const capture = (frame: number, rt = make()) => {
                 const cam = new THREE.CubeCamera(0.05, 900, rt);
                 apply(frame); scene.updateMatrixWorld(); cam.position.copy(carPos).add(new THREE.Vector3(0, 1.05, 0));
                 groups.car.visible = false; neon.visible = false; scene.add(cam); cam.update(renderer, scene); scene.remove(cam); groups.car.visible = true;
                 return rt;
             };
-            mirrorRoad = capture(40); await breathe(); mirrorGarage = capture(last);
+            // compile through stand-ins (one per material and kind) so the work can be cut into tasks; the real meshes stay where they are
+            const road = make(), before = renderer.getRenderTarget(), cubeCam = new THREE.PerspectiveCamera(90, 1, 0.05, 900), seen = new Set<string>(), stand: THREE.Object3D[] = [];
+            scene.traverse(o => {
+                const m = o as THREE.Mesh & { instanceColor?: THREE.InstancedBufferAttribute | null; isInstancedMesh?: boolean; isPoints?: boolean };
+                if (!(m.isMesh || m.isPoints) || !m.material || Array.isArray(m.material)) return;
+                const key = `${m.material.id}|${m.isInstancedMesh ? 1 : 0}|${m.instanceColor ? 1 : 0}|${m.geometry.attributes.color ? 1 : 0}|${m.isPoints ? 1 : 0}|${m.receiveShadow ? 1 : 0}`;
+                if (seen.has(key)) return; seen.add(key);
+                const p: any = m.isPoints ? new THREE.Points(m.geometry, m.material) : m.isInstancedMesh ? new THREE.InstancedMesh(m.geometry, m.material, 1) : new THREE.Mesh(m.geometry, m.material);
+                if (m.instanceColor) p.instanceColor = m.instanceColor;
+                p.receiveShadow = m.receiveShadow; stand.push(p);
+            });
+            const cubeReady: Promise<unknown>[] = [];
+            for (let i = 0; i < stand.length; i += 24) {
+                const holder = new THREE.Group(); holder.add(...stand.slice(i, i + 24));
+                tc = performance.now(); renderer.setRenderTarget(road); cubeReady.push(renderer.compileAsync(holder, cubeCam, scene)); renderer.setRenderTarget(before); slow('compile cube', tc);
+                await breathe();
+            }
+            await Promise.all(cubeReady); await breathe();
+            tc = performance.now(); mirrorRoad = capture(40, road); slow('mirror road', tc); await breathe();
+            tc = performance.now(); mirrorGarage = capture(last); slow('mirror garage', tc);
             // mirror glass samples the captured place directly (sharp, unlit), slightly darker than a perfect mirror
             const glass = new Map<THREE.Material, THREE.MeshBasicMaterial>();
             scene.traverse(o => {
@@ -843,7 +891,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
                 }
                 mesh.material = glass.get(mesh.material)!;
             });
-            await renderer.compileAsync(scene, camera);
+            tc = performance.now(); const mirrorReady = renderer.compileAsync(scene, camera); slow('compile mirrors', tc);
+            await mirrorReady;
             apply(lastFrame);
             onStage?.(4);
         }
@@ -855,11 +904,17 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const WARM = 31, warmed = new WeakSet<THREE.Object3D>(), warmCam = camera.clone(), texQueue = [groundMap, ...textures];
     warmCam.layers.set(WARM);
     scene.traverse(o => { if ((o as THREE.Light).isLight) o.layers.enable(WARM); });   // same lights, so the same shader programs
+    let caught = false;   // ARS-111: everything loaded so far is on the GPU (the page shows the live canvas only from then on)
     const warmStep = (perCall = 48) => {
-        for (let k = 0; k < 4 && texQueue.length; k++) renderer.initTexture(texQueue.shift()!);
+        const tw = performance.now();
+        try { return warmChunk(perCall); } finally { slow('warm step', tw); }
+    };
+    const warmChunk = (perCall: number) => {
+        if (texQueue.length) { caught = false; renderer.initTexture(texQueue.shift()!); return false; }   // ARS-111: one texture per step, on its own (4 at once plus meshes was a 0.35 s step on a phone)
         const chunk: THREE.Mesh[] = [];
         scene.traverse(o => { if (chunk.length < perCall && (o as THREE.Mesh).isMesh && !warmed.has(o)) chunk.push(o as THREE.Mesh); });
-        if (!chunk.length) return !texQueue.length;
+        if (!chunk.length) { caught = true; const done = stagesDone; if (done) warmedAll(); return done; }
+        caught = false;
         const saved = chunk.map(m => [m.visible, m.frustumCulled] as const);
         const hidden: THREE.Object3D[] = [];   // a hidden parent (e.g. a later scene's group) would hide the chunk too
         for (const m of chunk) { warmed.add(m); m.layers.enable(WARM); m.visible = true; m.frustumCulled = false;
@@ -886,5 +941,5 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         renderer.dispose();
         renderer.forceContextLoss();
     };
-    return { renderer, scene, camera, render, animating, resize, labels, dispose, warmStep, frames: carFrames, total: data.frames.length, segments, timings, complete };
+    return { renderer, scene, camera, render, animating, resize, labels, dispose, warmStep, caughtUp: () => caught, frames: carFrames, total: data.frames.length, segments, timings, complete };
 }
