@@ -15,7 +15,7 @@ export async function carFiles(dir = DIR) {
 
 /** Later scenes filmed in the same city (scripts/export_car_web.py with ARS_ONLY): only their new pieces, camera and label points.
  *  They continue the car film, so they load with it. Order matters: each one's frames follow the previous one's. */
-export const LATER_SCENES = [{ id: 'paid', dir: '/models/scene05/' }, { id: 'hardware', dir: '/models/scene06/' }, { id: 'ticketless', dir: '/models/scene07/' }, { id: 'ev', dir: '/models/scene08/' }] as const;
+export const LATER_SCENES = [{ id: 'paid', dir: '/models/scene05/' }, { id: 'hardware', dir: '/models/scene06/' }, { id: 'ticketless', dir: '/models/scene07/' }, { id: 'ev', dir: '/models/scene08/' }, { id: 'valet', dir: '/models/scene09/', near: 34 }] as { id: string; dir: string; near?: number }[];   // near: label fade distance in metres (Scene 09's camera stays back at the canopy)
 
 let started = false;
 /** Download every file of the scene into the browser store, in the order the scene will want them. */

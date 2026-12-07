@@ -29,7 +29,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     // ---- later scenes in the same city (Scene 05 …): their new pieces, camera frames and label points continue the car film
     const carFrames = data.frames.length;
     const laterStages: [number, ArrayBuffer][] = [];
-    data.points = [] as { name: string; p: number[]; from: number }[];
+    data.points = [] as { name: string; p: number[]; from: number; near: number }[];
     const segments: { id: string; from: number; to: number }[] = [];   // film frames of each later scene
     for (const L of LATER_SCENES) {
         if (!STORY.find(s => s.id === L.id)?.live) continue;
@@ -44,7 +44,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         for (const [k, v] of Object.entries(data.vis) as [string, number[]][]) data.vis[k] = v.concat(d.vis[k] ?? new Array(d.frames.length).fill(v[v.length - 1]));
         data.frames.push(...d.frames);
         segments.push({ id: L.id, from, to: data.frames.length - 1 });
-        data.points.push(...(d.labels ?? []).map((l: any) => ({ ...l, from })));
+        data.points.push(...(d.labels ?? []).map((l: any) => ({ ...l, from, near: L.near ?? 16 })));
         for (const st of [1, 2, 3]) laterStages.push([st + base, await unzip(`s${st}.bin.gz`)]);
     }
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -637,8 +637,11 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         return Math.hypot(g.car[3] - h.car[3], g.car[7] - h.car[7], g.car[11] - h.car[11]) / Math.max(1, Math.min(last, i + 1) - Math.max(0, i - 1)) * 24; });
     /** Position everything for a (fractional) film frame, 0 … last. */
     const apply = (frame: number) => {
-        const i = Math.min(last, Math.max(0, Math.floor(frame))), j = Math.min(last, i + 1), t = Math.min(1, Math.max(0, frame - i));
+        const i = Math.min(last, Math.max(0, Math.floor(frame))), j = Math.min(last, i + 1);
         const f = data.frames[i], g = data.frames[j];
+        // a car that jumps more than 20 m between two frames was moved while out of view (Scene 09): snap, do not glide
+        const jump = Math.hypot(g.car[3] - f.car[3], g.car[7] - f.car[7], g.car[11] - f.car[11]) > 20;
+        const t = jump ? Math.round(frame - i) : Math.min(1, Math.max(0, frame - i));
         const blend = (key: 'cam' | 'car' | 'bar', target: { p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3 }, pre?: THREE.Matrix4) => {
             ma.fromArray(f[key]).transpose();
             if (pre)
@@ -716,7 +719,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             top.set(pt.p[0], pt.p[2], -pt.p[1]);   // Blender Z-up to three.js Y-up
             const dist = camera.position.distanceTo(top), enter = Math.min(1, (lastFrame - pt.from) / 12);
             top.project(camera);
-            out.push({ name: pt.name, x: (top.x + 1) / 2 * w, y: (1 - top.y) / 2 * h, on: top.z < 1 ? Math.max(0, Math.min(1, (16 - dist) / 5)) * enter : 0 });
+            out.push({ name: pt.name, x: (top.x + 1) / 2 * w, y: (1 - top.y) / 2 * h, on: top.z < 1 ? Math.max(0, Math.min(1, (pt.near - dist) / 5)) * enter : 0 });
         }
         return out;
     };

@@ -128,7 +128,7 @@ semibold = bpy.data.fonts.load(os.path.join(FONTS, "GeneralSans-Semibold.otf"), 
 medium = bpy.data.fonts.load(os.path.join(FONTS, "GeneralSans-Medium.otf"), check_existing=True)
 for o in S.objects:
     if o.type == "FONT":
-        if GARAGE(o.matrix_world.translation):
+        if GARAGE(o.matrix_world.translation) or o.name.startswith("VALET |"):   # Scene 09's hotel lettering too (ARS-098)
             o.data.resolution_u = 12
             if not any(ord(ch) > 0x5FF for ch in o.data.body):        # Latin only; Arabic would take Zarid Sans
                 bold = o.data.font is not None and "bold" in o.data.font.name.lower()
