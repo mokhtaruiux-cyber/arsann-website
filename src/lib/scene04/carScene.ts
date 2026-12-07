@@ -858,7 +858,11 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         }
         trails = createTrails(paths);
         world.add(trails.group);
+        // ARS-112: created inside a film frame, so their shaders would compile in that frame (~90 ms on a phone); compile them in parallel
+        // and keep them out of the picture until then (render() hides them while `lateReady` is false)
+        void renderer.compileAsync(trails.group, camera, scene).then(() => { lateReady.trails = true; });
     };
+    const lateReady = { trails: false, fleet: false };
     let fleet: { near: THREE.InstancedMesh[]; far: THREE.InstancedMesh[] } | null = null, trafficLive = false;
     const ZERO = new THREE.Matrix4().makeScale(0, 0, 0), tm = new THREE.Matrix4();
     /** ARS-106: once the template sedan is built, one instanced mesh per part, a car per instance, each in its own paint. */
@@ -871,10 +875,12 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             for (let k = 0; k < n; k++) im.setMatrixAt(k, ZERO);
             if (/^Sedan paint \| instanced/.test((m.material as THREE.Material).name))
                 TRAFFIC.cars.forEach((c, k) => im.setColorAt(k, colour.setRGB(TRAFFIC.paints[c[4]][0], TRAFFIC.paints[c[4]][1], TRAFFIC.paints[c[4]][2])));
-            world.add(im);
             return im;
         });
         fleet = { near: instance('traffic'), far: instance('trafficFar') };
+        const holder = new THREE.Group(); [...fleet.near, ...fleet.far].forEach(im => holder.add(im));   // ARS-112: compile first, as for the trails
+        void renderer.compileAsync(holder, camera, scene).then(() => { lateReady.fleet = true; });
+        [...fleet.near, ...fleet.far].forEach(im => world.add(im));
     };
     /** Drive the boulevard traffic for this moment: constant speed per lane, wrapping at the boulevard's ends (the far end is behind
      *  the opening camera, the near end at Kingdom Centre's canopy); the near copy within TRAFFIC.near metres of the camera, the far copy beyond.
@@ -904,6 +910,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             trailsLive = trails ? trails.update(frame, time, buffer.x, buffer.y, renderer.getPixelRatio()) : false;
             steamLive = steam ? steam.update(frame, time, buffer.y, camera.fov) : false;
         }
+        if (trails) trails.group.visible = lateReady.trails;
+        if (fleet && !lateReady.fleet) for (const im of [...fleet.near, ...fleet.far]) im.visible = false;
         renderer.render(scene, camera);
     };
     /** true while light trails or the boulevard traffic are on screen: they move on their own, so the page keeps drawing */

@@ -138,3 +138,18 @@ Checks:
 Still open on the phone:
 - One ~85–100 ms frame per run in the car film, at about P 0.25–0.27: a draw callback, not attributed to a build step.
 - The ~200 ms task in the desert band (P ≈ 0.12), which predates this work.
+
+## ARS-113: the last ~0.1 s car-film frame
+
+A profile showed that the gold light trails and the boulevard traffic fleet are created lazily inside a film frame. Their shaders then compiled in that same frame (~90 ms on a phone).
+
+Fix: both are now compiled in parallel when they are created, and stay hidden until their programs are ready. This takes a few frames, early in the overview.
+
+| Run | Car start | Car film | Long tasks after P 0.1 |
+|---|---|---|---|
+| desk2x ARS-112 | 55.5 fps; worst 32 | 60 fps; worst 19.1 | 1, 62 ms |
+| desk2x ARS-113 | 55.4 fps; worst 29.2 | 60 fps; worst 20.3 | **0** |
+| phone ARS-112 (A / B) | worst 44 / 96 | 44.1 / 44.9 fps; worst 102 / 92 | 624 / 609 ms |
+| phone ARS-113 (A / B) | worst 109 / 126 | 44.0 / 42.3 fps; **worst 72 / 78** | **417 / 420 ms** |
+
+Left on the phone: one ~90 ms task at the end of the stage-1 build, P ≈ 0.21. It is the scene setup after the geometry: far-city boxes, sky and labels. Its place moves from run to run: sometimes it falls in the car-start band (both ARS-113 runs) and sometimes just before it (ARS-112).
