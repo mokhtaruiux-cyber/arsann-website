@@ -96,6 +96,13 @@ for o in S.objects:
                 o.data.font = o.data.font_bold = o.data.font_italic = o.data.font_bold_italic = semibold if bold else medium
         else:
             o.data.resolution_u = 2
+# Bay 03 "SMART PARKING" panel: the lettering ran edge to edge (6.42 m text on a 6.43 m panel). Owner 2026-12-07: widen the
+# panel for real-sign margins, about 45 cm each side. Scaled in world X about the panel centre; only in this export, the .blend is untouched.
+PANEL_X, PANEL_K = 98.325, 1.14
+for name in ("Smart Parking | architectural backing", "Smart Parking | face", "Smart Parking | inset luminous rule"):
+    o = bpy.data.objects.get(name)
+    if o is not None:
+        o.matrix_world = Matrix.Translation((PANEL_X, 0, 0)) @ Matrix.Diagonal((PANEL_K, 1, 1, 1)) @ Matrix.Translation((-PANEL_X, 0, 0)) @ o.matrix_world
 LOD = {}
 parked = {o.data for o in bpy.data.objects if o.type == "MESH" and o.data.name.startswith("model3") and not under(o, ROOT)}
 for me in parked:
