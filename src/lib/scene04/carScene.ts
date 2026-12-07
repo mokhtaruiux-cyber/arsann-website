@@ -6,7 +6,7 @@ import { carAudio } from './carAudio';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { carFiles, LATER_SCENES } from './carFiles';
-import { decodeStage, type Decoded } from './unpack';
+import { decodeStageAsync, type Decoded } from './unpack';
 import { STORY } from '@/lib/story/scenes';
 import { createTrails, type TrailPath } from './lightTrails';
 
@@ -26,6 +26,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const store = await carFiles();
     const pack = async (name: string) => gunzip(await store.file(name));
     const data: any = JSON.parse(new TextDecoder().decode(await pack('scene.json.gz')));
+    await breathe();   // ARS-103: let a frame through between parses (the whole build was one 0.7 s task on a phone)
     // ---- later scenes in the same city (Scene 05 …): their new pieces, camera frames and label points continue the car film
     const carFrames = data.frames.length;
     const laterStages: [number, ArrayBuffer][] = [];
@@ -35,6 +36,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         if (!STORY.find(s => s.id === L.id)?.live) continue;
         const files = await carFiles(L.dir), unzip = async (n: string) => gunzip(await files.file(n));
         const d: any = JSON.parse(new TextDecoder().decode(await unzip('scene.json.gz')));
+        await breathe();
         const nMat = data.materials.length, nGeom = data.geoms.length, base = 10 * (laterStages.length / 3 + 1), from = data.frames.length;
         data.materials.push(...d.materials);
         data.geoms.push(...d.geoms.map((g: any) => ({ ...g, mat: g.mat + nMat, s: g.s + base })));
@@ -43,6 +45,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         for (const k of Object.keys(d.vis)) if (!(k in data.vis)) data.vis[k] = new Array(from).fill(0);
         for (const [k, v] of Object.entries(data.vis) as [string, number[]][]) data.vis[k] = v.concat(d.vis[k] ?? new Array(d.frames.length).fill(v[v.length - 1]));
         data.frames.push(...d.frames);
+        await breathe();
         segments.push({ id: L.id, from, to: data.frames.length - 1 });
         data.points.push(...(d.labels ?? []).map((l: any) => ({ ...l, from, near: L.near ?? 16 })));
         for (const st of [1, 2, 3]) laterStages.push([st + base, await unzip(`s${st}.bin.gz`)]);
@@ -282,7 +285,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         };
         m.customProgramCacheKey = () => key + (ground ? '|bakeG' : '|bakeM');
     };
-    const first = decodeStage(data, 1, await pack('s1.bin.gz'));
+    const first = await decodeStageAsync(data, 1, await pack('s1.bin.gz'));
     const tFetched = performance.now();
     const geometries: THREE.BufferGeometry[] = [];
     let slice = performance.now();
@@ -518,7 +521,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         list.forEach(([mesh, group]) => groups[group].add(mesh));
     };
     await build(first);
-    for (const [stage, bytes] of laterStages) await build(decodeStage(data, stage, bytes));
+    for (const [stage, bytes] of laterStages) await build(await decodeStageAsync(data, stage, bytes));
     // far city: a list of boxes drawn as instances
     const unit = new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5);
     geometries.push(unit);
@@ -763,7 +766,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         for (const stage of [2, 3]) {
             const bytes = await pack(`s${stage}.bin.gz`);
             signal.throwIfAborted();
-            await build(decodeStage(data, stage, bytes));
+            await build(await decodeStageAsync(data, stage, bytes));
             apply(lastFrame);
             await show();
             onStage?.(stage);

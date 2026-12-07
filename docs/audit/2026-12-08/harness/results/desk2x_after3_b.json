@@ -1,0 +1,272 @@
+{
+ "url": "http://127.0.0.1:4100/en/",
+ "profile": "desk2x",
+ "readyMs": 3022,
+ "errors": [],
+ "H": 59704,
+ "earth": {
+  "frames": 1260,
+  "fps": 59.2,
+  "p50": 16.6,
+  "p95": 19.1,
+  "p99": 23.4,
+  "max": 161.4,
+  "over33": 6,
+  "over50": 3,
+  "drawsMax": null,
+  "trisMax": null
+ },
+ "landing": {
+  "frames": 322,
+  "fps": 55.5,
+  "p50": 16.6,
+  "p95": 21.2,
+  "p99": 58.4,
+  "max": 248.8,
+  "over33": 7,
+  "over50": 5,
+  "drawsMax": null,
+  "trisMax": null
+ },
+ "horse": {
+  "frames": 961,
+  "fps": 58.4,
+  "p50": 16.7,
+  "p95": 22.7,
+  "p99": 27,
+  "max": 30.1,
+  "over33": 0,
+  "over50": 0,
+  "drawsMax": null,
+  "trisMax": null
+ },
+ "longTasks": [
+  {
+   "at": 11154,
+   "ms": 79,
+   "P": 0.028
+  },
+  {
+   "at": 26649,
+   "ms": 150,
+   "P": 0.105
+  },
+  {
+   "at": 30784,
+   "ms": 56,
+   "P": 0.125
+  },
+  {
+   "at": 31621,
+   "ms": 81,
+   "P": 0.13
+  },
+  {
+   "at": 31746,
+   "ms": 149,
+   "P": 0.131
+  },
+  {
+   "at": 32176,
+   "ms": 239,
+   "P": 0.132
+  }
+ ],
+ "longTaskCount": 6,
+ "longTaskMs": 754,
+ "loaf": [
+  {
+   "at": 7,
+   "ms": 194,
+   "block": 137,
+   "render": 185,
+   "sy": 0,
+   "scripts": [],
+   "P": 0
+  },
+  {
+   "at": 275,
+   "ms": 185,
+   "block": 134,
+   "render": 1,
+   "sy": 0,
+   "scripts": [
+    {
+     "ms": 184,
+     "inv": "MessagePort.onmessage",
+     "fn": "z",
+     "src": "092r-mewpaf3q.js:225801",
+     "fl": 2
+    }
+   ],
+   "P": 0
+  },
+  {
+   "at": 26637,
+   "ms": 162,
+   "block": 100,
+   "render": 149,
+   "sy": 6298,
+   "scripts": [
+    {
+     "ms": 148,
+     "inv": "FrameRequestCallback",
+     "fn": "t",
+     "src": "126zx7g966pwo.js:14100",
+     "fl": 6
+    }
+   ],
+   "P": 0.105
+  },
+  {
+   "at": 31738,
+   "ms": 163,
+   "block": 104,
+   "render": 4,
+   "sy": 7802,
+   "scripts": [
+    {
+     "ms": 150,
+     "inv": "TimerHandler:setTimeout",
+     "fn": "t",
+     "src": "2c-ovcze0t5zy.js:337090",
+     "fl": 0
+    }
+   ],
+   "P": 0.131
+  },
+  {
+   "at": 32170,
+   "ms": 249,
+   "block": 193,
+   "render": 3,
+   "sy": 7910,
+   "scripts": [
+    {
+     "ms": 240,
+     "inv": "TimerHandler:setTimeout",
+     "fn": "",
+     "src": ":-1",
+     "fl": 0
+    }
+   ],
+   "P": 0.132
+  }
+ ],
+ "gpuMemMB": {
+  "tex0": 83.8,
+  "tex1": 278.8,
+  "tex2": 103.9,
+  "rb0": 16.6,
+  "rb1": 215.3,
+  "rb2": 18,
+  "liveTextures": 69
+ },
+ "recon": {
+  "fps": 59.3,
+  "avgMs": 16.87,
+  "p95Ms": 18,
+  "maxMs": 150,
+  "spikes33": 2,
+  "frames": 900,
+  "calls": 63,
+  "triangles": 84004,
+  "geometries": 67,
+  "textures": 8,
+  "programs": 16,
+  "maxTex": 16384,
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2 Pro, Unspecified Version)",
+  "tier": "low",
+  "quality": "low",
+  "camera": "CAM_SCENE01 fov=32.4 pos=4.45,3.96,-3.68"
+ },
+ "canvases": [
+  "2592x1675",
+  "2592x1675",
+  "2592x1675"
+ ],
+ "downloadKB": {
+  "total": 24211,
+  "earth": 1913,
+  "desertDive": 0,
+  "horseWalk": 5853,
+  "js": 2117
+ },
+ "biggest": [
+  {
+   "n": "/models/scene04/s1.bin.gz?v=11f536d36f",
+   "s": 26856,
+   "kb": 9297
+  },
+  {
+   "n": "/models/scene03/heritage-blender.glb?v=20261205a",
+   "s": 11028,
+   "kb": 5312
+  },
+  {
+   "n": "/models/scene04/s2.bin.gz?v=11f536d36f",
+   "s": 26940,
+   "kb": 2117
+  },
+  {
+   "n": "/models/scene01/v3/scene01_origin.notex.glb",
+   "s": 5,
+   "kb": 1187
+  },
+  {
+   "n": "/models/scene04/s3.bin.gz?v=11f536d36f",
+   "s": 26958,
+   "kb": 545
+  },
+  {
+   "n": "/audio/scene03/wind.mp3",
+   "s": 446,
+   "kb": 482
+  },
+  {
+   "n": "/_next/static/chunks/33vbglkbcj74y.js",
+   "s": 5,
+   "kb": 375
+  },
+  {
+   "n": "/_next/static/chunks/2c-ovcze0t5zy.js",
+   "s": 5,
+   "kb": 348
+  },
+  {
+   "n": "/textures/scene01/v4/day_global_2048.webp",
+   "s": 846,
+   "kb": 300
+  },
+  {
+   "n": "/models/scene04/tex/short01_diffuse.webp?v=11f536d36f",
+   "s": 26928,
+   "kb": 294
+  },
+  {
+   "n": "/models/scene04/scene.json.gz?v=11f536d36f",
+   "s": 26904,
+   "kb": 265
+  },
+  {
+   "n": "/_next/static/chunks/1klrcta1pnvrg.js",
+   "s": 5,
+   "kb": 257
+  },
+  {
+   "n": "/_next/static/chunks/092r-mewpaf3q.js",
+   "s": 5,
+   "kb": 224
+  },
+  {
+   "n": "/models/scene04/ground.webp?v=11f536d36f",
+   "s": 26846,
+   "kb": 194
+  },
+  {
+   "n": "/textures/scene01/v4/puffs.webp",
+   "s": 883,
+   "kb": 187
+  }
+ ]
+}

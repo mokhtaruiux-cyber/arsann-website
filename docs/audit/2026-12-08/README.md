@@ -62,3 +62,21 @@ The whole Earth band downloads 1.9 MB. The page downloads 24 MB before the car s
 - On phones, keep one live canvas, or pause and free the off-screen ones (Earth after the dive, desert after the walk).
 - Re-export the desert GLB with KTX2 textures and drop the duplicated ground and eye images. This is Blender production work and needs approval.
 - Test on a real phone. CPU emulation does not include GPU fill rate.
+
+## After ARS-103 (same machine, build and profiles)
+
+ARS-103 changes:
+- The car film downloads only once the desert dive starts, and builds during the horse walk.
+- Its geometry decode (35 MB, stage 1) runs in a Worker (`src/lib/scene04/unpack.worker.ts`).
+
+| Run | Earth | Desert dive | Horse walk |
+|---|---|---|---|
+| desk2x before (A / B) | 34.7 / 57.6 fps; worst 5079 / 268 ms | 58.9 / 60.3 fps | 57–58 fps |
+| desk2x after (2 runs) | **59.2 fps; worst 160 ms; 3 frames > 50 ms** | 55 fps; worst 250 ms | 58.4 fps; worst 30–51 ms |
+| phone before | 44.1 fps; p95 51 ms | **19.8 fps; worst 701 ms** | 47 fps; worst 363 ms |
+| phone after (2 runs) | 44–47 fps; p95 50 ms | **38.6 / 48 fps; worst 200 ms** | 44–46 fps; worst 250–280 ms |
+
+Still open:
+- **Phone Earth:** about 11–14 frames over 50 ms. These come from the desert being prepared during the Earth: its WebP textures are decoded with `createImageBitmap` (about 330 ms at P 0.067), and its first frames compile shaders (about 190 ms).
+  - Fix: the desert GLB needs KTX2 textures, with the duplicated ground and eye images dropped. That is a Blender re-export, so it waits for owner approval.
+- **Car scene's own start (P ≈ 0.23–0.27):** single build steps of 1–1.8 s. These come from building stage 2 geometry and compiling its shaders, while the car scene itself is on screen. This is outside the Earth and desert bands and is the next candidate.

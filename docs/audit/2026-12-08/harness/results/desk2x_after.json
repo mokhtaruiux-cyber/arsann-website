@@ -1,0 +1,289 @@
+{
+ "url": "http://127.0.0.1:4100/en/",
+ "profile": "desk2x",
+ "readyMs": 3020,
+ "errors": [],
+ "H": 59704,
+ "earth": {
+  "frames": 1260,
+  "fps": 59.3,
+  "p50": 16.6,
+  "p95": 19.7,
+  "p99": 25.6,
+  "max": 155.6,
+  "over33": 7,
+  "over50": 2,
+  "drawsMax": null,
+  "trisMax": null
+ },
+ "landing": {
+  "frames": 325,
+  "fps": 54.8,
+  "p50": 16.6,
+  "p95": 22.3,
+  "p99": 91.9,
+  "max": 238.9,
+  "over33": 7,
+  "over50": 5,
+  "drawsMax": null,
+  "trisMax": null
+ },
+ "horse": {
+  "frames": 959,
+  "fps": 58.3,
+  "p50": 16.7,
+  "p95": 22.6,
+  "p99": 27.6,
+  "max": 48.3,
+  "over33": 1,
+  "over50": 0,
+  "drawsMax": null,
+  "trisMax": null
+ },
+ "longTasks": [
+  {
+   "at": 11127,
+   "ms": 78,
+   "P": 0.028
+  },
+  {
+   "at": 26650,
+   "ms": 140,
+   "P": 0.105
+  },
+  {
+   "at": 30637,
+   "ms": 171,
+   "P": 0.125
+  },
+  {
+   "at": 31580,
+   "ms": 76,
+   "P": 0.129
+  },
+  {
+   "at": 31700,
+   "ms": 151,
+   "P": 0.13
+  },
+  {
+   "at": 32128,
+   "ms": 232,
+   "P": 0.132
+  }
+ ],
+ "longTaskCount": 6,
+ "longTaskMs": 848,
+ "loaf": [
+  {
+   "at": 9,
+   "ms": 186,
+   "block": 131,
+   "render": 179,
+   "sy": 0,
+   "scripts": [],
+   "P": 0
+  },
+  {
+   "at": 268,
+   "ms": 188,
+   "block": 137,
+   "render": 1,
+   "sy": 0,
+   "scripts": [
+    {
+     "ms": 187,
+     "inv": "MessagePort.onmessage",
+     "fn": "z",
+     "src": "092r-mewpaf3q.js:225801",
+     "fl": 2
+    }
+   ],
+   "P": 0
+  },
+  {
+   "at": 26634,
+   "ms": 156,
+   "block": 90,
+   "render": 140,
+   "sy": 6298,
+   "scripts": [
+    {
+     "ms": 139,
+     "inv": "FrameRequestCallback",
+     "fn": "t",
+     "src": "126zx7g966pwo.js:14100",
+     "fl": 3
+    }
+   ],
+   "P": 0.105
+  },
+  {
+   "at": 30637,
+   "ms": 174,
+   "block": 123,
+   "render": 2,
+   "sy": 7469,
+   "scripts": [
+    {
+     "ms": 171,
+     "inv": "Response.arrayBuffer.then",
+     "fn": "",
+     "src": "0ou9pkaij6o4v.js:3558",
+     "fl": 0
+    }
+   ],
+   "P": 0.125
+  },
+  {
+   "at": 31700,
+   "ms": 156,
+   "block": 106,
+   "render": 4,
+   "sy": 7765,
+   "scripts": [
+    {
+     "ms": 151,
+     "inv": "TimerHandler:setTimeout",
+     "fn": "t",
+     "src": "2c-ovcze0t5zy.js:337090",
+     "fl": 0
+    }
+   ],
+   "P": 0.13
+  },
+  {
+   "at": 32124,
+   "ms": 239,
+   "block": 185,
+   "render": 3,
+   "sy": 7869,
+   "scripts": [
+    {
+     "ms": 232,
+     "inv": "TimerHandler:setTimeout",
+     "fn": "",
+     "src": ":-1",
+     "fl": 0
+    }
+   ],
+   "P": 0.132
+  }
+ ],
+ "gpuMemMB": {
+  "tex0": 83.8,
+  "tex1": 278.8,
+  "tex2": 103.9,
+  "rb0": 16.6,
+  "rb1": 215.3,
+  "rb2": 18,
+  "liveTextures": 68
+ },
+ "recon": {
+  "fps": 59.3,
+  "avgMs": 16.88,
+  "p95Ms": 18,
+  "maxMs": 140,
+  "spikes33": 3,
+  "frames": 900,
+  "calls": 63,
+  "triangles": 84004,
+  "geometries": 67,
+  "textures": 7,
+  "programs": 14,
+  "maxTex": 16384,
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2 Pro, Unspecified Version)",
+  "tier": "low",
+  "quality": "low",
+  "camera": "CAM_SCENE01 fov=32.4 pos=4.45,3.96,-3.68"
+ },
+ "canvases": [
+  "2592x1675",
+  "2592x1675",
+  "2592x1675"
+ ],
+ "downloadKB": {
+  "total": 24208,
+  "earth": 1913,
+  "desertDive": 0,
+  "horseWalk": 5853,
+  "js": 2115
+ },
+ "biggest": [
+  {
+   "n": "/models/scene04/s1.bin.gz?v=11f536d36f",
+   "s": 26861,
+   "kb": 9297
+  },
+  {
+   "n": "/models/scene03/heritage-blender.glb?v=20261205a",
+   "s": 11024,
+   "kb": 5312
+  },
+  {
+   "n": "/models/scene04/s2.bin.gz?v=11f536d36f",
+   "s": 26947,
+   "kb": 2117
+  },
+  {
+   "n": "/models/scene01/v3/scene01_origin.notex.glb",
+   "s": 7,
+   "kb": 1187
+  },
+  {
+   "n": "/models/scene04/s3.bin.gz?v=11f536d36f",
+   "s": 26962,
+   "kb": 545
+  },
+  {
+   "n": "/audio/scene03/wind.mp3",
+   "s": 443,
+   "kb": 482
+  },
+  {
+   "n": "/_next/static/chunks/33vbglkbcj74y.js",
+   "s": 7,
+   "kb": 375
+  },
+  {
+   "n": "/_next/static/chunks/2c-ovcze0t5zy.js",
+   "s": 7,
+   "kb": 348
+  },
+  {
+   "n": "/textures/scene01/v4/day_global_2048.webp",
+   "s": 841,
+   "kb": 300
+  },
+  {
+   "n": "/models/scene04/tex/short01_diffuse.webp?v=11f536d36f",
+   "s": 26943,
+   "kb": 294
+  },
+  {
+   "n": "/models/scene04/scene.json.gz?v=11f536d36f",
+   "s": 26920,
+   "kb": 265
+  },
+  {
+   "n": "/_next/static/chunks/1klrcta1pnvrg.js",
+   "s": 7,
+   "kb": 257
+  },
+  {
+   "n": "/_next/static/chunks/092r-mewpaf3q.js",
+   "s": 6,
+   "kb": 224
+  },
+  {
+   "n": "/models/scene04/ground.webp?v=11f536d36f",
+   "s": 26855,
+   "kb": 194
+  },
+  {
+   "n": "/textures/scene01/v4/puffs.webp",
+   "s": 849,
+   "kb": 187
+  }
+ ]
+}

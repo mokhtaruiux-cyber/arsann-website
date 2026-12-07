@@ -1,51 +1,28 @@
-/** Turns one packed stage (see scripts/pack_car.mjs) back into geometry arrays and instance placements. */
+/** Turns packed car-film stages back into geometry; decodeStageAsync runs the decoder in a Worker (ARS-103). */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-type Words = Uint16Array | Uint32Array;
-export type Decoded = { geoms: Map<number, { position: Float32Array<ArrayBuffer>; normal: Int8Array<ArrayBuffer>; index: Uint16Array<ArrayBuffer> | Uint32Array<ArrayBuffer>; uv: Float32Array<ArrayBuffer> | null }>; rows: Map<number, Float32Array> };
-const unplane = <T extends Words>(bytes: Uint8Array, at: number, count: number, width: number, Type: new (n: number) => T): T => {
-  const out = new Type(count);
-  for (let k = 0; k < width; k++) { const base = at + k * count; for (let i = 0; i < count; i++) out[i] |= bytes[base + i] << (8 * k); }
-  return out;
-};
+import { decodeStage, type Decoded } from './unpackCore';
+export { decodeStage, type Decoded };
 
-export function decodeStage(data: any, stage: number, buffer: ArrayBuffer): Decoded {
-  const bytes = new Uint8Array(buffer), geoms: Decoded['geoms'] = new Map(), rows: Decoded['rows'] = new Map();
-  let at = 0;
-  data.geoms.forEach((g: any, id: number) => {
-    if (g.s !== stage) return;
-    const { nv, ni } = g;
-    const zz = unplane(bytes, at, nv * 3, 2, Uint16Array); at += nv * 6;
-    const position = new Float32Array(nv * 3), normal = new Int8Array(nv * 3);
-    for (let c = 0; c < 3; c++) {
-      let p = 0, n = 0;
-      for (let i = 0; i < nv; i++) {
-        const z = zz[c * nv + i];
-        p = ((p + ((z >>> 1) ^ -(z & 1))) << 16) >> 16;
-        position[i * 3 + c] = g.c[c] + p / 32767 * g.h[c];
-        n = ((n + bytes[at + c * nv + i]) << 24) >> 24;
-        normal[i * 3 + c] = n;
-      }
-    }
-    at += nv * 3;
-    const wide = nv > 65535, w = wide ? 4 : 2;
-    const codes = unplane(bytes, at, ni, w, Uint32Array); at += ni * w;
-    const index = wide ? new Uint32Array(ni) : new Uint16Array(ni);
-    for (let i = 0, next = 0; i < ni; i++) index[i] = codes[i] ? next - codes[i] : next++;
-    let uv: Float32Array<ArrayBuffer> | null = null;
-    if (g.t) {
-      const f = new Float32Array(unplane(bytes, at, nv * 2, 4, Uint32Array).buffer as ArrayBuffer); at += nv * 8;
-      uv = new Float32Array(nv * 2);
-      for (let i = 0; i < nv; i++) { uv[i * 2] = f[i]; uv[i * 2 + 1] = f[nv + i]; }
-    }
-    geoms.set(id, { position, normal, index, uv });
+/** ARS-103: decodeStage in a Worker (the main thread stays free for the scene on screen). Falls back to the main thread if a Worker cannot start. */
+let worker: Worker | null | undefined; let seq = 0;
+const pending = new Map<number, { ok: (d: Decoded) => void; no: (e: Error) => void }>();
+function getWorker(): Worker | null {
+  if (worker !== undefined) return worker;
+  try {
+    worker = new Worker(new URL('./unpack.worker.ts', import.meta.url), { type: 'module' });
+    worker.onmessage = (e: MessageEvent<{ id: number; d?: Decoded; err?: string }>) => { const p = pending.get(e.data.id); if (!p) return; pending.delete(e.data.id); if (e.data.d) p.ok(e.data.d); else p.no(new Error(e.data.err)); };
+    worker.onerror = ev => { ev.preventDefault?.(); for (const p of pending.values()) p.no(new Error('unpack worker failed')); pending.clear(); worker?.terminate(); worker = null; };
+  } catch { worker = null; }
+  return worker;
+}
+export function decodeStageAsync(data: any, stage: number, buffer: ArrayBuffer): Promise<Decoded> {
+  const w = getWorker();
+  if (!w) return Promise.resolve(decodeStage(data, stage, buffer));
+  const meta = { geoms: data.geoms.map((g: any) => ({ s: g.s, nv: g.nv, ni: g.ni, c: g.c, h: g.h, t: g.t })), instances: data.instances.map((it: any) => ({ g: it.g, n: it.n })) };
+  const id = ++seq;
+  return new Promise<Decoded>((ok, no) => {
+    pending.set(id, { ok, no });
+    try { w.postMessage({ id, meta, stage, buffer }, [buffer]); }
+    catch { pending.delete(id); ok(decodeStage(data, stage, buffer)); }   // nothing was transferred: decode here
   });
-  data.instances.forEach((it: any, i: number) => {
-    if (data.geoms[it.g].s !== stage) return;
-    const col = new Float32Array(unplane(bytes, at, it.n * 12, 4, Uint32Array).buffer as ArrayBuffer); at += it.n * 48;
-    const r = new Float32Array(it.n * 12);
-    for (let k = 0; k < it.n; k++) for (let c = 0; c < 12; c++) r[k * 12 + c] = col[c * it.n + k];
-    rows.set(i, r);
-  });
-  if (at !== bytes.length) throw new Error(`stage ${stage}: read ${at} of ${bytes.length} bytes`);
-  return { geoms, rows };
 }

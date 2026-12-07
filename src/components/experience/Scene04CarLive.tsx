@@ -119,8 +119,11 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
         console.info('[scene04] car scene ready', car.timings);
       } catch (err) { if (!abort.signal.aborted) { console.error('[scene04] live car scene failed, using the image sequence', err); onError(); } }
     };
-    const background = () => { if (readiness.has('desert') || scene02Progress.ref.current > 0) void prefetchCar(); };
-    const early = () => { background(); if (readiness.has('desert') || scene02Progress.ref.current > 0.4 || scene03Progress.ref.current > 0) void load(); };
+    // ARS-103: nothing of the car film (12 MB download, gunzip + JSON parse + geometry build, GPU warm-up) may run while the Earth is on screen:
+    // it caused the Earth's stutter (0.2-5 s main-thread tasks, audit 2026-12-08). Download once the desert dive starts, build during the horse walk;
+    // the scroll gate still holds at the end of the walk (split3) until the car can draw.
+    const background = () => { if (scene02Progress.ref.current > 0) void prefetchCar(); };
+    const early = () => { background(); if (scene02Progress.ref.current > 0.6 || scene03Progress.ref.current > 0) void load(); };
     const onP4 = (p: number) => { q = p; dirty = true; if (p > 0) { void load(); void standIn(); } show(); };
     const offReady = readiness.subscribe(early);
     const offLater = ['paid', 'hardware', 'ticketless', 'ev', 'valet', 'onstreet'].map(id => storyProgress(id).subscribe(() => { dirty = true; })); const offPaid = () => offLater.forEach(o => o());
