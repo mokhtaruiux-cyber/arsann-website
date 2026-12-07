@@ -1,0 +1,419 @@
+{
+ "url": "http://127.0.0.1:4100/en/",
+ "profile": "phone",
+ "readyMs": 3348,
+ "errors": [],
+ "H": 28525,
+ "carSteps": [
+  {
+   "n": "place FC | shrub leaf n1 ni137280",
+   "at": 14809,
+   "ms": 42
+  },
+  {
+   "n": "measure FC | RZ asphalt cross street",
+   "at": 17058,
+   "ms": 33
+  },
+  {
+   "n": "compile cube",
+   "at": 23313,
+   "ms": 31
+  },
+  {
+   "n": "mirror face 0",
+   "at": 23551,
+   "ms": 41
+  }
+ ],
+ "earth": {
+  "frames": 262,
+  "fps": 44.7,
+  "p50": 16.9,
+  "p95": 49.9,
+  "p99": 117.8,
+  "max": 328.9,
+  "over33": 25,
+  "over50": 13,
+  "drawsMax": null,
+  "trisMax": null
+ },
+ "desert": {
+  "frames": 205,
+  "fps": 51,
+  "p50": 16.9,
+  "p95": 30.8,
+  "p99": 53.6,
+  "max": 207.2,
+  "over33": 9,
+  "over50": 3,
+  "drawsMax": null,
+  "trisMax": null
+ },
+ "carStart": {
+  "frames": 129,
+  "fps": 50.5,
+  "p50": 16.5,
+  "p95": 37.3,
+  "p99": 87.1,
+  "max": 96.3,
+  "over33": 7,
+  "over50": 4,
+  "drawsMax": null,
+  "trisMax": null
+ },
+ "car": {
+  "frames": 278,
+  "fps": 44.9,
+  "p50": 18.1,
+  "p95": 36.9,
+  "p99": 61,
+  "max": 92.2,
+  "over33": 38,
+  "over50": 8,
+  "drawsMax": null,
+  "trisMax": null
+ },
+ "longTasks": [
+  {
+   "at": 8945,
+   "ms": 66,
+   "P": 0.056
+  },
+  {
+   "at": 9062,
+   "ms": 111,
+   "P": 0.058
+  },
+  {
+   "at": 9282,
+   "ms": 322,
+   "P": 0.059
+  },
+  {
+   "at": 9979,
+   "ms": 54,
+   "P": 0.068
+  },
+  {
+   "at": 10063,
+   "ms": 57,
+   "P": 0.068
+  },
+  {
+   "at": 10530,
+   "ms": 79,
+   "P": 0.081
+  },
+  {
+   "at": 10612,
+   "ms": 56,
+   "P": 0.085
+  },
+  {
+   "at": 10845,
+   "ms": 64,
+   "P": 0.091
+  },
+  {
+   "at": 11496,
+   "ms": 186,
+   "P": 0.104
+  },
+  {
+   "at": 12789,
+   "ms": 194,
+   "P": 0.134
+  },
+  {
+   "at": 17501,
+   "ms": 87,
+   "P": 0.213
+  },
+  {
+   "at": 17991,
+   "ms": 59,
+   "P": 0.215
+  },
+  {
+   "at": 19979,
+   "ms": 83,
+   "P": 0.248
+  }
+ ],
+ "longTaskCount": 13,
+ "longTaskMs": 1418,
+ "loaf": [
+  {
+   "at": 26,
+   "ms": 195,
+   "block": 90,
+   "render": 70,
+   "sy": 0,
+   "scripts": [
+    {
+     "ms": 69,
+     "inv": "http://127.0.0.1:4100/_next/static/chunks/092r-mewpaf3q.js",
+     "fn": "",
+     "src": "092r-mewpaf3q.js:0",
+     "fl": 0
+    },
+    {
+     "ms": 67,
+     "inv": "DOMWindow.onresize",
+     "fn": "z",
+     "src": ":22",
+     "fl": 67
+    }
+   ],
+   "P": 0
+  },
+  {
+   "at": 265,
+   "ms": 148,
+   "block": 98,
+   "render": 0,
+   "sy": 0,
+   "scripts": [
+    {
+     "ms": 148,
+     "inv": "MessagePort.onmessage",
+     "fn": "z",
+     "src": "092r-mewpaf3q.js:225801",
+     "fl": 0
+    }
+   ],
+   "P": 0
+  },
+  {
+   "at": 454,
+   "ms": 325,
+   "block": 273,
+   "render": 3,
+   "sy": 0,
+   "scripts": [
+    {
+     "ms": 320,
+     "inv": "MessagePort.onmessage",
+     "fn": "z",
+     "src": "092r-mewpaf3q.js:225801",
+     "fl": 42
+    }
+   ],
+   "P": 0
+  },
+  {
+   "at": 1454,
+   "ms": 129,
+   "block": 79,
+   "render": 13,
+   "sy": 0,
+   "scripts": [
+    {
+     "ms": 116,
+     "inv": "MessagePort.onmessage",
+     "fn": "x",
+     "src": "1klrcta1pnvrg.js:258895",
+     "fl": 0
+    },
+    {
+     "ms": 12,
+     "inv": "FrameRequestCallback",
+     "fn": "t",
+     "src": "126zx7g966pwo.js:14100",
+     "fl": 0
+    }
+   ],
+   "P": 0
+  },
+  {
+   "at": 9062,
+   "ms": 119,
+   "block": 69,
+   "render": 7,
+   "sy": 1670,
+   "scripts": [
+    {
+     "ms": 112,
+     "inv": "Response.arrayBuffer.then",
+     "fn": "",
+     "src": "33vbglkbcj74y.js:263595",
+     "fl": 0
+    }
+   ],
+   "P": 0.059
+  },
+  {
+   "at": 9282,
+   "ms": 329,
+   "block": 278,
+   "render": 5,
+   "sy": 1688,
+   "scripts": [
+    {
+     "ms": 317,
+     "inv": "Promise.resolve",
+     "fn": "",
+     "src": "33vbglkbcj74y.js:344563",
+     "fl": 0
+    }
+   ],
+   "P": 0.059
+  },
+  {
+   "at": 11481,
+   "ms": 199,
+   "block": 134,
+   "render": 184,
+   "sy": 2974,
+   "scripts": [
+    {
+     "ms": 183,
+     "inv": "FrameRequestCallback",
+     "fn": "t",
+     "src": "126zx7g966pwo.js:14100",
+     "fl": 6
+    }
+   ],
+   "P": 0.104
+  },
+  {
+   "at": 12788,
+   "ms": 207,
+   "block": 153,
+   "render": 9,
+   "sy": 3811,
+   "scripts": [
+    {
+     "ms": 193,
+     "inv": "Promise.resolve",
+     "fn": "",
+     "src": ":-1",
+     "fl": 0
+    },
+    {
+     "ms": 9,
+     "inv": "FrameRequestCallback",
+     "fn": "t",
+     "src": "126zx7g966pwo.js:14100",
+     "fl": 0
+    }
+   ],
+   "P": 0.134
+  }
+ ],
+ "gpuMemMB": {
+  "tex0": 56.3,
+  "tex1": 170.2,
+  "tex2": 103.9,
+  "rb0": 2.8,
+  "rb1": 36.7,
+  "rb2": 18,
+  "liveTextures": 68
+ },
+ "recon": {
+  "fps": 52.7,
+  "avgMs": 18.98,
+  "p95Ms": 33,
+  "maxMs": 201,
+  "spikes33": 23,
+  "frames": 518,
+  "calls": 63,
+  "triangles": 84004,
+  "geometries": 67,
+  "textures": 8,
+  "programs": 16,
+  "maxTex": 16384,
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2 Pro, Unspecified Version)",
+  "tier": "low",
+  "quality": "low",
+  "camera": "CAM_SCENE01 fov=88.5 pos=4.45,3.96,-3.68"
+ },
+ "canvases": [
+  "585x1266",
+  "1x1",
+  "390x844"
+ ],
+ "downloadKB": {
+  "total": 25931,
+  "car": 14862,
+  "js": 2129
+ },
+ "biggest": [
+  {
+   "n": "/models/scene04/s1.bin.gz?v=e8d7625458",
+   "s": 11876,
+   "kb": 9652
+  },
+  {
+   "n": "/models/scene03/heritage-blender.glb?v=20261205a",
+   "s": 8979,
+   "kb": 5312
+  },
+  {
+   "n": "/models/scene04/s2.bin.gz?v=e8d7625458",
+   "s": 12092,
+   "kb": 3168
+  },
+  {
+   "n": "/models/scene01/v3/scene01_origin.notex.glb",
+   "s": 24,
+   "kb": 1187
+  },
+  {
+   "n": "/models/scene04/s3.bin.gz?v=e8d7625458",
+   "s": 12137,
+   "kb": 545
+  },
+  {
+   "n": "/audio/scene03/wind.mp3",
+   "s": 736,
+   "kb": 482
+  },
+  {
+   "n": "/models/scene10/s2.bin.gz?v=569f128fa4",
+   "s": 12427,
+   "kb": 458
+  },
+  {
+   "n": "/_next/static/chunks/33vbglkbcj74y.js",
+   "s": 24,
+   "kb": 375
+  },
+  {
+   "n": "/_next/static/chunks/2c-ovcze0t5zy.js",
+   "s": 24,
+   "kb": 348
+  },
+  {
+   "n": "/textures/scene01/v4/day_global_2048.webp",
+   "s": 1242,
+   "kb": 300
+  },
+  {
+   "n": "/models/scene04/tex/short01_diffuse.webp?v=e8d7625458",
+   "s": 12063,
+   "kb": 294
+  },
+  {
+   "n": "/models/scene04/scene.json.gz?v=e8d7625458",
+   "s": 11955,
+   "kb": 265
+  },
+  {
+   "n": "/_next/static/chunks/1klrcta1pnvrg.js",
+   "s": 24,
+   "kb": 257
+  },
+  {
+   "n": "/_next/static/chunks/092r-mewpaf3q.js",
+   "s": 24,
+   "kb": 224
+  },
+  {
+   "n": "/models/scene04/ground.webp?v=e8d7625458",
+   "s": 11861,
+   "kb": 192
+  }
+ ]
+}

@@ -108,3 +108,33 @@ Results (fps / p95 / p99 / worst ms / frames over 50 ms):
 | phone after (A / B) | **39.8 / 42.7 fps; worst 109 / 110** | 43.5 / 36.7 fps; **worst 157 / 154** | 11 / 12 tasks, **1021 / 1188 ms, max 200 / 197** |
 
 Still open on the phone: frames of about 100 ms from the stage-1 merges (cement pavers, cross street, palettes, 33–75 ms each) and from warm steps. Also still open: a real-phone test.
+
+## ARS-112: the remaining ~0.1 s car-band frames on the phone
+
+These are the build steps that `carSteps` still listed after ARS-111. For each, the phone cost before the fix and the fix:
+
+- **Junction scan** (`measure`: where side streets cross the paving strip): 31 + 72 ms. Every sample point was tested against every road triangle. Now the points sit in a 1 m grid, the scan yields every 2048 triangles, and it runs at the end of `build()`.
+- **`mergeGeometries`**: up to 38 ms. Replaced by `mergeSliced()`, which copies one part at a time. The result is the same: 3,711,665 vertices and 10,821,183 indices before and after.
+- **Placement loop**: 70 ms for one object with many copies. It now yields every 32 copies.
+- **Worker result**: thousands of small arrays. Now a few large arrays plus an offset table (`unpack.worker.ts` / `unpack.ts`).
+- **Textures**: now `ImageBitmap`, already flipped and colour-converted. The ground image upload was 90 ms.
+- **Stage 2 and 3 meshes**: they uploaded on their first visible frame. They now wait in a hidden group until the warm-up has uploaded them (at most 5 s).
+- **Mirror capture**: 80–120 ms. Now one cube face per task. Traffic, trails and steam hold still during the capture.
+- **Compiles**: chunks of 32 meshes, or of 24 stand-ins.
+- **Warm step**: 16 meshes per step on phones.
+
+Checks:
+- The junction cuts are identical (8 openings, same positions).
+- Rendered frames 5, 60, 150, 230 and 2709 have identical mean pixel values before and after.
+- Mirror cube faces 0–4 are identical. Face 5 differs by 0.2%, because the film draws one frame between faces.
+
+| Run | Car start | Car film | Long tasks after P 0.1 |
+|---|---|---|---|
+| desk2x ARS-111 | 55.2 fps; worst 31.8 ms | 60 fps; worst 20.8 ms | 1, 66 ms |
+| desk2x ARS-112 | 55.5 fps; worst 32 ms | 60 fps; worst 19.1 ms | 1, 62 ms |
+| phone ARS-111 (A / B) | 39.8 / 42.7 fps; worst 109 / 110; 10 / 10 frames > 50 ms | 43.5 / 36.7 fps; worst 157 / 154 | 1021 / 1188 ms |
+| phone ARS-112 (A / B) | **56.9 / 50.5 fps; worst 44 / 96; 0 / 4 frames > 50 ms** | 44.1 / 44.9 fps; **worst 102 / 92** | **624 / 609 ms** |
+
+Still open on the phone:
+- One ~85–100 ms frame per run in the car film, at about P 0.25–0.27: a draw callback, not attributed to a build step.
+- The ~200 ms task in the desert band (P ≈ 0.12), which predates this work.

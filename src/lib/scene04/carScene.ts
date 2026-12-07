@@ -68,7 +68,18 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const bake = JSON.parse(await (await store.file('bake.json')).text());
     const loader = new THREE.TextureLoader();
     const image = async (name: string, srgb: boolean) => {
-        const local = URL.createObjectURL(await store.file(name));
+        const file = await store.file(name);
+        // ARS-112: decode to an ImageBitmap off the main thread, already flipped and colour-converted the way three.js would upload an
+        // <img> (sRGB: browser default; data: none), so the upload is a plain copy (ground.webp from an <img> was a 90 ms upload on a phone).
+        if (typeof createImageBitmap === 'function') {
+            try {
+                const bmp = await createImageBitmap(file, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: srgb ? 'default' : 'none' });
+                const t = new THREE.Texture(bmp); t.flipY = false; t.needsUpdate = true;
+                t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+                return t;
+            } catch { /* older browser: the <img> path below */ }
+        }
+        const local = URL.createObjectURL(file);
         try {
             const t = await loader.loadAsync(local);
             await (t.image as HTMLImageElement).decode?.().catch(() => {});   // ARS-111: decode off the main thread now, not inside the first upload
@@ -349,33 +360,45 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         made: new Set<string>(),
     };
     /** Sample points (x, y) inside the geometry's triangles seen from above: index → surface height there. */
-    const cover = (geo: THREE.BufferGeometry, pts: [number, number][], each: (k: number, z: number) => void) => {
+    /** Sample points (x, y) inside the geometry's triangles seen from above: index → surface height there.
+     *  ARS-112: the points sit in a 1 m grid, so a triangle only tests the points under it, and the scan yields between chunks
+     *  (it tested every point against every triangle: 31 ms + 72 ms in one go on a phone). */
+    const cover = async (geo: THREE.BufferGeometry, pts: [number, number][], each: (k: number, z: number) => void) => {
         const pos = geo.getAttribute('position'), idx = geo.getIndex(); if (!pos?.array) return;
         geo.computeBoundingBox(); const b = geo.boundingBox!;
-        const live = pts.map((p, k) => [p, k] as const).filter(([[x, y]]) => x >= b.min.x && x <= b.max.x && y >= b.min.y && y <= b.max.y); if (!live.length) return;
+        const grid = new Map<number, number[]>(), cell = (cx: number, cy: number) => (cx + 8192) * 16384 + (cy + 8192);
+        let live = 0;
+        pts.forEach(([x, y], k) => { if (x < b.min.x || x > b.max.x || y < b.min.y || y > b.max.y) return; live++;
+            const c = cell(Math.floor(x), Math.floor(y)); (grid.get(c) ?? grid.set(c, []).get(c)!).push(k); });
+        if (!live) return;
         const n = idx ? idx.count : pos.count, v = (k: number) => idx ? idx.getX(k) : k;
         for (let t = 0; t < n; t += 3) {
+            if (t % 6144 === 0) await rest();
             const a = v(t), c = v(t + 1), d = v(t + 2), ax = pos.getX(a), ay = pos.getY(a), bx = pos.getX(c), by = pos.getY(c), cx = pos.getX(d), cy = pos.getY(d);
             const den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy); if (Math.abs(den) < 1e-9) continue;
             const x0 = Math.min(ax, bx, cx), x1 = Math.max(ax, bx, cx), y0 = Math.min(ay, by, cy), y1 = Math.max(ay, by, cy);
-            for (const [[x, y], k] of live) {
-                if (x < x0 || x > x1 || y < y0 || y > y1) continue;
-                const l1 = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / den, l2 = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / den;
-                if (l1 >= -1e-6 && l2 >= -1e-6 && l1 + l2 <= 1 + 1e-6) each(k, l1 * pos.getZ(a) + l2 * pos.getZ(c) + (1 - l1 - l2) * pos.getZ(d));
+            for (let gx = Math.floor(x0); gx <= Math.floor(x1); gx++) for (let gy = Math.floor(y0); gy <= Math.floor(y1); gy++) {
+                const list = grid.get(cell(gx, gy)); if (!list) continue;
+                for (const k of list) {
+                    const [x, y] = pts[k];
+                    if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+                    const l1 = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / den, l2 = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / den;
+                    if (l1 >= -1e-6 && l2 >= -1e-6 && l1 + l2 <= 1 + 1e-6) each(k, l1 * pos.getZ(a) + l2 * pos.getZ(c) + (1 - l1 - l2) * pos.getZ(d));
+                }
             }
         }
     };
     const ACROSS = sides.flatMap(sd => [-150, -75, 0, 75, 150].flatMap(y => Array.from({ length: 121 }, (_, i) => [sd * (12 + i * STEP), y] as [number, number])));
     const ALONG = new Map(sides.map(sd => [sd, Array.from({ length: NY }, (_, i) => [sd * PROBE, Y0 + i * STEP] as [number, number])]));
-    const measure = (geo: THREE.BufferGeometry, m: number) => {
+    const measure = async (geo: THREE.BufferGeometry, m: number) => {
         const name = materials[m].name;
         if (/RZ cement pavers/.test(name)) {
             const hits = new Map<string, number[]>();
-            cover(geo, ACROSS, (k, z) => { const [x, y] = ACROSS[k]; const key = `${Math.sign(x)}|${y}`; (hits.get(key) ?? hits.set(key, []).get(key)!).push(Math.abs(x)); J.stripTop = Math.max(J.stripTop, z); });
+            await cover(geo, ACROSS, (k, z) => { const [x, y] = ACROSS[k]; const key = `${Math.sign(x)}|${y}`; (hits.get(key) ?? hits.set(key, []).get(key)!).push(Math.abs(x)); J.stripTop = Math.max(J.stripTop, z); });
             for (const [key, xs] of hits) { const sd = +key.split('|')[0]; (J.edge.get(sd) ?? J.edge.set(sd, []).get(sd)!).push([Math.min(...xs) - STEP / 2, Math.max(...xs) + STEP / 2]); }
         }
         else if (/RZ asphalt cross street/.test(name)) {
-            for (const sd of sides) { const st = J.street.get(sd)!; cover(geo, ALONG.get(sd)!, (k, z) => { if (z > st.top[k]) { st.top[k] = z; st.mat[k] = m; } }); }
+            for (const sd of sides) { const st = J.street.get(sd)!; await cover(geo, ALONG.get(sd)!, (k, z) => { if (z > st.top[k]) { st.top[k] = z; st.mat[k] = m; } }); }
         }
     };
     const openJunction = () => {
@@ -397,8 +420,9 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             }
         }
     };
+    const toMeasure: [THREE.BufferGeometry, number][] = [];
     const add = (geo: THREE.BufferGeometry, m: number, group: string, n: number) => {
-        if (!n) measure(geo, m);
+        if (!n) toMeasure.push([geo, m]);   // ARS-112: scanned at the end of build(), a little per task
         const mesh = n ? new THREE.InstancedMesh(geo, materials[m], n) : new THREE.Mesh(geo, materials[m]);
         mesh.castShadow = group !== 'static' && casts(materials[m]);
         mesh.receiveShadow = true;
@@ -453,6 +477,31 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         return palette.get(key)!;
     };
     const place = new THREE.Matrix4();
+    /** ARS-112: mergeGeometries() in pieces. Same result for these parts (indexed, same plain attributes), but it copies one part at a time
+     *  and yields between them (a palette batch of 178 parts was 38 ms in one go on a phone). Anything else falls back to mergeGeometries. */
+    const mergeSliced = async (parts: THREE.BufferGeometry[]) => {
+        const names = Object.keys(parts[0].attributes);
+        const plainAttr = (a: unknown): a is THREE.BufferAttribute => a instanceof THREE.BufferAttribute && !(a instanceof THREE.InterleavedBufferAttribute);
+        if (parts.some(p => !p.index || p.groups.length || Object.keys(p.morphAttributes).length || Object.keys(p.attributes).length !== names.length || names.some(n => !plainAttr(p.attributes[n]))))
+            return mergeGeometries(parts, false);
+        let nv = 0, ni = 0;
+        for (const p of parts) { nv += p.attributes.position.count; ni += p.index!.count; }
+        const out = new THREE.BufferGeometry();
+        for (const n of names) {
+            const first = parts[0].attributes[n] as THREE.BufferAttribute, Ctor = first.array.constructor as new (len: number) => THREE.TypedArray;
+            const arr = new Ctor(nv * first.itemSize); let o = 0;
+            for (const p of parts) { const src = (p.attributes[n] as THREE.BufferAttribute).array; arr.set(src, o); o += src.length; await rest(); }
+            out.setAttribute(n, new THREE.BufferAttribute(arr, first.itemSize, first.normalized));
+        }
+        const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let o = 0, base = 0;
+        for (const p of parts) {
+            const src = p.index!.array;
+            for (let i = 0; i < src.length; i++) { idx[o + i] = src[i] + base; if ((i & 0xffff) === 0xffff) await rest(); }
+            o += src.length; base += p.attributes.position.count; await rest();
+        }
+        out.setIndex(new THREE.BufferAttribute(idx, 1));
+        return out;
+    };
     /** Turn one decoded stage into meshes. */
     const build = async ({ geoms, rows: placements }: Decoded) => {
         slice = performance.now(); doing = 'geoms';
@@ -488,6 +537,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
                         part.setAttribute('color', new THREE.BufferAttribute(Uint16Array.from({ length: g.nv * 3 }, (_, i) => c[i % 3]), 3, true));
                     }
                     batches.get(key)!.parts.push(part.applyMatrix4(at(k)));
+                    if ((k & 31) === 31) await rest();   // ARS-112: an object with many copies was one 70 ms piece on a phone
                 }
             }
             else {
@@ -519,7 +569,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         }
         for (const b of batches.values()) {
             doing = `merge ${materials[b.m].name} ${b.parts.length}`;
-            const merged = mergeGeometries(b.parts, false);
+            const merged = await mergeSliced(b.parts);
             if (!merged)
                 throw new Error('car scene: could not merge geometry');
             b.parts.forEach(p => p.dispose());
@@ -528,24 +578,56 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             finish(merged);
             await rest();
         }
+        for (const [geo, m] of toMeasure.splice(0)) { doing = `measure ${materials[m].name}`; await measure(geo, m); await rest(); }
         made.forEach((geo, id) => { if (kept.has(id)) finish(geo); else if (baked.has(id)) geo.dispose(); });
     };
+    /** ARS-112: compile what `root` holds for `cam` (into `target`, null = the canvas) without one long task: one stand-in per material and
+     *  kind (the real meshes stay where they are), 24 per task; the programs link in parallel and are waited for together. */
+    const compileStandIns = async (root: THREE.Object3D, cam: THREE.Camera, target: THREE.WebGLRenderTarget | null, label: string) => {
+        const seen = new Set<string>(), stand: THREE.Object3D[] = [];
+        root.traverse(o => {
+            const m = o as THREE.Mesh & { instanceColor?: THREE.InstancedBufferAttribute | null; isInstancedMesh?: boolean; isPoints?: boolean };
+            if (!(m.isMesh || m.isPoints) || !m.material || Array.isArray(m.material)) return;
+            const key = `${m.material.id}|${m.isInstancedMesh ? 1 : 0}|${m.instanceColor ? 1 : 0}|${m.geometry.attributes.color ? 1 : 0}|${m.isPoints ? 1 : 0}|${m.receiveShadow ? 1 : 0}`;
+            if (seen.has(key)) return; seen.add(key);
+            const p: any = m.isPoints ? new THREE.Points(m.geometry, m.material) : m.isInstancedMesh ? new THREE.InstancedMesh(m.geometry, m.material, 1) : new THREE.Mesh(m.geometry, m.material);
+            if (m.instanceColor) p.instanceColor = m.instanceColor;
+            p.receiveShadow = m.receiveShadow; stand.push(p);
+        });
+        await breathe();
+        const ready: Promise<unknown>[] = [];
+        for (let i = 0; i < stand.length; i += 24) {
+            const holder = new THREE.Group(); holder.add(...stand.slice(i, i + 24));
+            const t = performance.now(), before = renderer.getRenderTarget();
+            renderer.setRenderTarget(target); ready.push(renderer.compileAsync(holder, cam, scene)); renderer.setRenderTarget(before); slow(label, t);
+            await breathe();
+        }
+        await Promise.all(ready);
+    };
     /** Add what build() made, after its shaders are ready so that nothing stutters when it appears. */
-    const show = async () => {
+    const show = async (staged = false) => {
         let t = performance.now();
         openJunction(); slow('openJunction', t);
         const list = pending; pending = [];
         // ARS-111: compile() builds every new shader program at once (0.27 s for stage 1 on a phone); hand it ~80 meshes per task instead.
         // The programs then link in parallel (KHR_parallel_shader_compile) and are all waited for together.
         const ready: Promise<unknown>[] = [];
-        for (let i = 0; i < list.length; i += 80) {
+        for (let i = 0; i < list.length; i += 32) {   // ARS-112: 32 (80 was still a 60 ms task on a phone)
             const holder = new THREE.Group();
-            list.slice(i, i + 80).forEach(([mesh]) => holder.add(mesh));
+            list.slice(i, i + 32).forEach(([mesh]) => holder.add(mesh));
             t = performance.now();
-            ready.push(renderer.compileAsync(holder, camera, scene)); slow(`compile ${Math.min(80, list.length - i)} meshes`, t);
+            ready.push(renderer.compileAsync(holder, camera, scene)); slow(`compile ${Math.min(32, list.length - i)} meshes`, t);
             await breathe();
         }
         await Promise.all(ready);
+        if (staged) {
+            // ARS-112: a later stage joins the film only once the warm-up has uploaded it (its first visible frame uploaded it all: ~0.1 s
+            // on a phone). It waits in a hidden group, which the warm-up reaches like any other; at most 5 s.
+            const hold = new THREE.Group(); hold.visible = false; list.forEach(([mesh]) => hold.add(mesh)); scene.add(hold);
+            const since = performance.now();
+            while (list.some(([mesh]) => !warmed.has(mesh)) && performance.now() - since < 5000) { await new Promise(r => setTimeout(r, 50)); signal.throwIfAborted(); }
+            scene.remove(hold);
+        }
         t = performance.now();
         list.forEach(([mesh, group]) => groups[group].add(mesh)); slow('add', t);
     };
@@ -815,11 +897,13 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         return true;
     };
     const render = (frame: number, time = performance.now() / 1000) => {
-        lastFrame = frame; apply(frame); makeTrails(); trafficLive = drive(frame, time);
+        lastFrame = frame; apply(frame); makeTrails(); if (!frozen) trafficLive = drive(frame, time);
         carAudio.frame = frame; carAudio.speed = speeds[Math.min(last, Math.max(0, Math.round(frame)))] ?? 0; carAudio.gap = camera.position.distanceTo(carPos); carAudio.height = camera.position.y; carAudio.garage = inGarage(frame) ? 1 : 0; carAudio.ready = true;
         renderer.getDrawingBufferSize(buffer);
-        trailsLive = trails ? trails.update(frame, time, buffer.x, buffer.y, renderer.getPixelRatio()) : false;
-        steamLive = steam ? steam.update(frame, time, buffer.y, camera.fov) : false;
+        if (!frozen) {
+            trailsLive = trails ? trails.update(frame, time, buffer.x, buffer.y, renderer.getPixelRatio()) : false;
+            steamLive = steam ? steam.update(frame, time, buffer.y, camera.fov) : false;
+        }
         renderer.render(scene, camera);
     };
     /** true while light trails or the boulevard traffic are on screen: they move on their own, so the page keeps drawing */
@@ -828,11 +912,11 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     resize(canvas.clientWidth || 1280, canvas.clientHeight || 720);
     apply(0);
     await show();
-    let tc = performance.now(); const allReady = renderer.compileAsync(scene, camera); slow('compile scene', tc);
-    await allReady;
+    await compileStandIns(scene, camera, null, 'compile scene');
+    let tc = 0;
     const tCompiled = performance.now();
     const timings = { fetchMs: Math.round(tFetched - t0), buildMs: Math.round(tBuilt - tFetched), compileMs: Math.round(tCompiled - tBuilt), firstViewMs: Math.round(tCompiled - t0), fullMs: 0 };
-    let lastFrame = 0;
+    let lastFrame = 0, frozen = false;   // frozen: ARS-112 mirror capture in progress
     let stagesDone = false, warmedAll = () => {};
     const warmDone = new Promise<void>(r => { warmedAll = r; });
     const complete = (async () => {
@@ -841,7 +925,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             signal.throwIfAborted();
             await build(await decodeStageAsync(data, stage, bytes));
             tc = performance.now(); apply(lastFrame); slow('apply', tc);
-            await show();
+            await show(true);
             onStage?.(stage);
         }
         timings.fullMs = Math.round(performance.now() - t0);
@@ -854,32 +938,32 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             await Promise.race([warmDone, new Promise(r => setTimeout(r, 15000))]);
             signal.throwIfAborted();
             const make = () => new THREE.WebGLCubeRenderTarget(512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-            const capture = (frame: number, rt = make()) => {
-                const cam = new THREE.CubeCamera(0.05, 900, rt);
-                apply(frame); scene.updateMatrixWorld(); cam.position.copy(carPos).add(new THREE.Vector3(0, 1.05, 0));
-                groups.car.visible = false; neon.visible = false; scene.add(cam); cam.update(renderer, scene); scene.remove(cam); groups.car.visible = true;
+            // ARS-112: one cube face per task (the six faces were 80-120 ms in one go on a phone). Between faces the page may draw a film
+            // frame, so each face sets the capture frame again and puts the film frame back after it.
+            const capture = async (frame: number, rt = make()) => {
+                const cam = new THREE.CubeCamera(0.05, 900, rt), faces = cam.children as THREE.Camera[];
+                if (cam.coordinateSystem !== renderer.coordinateSystem) { cam.coordinateSystem = renderer.coordinateSystem; cam.updateCoordinateSystem(); }
+                const auto = rt.texture.mipmapsAutoUpdate;
+                frozen = true;   // the film still draws between faces, but its traffic, light trails and steam hold still until the last face
+                rt.texture.mipmapsAutoUpdate = false;
+                for (let f = 0; f < 6; f++) {
+                    const t = performance.now();
+                    if (f === 5) rt.texture.mipmapsAutoUpdate = auto;   // the last face makes the mipmaps, as CubeCamera.update() does
+                    apply(frame); cam.position.copy(carPos).add(new THREE.Vector3(0, 1.05, 0));
+                    groups.car.visible = false; neon.visible = false; scene.add(cam); scene.updateMatrixWorld();
+                    const before = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), level = renderer.getActiveMipmapLevel();
+                    renderer.setRenderTarget(rt, f); renderer.render(scene, faces[f]); renderer.setRenderTarget(before, face, level);
+                    scene.remove(cam); groups.car.visible = true; apply(lastFrame);
+                    slow(`mirror face ${f}`, t);
+                    await breathe(); signal.throwIfAborted();
+                }
+                rt.texture.needsPMREMUpdate = true; frozen = false;
                 return rt;
             };
-            // compile through stand-ins (one per material and kind) so the work can be cut into tasks; the real meshes stay where they are
-            const road = make(), before = renderer.getRenderTarget(), cubeCam = new THREE.PerspectiveCamera(90, 1, 0.05, 900), seen = new Set<string>(), stand: THREE.Object3D[] = [];
-            scene.traverse(o => {
-                const m = o as THREE.Mesh & { instanceColor?: THREE.InstancedBufferAttribute | null; isInstancedMesh?: boolean; isPoints?: boolean };
-                if (!(m.isMesh || m.isPoints) || !m.material || Array.isArray(m.material)) return;
-                const key = `${m.material.id}|${m.isInstancedMesh ? 1 : 0}|${m.instanceColor ? 1 : 0}|${m.geometry.attributes.color ? 1 : 0}|${m.isPoints ? 1 : 0}|${m.receiveShadow ? 1 : 0}`;
-                if (seen.has(key)) return; seen.add(key);
-                const p: any = m.isPoints ? new THREE.Points(m.geometry, m.material) : m.isInstancedMesh ? new THREE.InstancedMesh(m.geometry, m.material, 1) : new THREE.Mesh(m.geometry, m.material);
-                if (m.instanceColor) p.instanceColor = m.instanceColor;
-                p.receiveShadow = m.receiveShadow; stand.push(p);
-            });
-            const cubeReady: Promise<unknown>[] = [];
-            for (let i = 0; i < stand.length; i += 24) {
-                const holder = new THREE.Group(); holder.add(...stand.slice(i, i + 24));
-                tc = performance.now(); renderer.setRenderTarget(road); cubeReady.push(renderer.compileAsync(holder, cubeCam, scene)); renderer.setRenderTarget(before); slow('compile cube', tc);
-                await breathe();
-            }
-            await Promise.all(cubeReady); await breathe();
-            tc = performance.now(); mirrorRoad = capture(40, road); slow('mirror road', tc); await breathe();
-            tc = performance.now(); mirrorGarage = capture(last); slow('mirror garage', tc);
+            const road = make();
+            await compileStandIns(scene, new THREE.PerspectiveCamera(90, 1, 0.05, 900), road, 'compile cube');
+            mirrorRoad = await capture(40, road);
+            mirrorGarage = await capture(last);
             // mirror glass samples the captured place directly (sharp, unlit), slightly darker than a perfect mirror
             const glass = new Map<THREE.Material, THREE.MeshBasicMaterial>();
             scene.traverse(o => {
@@ -891,8 +975,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
                 }
                 mesh.material = glass.get(mesh.material)!;
             });
-            tc = performance.now(); const mirrorReady = renderer.compileAsync(scene, camera); slow('compile mirrors', tc);
-            await mirrorReady;
+            await compileStandIns(scene, camera, null, 'compile mirrors');
             apply(lastFrame);
             onStage?.(4);
         }
@@ -905,7 +988,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     warmCam.layers.set(WARM);
     scene.traverse(o => { if ((o as THREE.Light).isLight) o.layers.enable(WARM); });   // same lights, so the same shader programs
     let caught = false;   // ARS-111: everything loaded so far is on the GPU (the page shows the live canvas only from then on)
-    const warmStep = (perCall = 48) => {
+    const warmStep = (perCall = small ? 16 : 48) => {   // ARS-112: 16 on phones (48 was a 60-90 ms step)
         const tw = performance.now();
         try { return warmChunk(perCall); } finally { slow('warm step', tw); }
     };
