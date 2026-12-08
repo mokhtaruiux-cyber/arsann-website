@@ -34,6 +34,10 @@ export function ScrollController({ lengthVh, split = 1, split2 = 1, split3 = 1, 
     const legacySmoothing = new URLSearchParams(window.location.search).get('smooth') === 'legacy';
     const damp = (_t: number, dtMs: number) => { if (!started || reduce) return;
       const goal = gate ? Math.min(target, gate(target)) : target;
+      // ARS-116: while the gate holds, the page stops there too. It used to scroll on underneath (live, phone at 30 Mbps: 3.9 screens of
+      // swiping did nothing for 4.4 s) and the story then raced to catch up (jumps of 6-13 % of the story). Now scrolling past the gate is
+      // taken back at once, so nothing is wasted and the story carries on from the gate when it opens.
+      if (goal < target && st && !reduce) { const px = st.start + goal * (st.end - st.start) + 2; if ((lenis.targetScroll ?? lenis.scroll) > px) { lenis.scrollTo(px, { immediate: true, force: true }); target = goal; } }
       const rate = touch ? 16 : legacySmoothing || Math.abs(goal - cur) > 0.02 ? 9 : 0;
       if (!rate) { cur = goal; if (cur !== lastPub) publishAll(cur); return; }
       const k = 1 - Math.exp(-Math.min(0.05, dtMs / 1000) * rate); const nxt = cur + (goal - cur) * k; cur = Math.abs(goal - nxt) < 2e-5 ? goal : nxt; if (cur !== lastPub) publishAll(cur); };

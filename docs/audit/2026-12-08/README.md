@@ -153,3 +153,22 @@ Fix: both are now compiled in parallel when they are created, and stay hidden un
 | phone ARS-113 (A / B) | worst 109 / 126 | 44.0 / 42.3 fps; **worst 72 / 78** | **417 / 420 ms** |
 
 Left on the phone: one ~90 ms task at the end of the stage-1 build, P ≈ 0.21. It is the scene setup after the geometry: far-city boxes, sky and labels. Its place moves from run to run: sometimes it falls in the car-start band (both ARS-113 runs) and sometimes just before it (ARS-112).
+
+## ARS-116: scroll effort and lurches after day 1 (owner: "huge effort to scroll", "some lags")
+
+Measured with `harness/bench_scroll_feel.mjs`: real wheel or swipe input, from a cold cache, at 30 Mbps. Lenis itself was not the cause. It passes wheel input 1:1 (at 1× pixel density, 1000 px of wheel input moved the page exactly 1000 px). Headless Chrome at 2× reports wheel deltas at half size, so the harness uses `desk1x` for distance.
+
+The cause was the scroll gate at the end of the horse walk, which holds the story until the car scene can draw.
+- While it held, the page kept scrolling underneath. On the live site, a phone swiped 4.3 screens for nothing during a 4.8 s hold. The story then raced to catch up, in jumps of 7.6%, 13.5% and 4.1% of the whole story.
+- ARS-111 had made the hold longer: the gate also waited for the GPU warm-up, for up to 3 s.
+
+Fixes:
+- While the gate holds, scrolling past it is taken back at once. The "Preparing the next scene" note shows, and the story carries on from the gate.
+- The gate opens as soon as the car scene is built and its still picture is up. The still covers the warm-up, which is now capped at 1.5 s.
+
+| Phone, 30 Mbps, day-1 release | Story standing still while scrolling | Screens scrolled for nothing | Story jumps |
+|---|---|---|---|
+| live (274f867) | 4.7 s | 4.3 | 5 (up to 13.5%) |
+| fixed (two runs) | **1.6 s** | **0** | **0** |
+
+Desktop (desk1x, 30 Mbps): no stall and no jumps, before or after.
