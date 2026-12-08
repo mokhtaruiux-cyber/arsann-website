@@ -29,7 +29,11 @@ const carPresence = () => smooth(0, 0.06, scene04Progress.ref.current);
 type Engine = { ctx: AudioContext; stop: () => void };
 
 function startEngine(onFail: () => void, onState: (running: boolean) => void): Engine {
-  const ctx = new AudioContext();                     // may start suspended until the visitor's first gesture
+  // iPhone (Safari 16.4+): Web Audio counts as "ambient" by default, so the ring/silent switch mutes it completely. The owner wants the
+  // sound on by default on phones (2026-12-08), so ask for media playback, which plays like a video does even with the switch on silent.
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  if (session && session.type !== 'playback') { try { session.type = 'playback'; } catch { /* older Safari */ } }
+  const ctx = new AudioContext();                    // may start suspended until the visitor's first gesture
   ctx.onstatechange = () => onState(ctx.state === 'running');
   const master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
   const horse = ctx.createGain(); horse.gain.value = 0; horse.connect(master);   // hooves and breaths, by distance to the horse
