@@ -172,3 +172,9 @@ Fixes:
 | fixed (two runs) | **1.6 s** | **0** | **0** |
 
 Desktop (desk1x, 30 Mbps): no stall and no jumps, before or after.
+
+## ARS-118: Scene 08 charging cable lay 4–6 cm inside the floor (owner 2026-12-10)
+
+Measured in Blender (read-only ray casts at frame 1200): the cable's lowest point was z 0.099 against a parking floor at 0.150 and an entry apron at 0.172. Two causes in `a07_scene08_ev.py`: the ground height came from the car's root (not from the floor), and the smooth curve dipped between control points.
+
+Fix: the script now ray-casts the real floor under each ground point and clamps every vertex of the finished tube to floor + 2 mm. Re-run on the services work copy (it backs up first), then `ARS_OUT=services_d_raw ARS_FIRST=961 ARS_LAST=1200 … export_car_web.py` and `node scripts/pack_car.mjs services_d_raw scene08`. After: lowest point 0.152 (floor 0.150). On the page the cable lies on the floor from the wall box to the plug in the rear-left port, and the wall box shows green "CHARGING 68%". `docs/audit/2026-12-08/` page check: ends on Scene 08, no `scene09`–`scene11` requests, 0 console errors.
