@@ -11,7 +11,6 @@ import { decodeStageAsync, bakeStageAsync, dropStage, kept as keptByWorker, type
 import { STORY } from '@/lib/story/scenes';
 import { createTrails, type TrailPath } from './lightTrails';
 import { adopt, perf, PERF_BUILD } from '@/lib/perf/flags';
-import { compileSerially, compilesSerially } from '@/lib/engine/programs';
 import { feature } from '@/lib/engine/features';
 import { cellKey, digestArrays, type BakeJob, type BakedBatch } from './bakeCore';
 
@@ -623,8 +622,6 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     /** ARS-112: compile what `root` holds for `cam` (into `target`, null = the canvas) without one long task: one stand-in per material and
      *  kind (the real meshes stay where they are), 24 per task; the programs link in parallel and are waited for together. */
     const compileStandIns = async (root: THREE.Object3D, cam: THREE.Camera, target: THREE.WebGLRenderTarget | null, label: string) => {
-        // ARS-120: no background compiling on this device: one program per task (lib/engine/programs.ts)
-        if (compilesSerially(renderer)) return compileSerially(renderer, root, cam, scene, { target, onStep: (_, t0) => slow(`${label} (1 program)`, t0), alive: () => !signal.aborted, wait: held });
         const seen = new Set<string>(), stand: THREE.Object3D[] = [];
         root.traverse(o => {
             const m = o as THREE.Mesh & { instanceColor?: THREE.InstancedBufferAttribute | null; isInstancedMesh?: boolean; isPoints?: boolean };
@@ -652,18 +649,15 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         const list = pending; pending = [];
         // ARS-111: compile() builds every new shader program at once (0.27 s for stage 1 on a phone); hand it ~80 meshes per task instead.
         // The programs then link in parallel (KHR_parallel_shader_compile) and are all waited for together.
-        if (compilesSerially(renderer)) await compileSerially(renderer, list.map(([mesh]) => mesh), camera, scene, { onStep: (_, t0) => slow('compile 1 program', t0), alive: () => !signal.aborted, wait: held });   // ARS-120
-        else {
-            const ready: Promise<unknown>[] = [];
-            for (let i = 0; i < list.length; i += 32) {   // ARS-112: 32 (80 was still a 60 ms task on a phone)
-                const holder = new THREE.Group();
-                list.slice(i, i + 32).forEach(([mesh]) => holder.add(mesh));
-                t = performance.now();
-                ready.push(renderer.compileAsync(holder, camera, scene)); slow(`compile ${Math.min(32, list.length - i)} meshes`, t);
-                await breathe(); await held();
-            }
-            await Promise.all(ready);
+        const ready: Promise<unknown>[] = [];
+        for (let i = 0; i < list.length; i += 32) {   // ARS-112: 32 (80 was still a 60 ms task on a phone)
+            const holder = new THREE.Group();
+            list.slice(i, i + 32).forEach(([mesh]) => holder.add(mesh));
+            t = performance.now();
+            ready.push(renderer.compileAsync(holder, camera, scene)); slow(`compile ${Math.min(32, list.length - i)} meshes`, t);
+            await breathe(); await held();
         }
+        await Promise.all(ready);
         if (staged) {
             // ARS-112: a later stage joins the film only once the warm-up has uploaded it (its first visible frame uploaded it all: ~0.1 s
             // on a phone). It waits in a hidden group, which the warm-up reaches like any other; at most 5 s.
@@ -905,7 +899,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         world.add(trails.group);
         // ARS-112: created inside a film frame, so their shaders would compile in that frame (~90 ms on a phone); compile them in parallel
         // and keep them out of the picture until then (render() hides them while `lateReady` is false)
-        void (compilesSerially(renderer) ? compileSerially(renderer, trails.group, camera, scene) : renderer.compileAsync(trails.group, camera, scene)).then(() => { lateReady.trails = true; });
+        void renderer.compileAsync(trails.group, camera, scene).then(() => { lateReady.trails = true; });
     };
     const lateReady = { trails: false, fleet: false };
     let fleet: { near: THREE.InstancedMesh[]; far: THREE.InstancedMesh[] } | null = null, trafficLive = false;
@@ -924,7 +918,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         });
         fleet = { near: instance('traffic'), far: instance('trafficFar') };
         const holder = new THREE.Group(); [...fleet.near, ...fleet.far].forEach(im => holder.add(im));   // ARS-112: compile first, as for the trails
-        void (compilesSerially(renderer) ? compileSerially(renderer, holder, camera, scene) : renderer.compileAsync(holder, camera, scene)).then(() => { lateReady.fleet = true; });
+        void renderer.compileAsync(holder, camera, scene).then(() => { lateReady.fleet = true; });
         [...fleet.near, ...fleet.far].forEach(im => world.add(im));
     };
     /** Drive the boulevard traffic for this moment: constant speed per lane, wrapping at the boulevard's ends (the far end is behind

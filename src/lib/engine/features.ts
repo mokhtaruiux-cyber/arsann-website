@@ -2,12 +2,10 @@
  *  build (like ?scheduler=legacy):
  *    ?p1=off                     all Phase 1 changes off (the Phase 0 behaviour)
  *    ?p1=-handoff,-earthgate     single changes off
- *    ?p1=+pvs                    an experiment on (pvs, serialcompile and earthgate are off by default)
- *  Defaults are the values below. To compare item 1 on a Mac, use a diagnostics build with ?perf=noparallelext (lib/perf/flags.ts). */
+ *    ?p1=+pvs                    an experiment on (pvs and earthgate are off by default)
+ *  Defaults are the values below. Item 1 (one shader program per task) was removed after the vivo runs; a diagnostics build with
+ *  ?perf=noparallelext (lib/perf/flags.ts) still lets a Mac compile shaders the way that phone does. */
 const DEFAULTS = {
-  /** experiment: one shader program per task on devices without KHR_parallel_shader_compile (ARS-120 item 1). Off: on the vivo V23e it
-   *  raised the total shader wait from 3.6-4.4 s to 10.8-23 s and delayed the first car view by about 3 s (Phase 1 run A); ?p1=+serialcompile */
-  serialcompile: false,
   /** experiment: the car's preparation pauses while the Earth is on screen (item 2). Off: it holds the whole build, not only GPU work, so when
    *  the scroll gate (ARS-116) parks the story at the end of the Earth waiting for the desert, the car waits too, until the reader scrolls
    *  again (vivo pass reverse: car ready at 97 s instead of 13 s). No Earth gain was measured on the vivo. ?p1=+earthgate */

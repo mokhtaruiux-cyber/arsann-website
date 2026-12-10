@@ -20,7 +20,6 @@ import { diveCloudCover, makeDesertDiveAtmosphere } from './DesertDiveAtmosphere
 import { createCloudDeck, loadPuffAtlas, type CloudDeck } from '@/lib/scene01/cloudDeck';
 import { altitude, farDunes, horizonSand } from './Scene03FarDunes';
 import { createDesertPlants } from './Scene03DesertPlants';
-import { compileSerially, compilesSerially } from '@/lib/engine/programs';
 import { handoff } from '@/lib/engine/handoff';
 import { feature } from '@/lib/engine/features';
 
@@ -126,19 +125,17 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
         const d = new THREE.MeshDepthMaterial({ side: src.shadowSide ?? flip[src.side], map: src.map, alphaMap: src.alphaMap, alphaTest: src.alphaToCoverage ? .5 : src.alphaTest }); depthProxies.push(d);
         const proxy = m.clone(false); proxy.material = d; depthScene.add(proxy); });   // clone keeps skinning and morph targets, which change the program
       const rt = new THREE.WebGLRenderTarget(1, 1), prev = renderer.getRenderTarget(), fog = scene.fog;
-      if (compilesSerially(renderer)) { await compileSerially(renderer, depthScene, sun.shadow.camera, scene, { target: rt, noFog: true, alive: () => !dead }); rt.dispose(); return; }   // ARS-120
       scene.fog = null; renderer.setRenderTarget(rt); const done = renderer.compileAsync(depthScene, sun.shadow.camera, scene); renderer.setRenderTarget(prev); scene.fog = fog;
       await done; rt.dispose();
     };
     const prewarm = async () => {
       try {
-        // ARS-120: without background compiling (vivo V23e), one program per task: compileAsync(scene) was one multi-second wait during the Earth
-        await (compilesSerially(renderer) ? compileSerially(renderer, scene, camera, scene, { alive: () => !dead }) : renderer.compileAsync(scene, camera));
+        await renderer.compileAsync(scene, camera);
         await compileShadowDepth();
         const textures = new Set<THREE.Texture>();
         scene.traverse(o => { const m = o as THREE.Mesh; if (!m.material) return; for (const mat of Array.isArray(m.material) ? m.material : [m.material]) for (const v of Object.values(mat)) if (v instanceof THREE.Texture) textures.add(v); });
         for (const t of textures) { await nextFrame(); if (dead) return; renderer.initTexture(t); }
-        if (deck) { await nextFrame(); if (dead) return; renderer.initTexture((await atlas)!); await (compilesSerially(renderer) ? compileSerially(renderer, deck.scene, deck.camera, deck.scene, { alive: () => !dead }) : renderer.compileAsync(deck.scene, deck.camera)); }
+        if (deck) { await nextFrame(); if (dead) return; renderer.initTexture((await atlas)!); await renderer.compileAsync(deck.scene, deck.camera); }
         // One mesh per frame, so geometry uploads and first-use program work never add up in a single frame.
         const meshes: THREE.Object3D[] = []; scene.traverse(o => { if ((o as THREE.Mesh).isMesh && o.visible) meshes.push(o); });
         meshes.forEach(m => { m.visible = false; });
