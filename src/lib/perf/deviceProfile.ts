@@ -16,8 +16,10 @@ export type DeviceProfile = {
   coarse: boolean; refreshHz: number | null; score: number | null; passes: number; benchMs: number; tier: Tier; at: string;
 };
 
-/** Thresholds on the benchmark score (ms per megapixel per pass), set from the Mac M2 Pro and the vivo V23e (Phase 2 report). */
-export const TIER_LIMITS = { ultra: 0.25, high: 1.2, medium: 3.5 };
+/** Thresholds on the benchmark score (ms per megapixel per pass). Measured: Mac M2 Pro 0.15–0.17, vivo V23e 20–22 (Phase 2 report §4).
+ *  Ultra keeps a 3× margin over the Mac so a busy desktop is not demoted; High and Medium are provisional until an iPhone and a
+ *  mid-range Android are measured. */
+export const TIER_LIMITS = { ultra: 0.5, high: 1.2, medium: 3.5 };
 
 export function pickTier(p: Pick<DeviceProfile, 'score' | 'coarse' | 'renderer' | 'maxTex'>): Tier {
   if (p.maxTex < 8192 && p.score === null) return 'low';
