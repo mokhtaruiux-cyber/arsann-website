@@ -150,8 +150,9 @@ export async function soak(minutes = 5, id = 'car-overview') {
 
 // ---- isolation matrix: one page load per configuration (creation-time switches need a fresh renderer), state kept in sessionStorage ----
 export const MATRIX: Record<string, string[]> = {
-  quick: ['', 'res=0.5', 'noshadows', 'noaa', 'nodetail', 'noclouds,nosteam,notrails,nofog,noatmo', 'noreflect,noenv', ''],
-  full: ['', 'res=0.5', 'res=0.75', 'dpr=1', 'noshadows', 'shadowsize=512', 'noaa', 'nodetail', 'nodetail.road', 'nodetail.building', 'nopost', 'noclouds', 'nosteam,notrails', 'nofog,noatmo', 'noreflect', 'noenv', 'inactive=skip', 'cull=all', ''],
+  // dpr=0.5: a fixed, very low resolution (adaptiveDpr off): if a scene does not speed up, its cost is not in pixels
+  quick: ['', 'dpr=0.5', 'noshadows', 'noaa', 'nodetail', 'noclouds,nosteam,notrails,nofog,noatmo', 'noreflect,noenv', 'cull=all', ''],
+  full: ['', 'res=0.5', 'res=0.75', 'dpr=1', 'dpr=0.5', 'noshadows', 'shadowsize=512', 'noaa', 'nodetail', 'nodetail.road', 'nodetail.building', 'nopost', 'noclouds', 'nosteam,notrails', 'nofog,noatmo', 'noreflect', 'noenv', 'inactive=skip', 'cull=all', ''],
 };
 const MATRIX_KEY = 'arsann-perf-matrix';
 type MatrixState = { kind: string; configs: string[]; i: number; cps: string[]; startedAt: string; results: { config: string; at: string; primeMs: number; checkpoints: unknown[]; snapshot: unknown }[] };

@@ -29,13 +29,14 @@ This builds the diagnostics version. It is the live site plus the measuring pane
 
 **Run 2 — switch matrix (which feature costs what), about 15–25 min**
 
-1. Tap **Matrix quick**. The page reloads 8 times. Each time it changes one setting, then measures the same 10 views:
-   - lower resolution;
+1. Tap **Matrix quick**. The page reloads 9 times. Each time it changes one setting, then measures the same 10 views:
+   - very low resolution;
    - no shadows;
    - no anti-aliasing;
    - no procedural detail;
    - no atmosphere, clouds or steam;
-   - no reflections.
+   - no reflections;
+   - culling forced on for every object.
 
    The last reload repeats the baseline, to show whether the phone slowed down as it warmed up.
 2. Do nothing until the panel opens again with the comparison table and "saved on the Mac".
