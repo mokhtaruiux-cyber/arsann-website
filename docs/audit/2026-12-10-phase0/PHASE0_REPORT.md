@@ -130,10 +130,30 @@ Earth checkpoint left out: its frame times in this matrix are dominated by backg
 Raw file: `perf-results/device-runs/2026-12-10T16-42-40-150Z_ANGLE-ARM-Mali-G57-MC2-OpenGL-ES-3-2-.json` (outside git).
 
 
-### 4.4 Still to run on the vivo
+### 4.4 Real scrolling (scroll passes through Lenis and the scroll gate; Chrome, warm HTTP cache, new page load)
+
+| Scene | Normal pass (90 s): fps | worst frame | Fast pass (25 s): fps | worst frame |
+|---|---|---|---|---|
+| Earth | 47 | 408 ms | 52 | 63 ms |
+| Landing | 18 | 471 ms | **7** | 693 ms |
+| Horse | 26 | 205 ms | 26 | 94 ms |
+| Car | 10 | **1078 ms** (at the desert → car hand-off) | 10 | 283 ms |
+| Paid | 10 | 395 ms | 10 | 492 ms |
+| Hardware | 12 | 234 ms | 11 | 241 ms |
+| Ticketless | 10 | 265 ms | 10 | 347 ms |
+| EV | 13 | 297 ms | 15 | 192 ms |
+| **Whole story** | **18** (70 % of frames dropped) | | **19** | |
+
+**Measured:**
+- **Normal pass:** 9.0 s of main-thread blocking (long animation frames) and 173 shader programs linked during the 90 s.
+- **Scroll gate:** the story fell 2.0–2.2 s behind the scroll position in total, while scenes loaded.
+- **Hidden time:** the page was never hidden during either pass.
+
+**Inferred:** the fast pass has no compile stalls (0 links), because the normal pass had already compiled everything on the same page. The landing's 693 ms frame during the flick is therefore drawing or loading work, not compiling.
+
+### 4.5 Still to run on the vivo
 
 Pending until the owner runs them (steps in `PHONE_BENCHMARK_STEPS.md`):
-- scroll passes (normal, fast);
 - 5-minute soak (heat);
 - warm restart;
 - Arabic checkpoints.
