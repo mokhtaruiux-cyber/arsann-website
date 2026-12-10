@@ -65,6 +65,40 @@ Related documents: `ARCHITECTURE.md` (inventory), `PHONE_BENCHMARK_STEPS.md` (pr
   - The desert follows pixels: half resolution −61 %; the cloud deck at the landing −43 %.
   - **The car barely reacts to any switch** (−6 to −17 %). On the Apple GPU the car is not pixel-bound.
 
+### 3.1 Mac full matrix (desktop view; measured GPU time vs the mean of the two baselines)
+
+At 60 Hz every configuration shows 16.7 ms frames (vsync), so only GPU time separates them. The two baselines agree within 1 ms in every view except the horse (9.2 vs 7.4 ms).
+
+| Switch | Earth | Hand-off E→D | Landing | Horse | Hand-off D→C | Car drive | Car overview | Car garage | Paid | EV |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Baseline GPU, ms | 10.1 | 26.4 | 14.2 | 8.3 | 31.7 | 10.3 | 10.2 | 10.3 | 9.0 | 9.7 |
+| Resolution ×0.5 (`res=0.5`) | −72 % | −49 % | −60 % | −49 % | −53 % | −13 % | +13 % | −21 % | −23 % | −28 % |
+| Resolution ×0.75 | −24 % | −19 % | −25 % | −9 % | −32 % | −20 % | −19 % | −19 % | −13 % | −15 % |
+| Pixel ratio 1 | −61 % | −36 % | −39 % | −25 % | −35 % | −18 % | −16 % | −16 % | +6 % | +52 % |
+| Pixel ratio 0.5 | −89 % | −75 % | −77 % | −65 % | −64 % | −32 % | −34 % | −17 % | −5 % | −8 % |
+| No shadows | −1 % | +4 % | +15 % | −11 % | −13 % | −7 % | −7 % | −3 % | +3 % | −4 % |
+| Shadow map 512 | −11 % | +16 % | −25 % | −15 % | −6 % | −1 % | −1 % | −1 % | −7 % | −1 % |
+| No MSAA | −51 % | −7 % | −4 % | +6 % | −24 % | −17 % | −17 % | −14 % | +5 % | +1 % |
+| No procedural detail | −5 % | +17 % | +14 % | +7 % | −7 % | −1 % | −2 % | 0 % | +11 % | −3 % |
+| No road detail | −2 % | 0 % | −27 % | −14 % | −9 % | −5 % | −9 % | −7 % | −14 % | −7 % |
+| No building detail | −16 % | −4 % | −14 % | −10 % | −5 % | −1 % | 0 % | 0 % | −7 % | +2 % |
+| No Earth composer (`nopost`) | −59 % | −10 % | −9 % | −4 % | −3 % | 0 % | 0 % | 0 % | +8 % | +2 % |
+| No clouds | −20 % | −28 % | −54 % | −13 % | −4 % | −1 % | 0 % | −2 % | −7 % | −1 % |
+| No steam, no trails | −14 % | +5 % | −19 % | −10 % | −5 % | −1 % | −1 % | −1 % | −7 % | −1 % |
+| No fog, no atmosphere | −15 % | +2 % | −5 % | −7 % | −6 % | −5 % | −4 % | −4 % | +6 % | 0 % |
+| No mirror captures | −7 % | +14 % | −26 % | −13 % | −5 % | −1 % | −1 % | −2 % | −7 % | −1 % |
+| No environment map | −11 % | −2 % | −19 % | −9 % | +3 % | −4 % | −4 % | −4 % | −8 % | −3 % |
+| Hidden renderers skipped | +3 % | −7 % | −6 % | +4 % | −1 % | +1 % | +1 % | 0 % | −6 % | +50 % |
+| Culling forced on | +6 % | −7 % | −26 % | −14 % | 0 % | 0 % | 0 % | −1 % | −7 % | +49 % |
+
+**Reading:**
+- **Earth:** pixels and the composer (half of it MSAA) are the whole cost.
+- **Desert:** pixels, then the cloud deck at the landing (−54 %).
+- **Car:** about 10 ms of GPU time that no switch moves by more than a third. Inferred: on this GPU the car's cost is its geometry (about 8 M triangles, about 1000 draws), not its pixels.
+- **Noise:** changes of ±15 % in views at 8–15 ms are within run-to-run noise. The +50 % values at EV are single-run outliers.
+
+Mac phone-size view, quick matrix: every view takes 1–15 ms of GPU time, so relative changes are too noisy to rank. It shows that the Mac at phone size is no model for a phone; the vivo results in §4 are the evidence.
+
 ## 4. vivo V23e results (Chrome)
 
 ### 4.1 Checkpoints, warm visit (HTTP cache)
@@ -176,6 +210,23 @@ Pending until the owner runs them (steps in `PHONE_BENCHMARK_STEPS.md`):
 - **Check:** all 64 checked by eye on contact sheets. Each lands on the intended shot.
 - **Status:** this is the record of what Phase 0 measured, not a golden reference. The approved golden images are untouched.
 - **Known stale data:** `REFERENCE_FRAMES` (used by Studio and the golden harness) is stale (ARCHITECTURE §8.1).
+
+### 5.1 Blender files and approved assets (integrity)
+
+**Result: Phase 0 changed no Blender file.**
+
+- **Scope:** SHA-256 of all 68 Blender files under `~/ARSANN` (outside `_backups/`), taken on 2026-12-10 at 19:10, after all Phase 0 work.
+  - Recorded in `blender_checksums_after_phase0.sha256` (here) and in `_backups/2026-12-10-phase0/`.
+- **Timing:** no Blender file was written after this session started (16:44). The newest are the Scene 05 services work file and its backup, saved at 01:22 and 01:46 that morning. This is the one work copy the Blender production team may save (HANDOFF_2026-12-07).
+- **Against earlier records:**
+
+| Record | Unchanged | Changed |
+|---|---|---|
+| 6 Dec city gate (14 files) | 14 | 0 |
+| 5 Dec full record (65 files) | 64 | `ARSANN_City_v11_car_work.blend`, last written 6 Dec 03:04 (car work copy, Blender production) |
+| 29 Nov baseline (58 still present) | 57 | `ARSANN_City_v11_Kingdom_Centre.blend`, last written 30 Nov 23:04, already recorded in the 5 Dec audit |
+
+- **GLBs and textures:** Phase 0 did not modify any. All its code changes are in `src/lib/perf/`, `scripts/perf/`, and a few guarded lines in the renderers and the engine and Studio helpers (inert in normal builds).
 
 ## 6. Ranked bottlenecks per scene (vivo first)
 
