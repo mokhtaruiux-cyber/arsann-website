@@ -418,7 +418,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
                 const a = inner - KERB, b = outer + KERB, mesh = new THREE.Mesh(keep(new THREE.PlaneGeometry(b - a, y1 - y0)), materials[st.mat[k0]]);
                 mesh.position.set(sd * (a + b) / 2, (y0 + y1) / 2, top + 0.004);   // level with the side street; the strip and kerbs are cut away here
                 CUT.value[CUTS.value++].set(sd > 0 ? a : -b, sd > 0 ? b : -a, -y1, -y0);   // three.js world: x = Blender x, z = -Blender y
-                mesh.receiveShadow = true; mesh.name = 'junction road (ARS-075)'; pending.push([mesh, 'static']);
+                mesh.receiveShadow = true; mesh.name = 'junction road (ARS-075)'; mesh.userData.vid = `j${key}`; mesh.userData.group = 'static'; pending.push([mesh, 'static']);
                 if (process.env.NODE_ENV !== 'production') console.info('[scene04] junction opened', { side: sd, x: [inner, outer], y: [+y0.toFixed(2), +y1.toFixed(2)] });
             }
         }
@@ -429,6 +429,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         const mesh = n ? new THREE.InstancedMesh(geo, materials[m], n) : new THREE.Mesh(geo, materials[m]);
         mesh.castShadow = group !== 'static' && casts(materials[m]);
         mesh.receiveShadow = true;
+        mesh.userData.group = group;   // ARS-120: with userData.vid, a stable id for the visibility audit
         pending.push([mesh, group]);
         return mesh;
     };
@@ -506,7 +507,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         return out;
     };
     /** Turn one decoded stage into meshes. */
-    const build = async ({ geoms, rows: placements }: Decoded) => {
+    const build = async ({ geoms, rows: placements }: Decoded, stage = 0) => {
         slice = performance.now(); doing = 'geoms';
         const made = new Map<number, THREE.BufferGeometry>(), batches = new Map<string, { m: number; group: string; parts: THREE.BufferGeometry[] }>(), baked = new Set<number>(), kept = new Set<number>();
         for (const [id, d] of geoms) {
@@ -548,8 +549,9 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
                 const split = it.group === 'static' && !it.tog && it.n > 8 && it.n * g.ni > 90000;
                 const lists = split ? byCell(Array.from({ length: it.n }), 250, (_, k) => [rows[k * 12 + 3], rows[k * 12 + 7]])
                     : [Array.from({ length: it.n }, (_, k) => k)];
-                for (const list of lists) {
+                for (const [li, list] of lists.entries()) {
                     const mesh = add(source, g.mat, it.group, it.n ? list.length : 0) as THREE.InstancedMesh;
+                    mesh.userData.vid = `i${index}.${li}`; if (it.tog) mesh.userData.tog = it.tog;
                     list.forEach((k, i) => mesh.setMatrixAt(i, at(k)));
                     mesh.computeBoundingSphere();
                     if (it.tog && /^Gold label/.test(it.tog))
@@ -570,13 +572,13 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             }
             await rest();
         }
-        for (const b of batches.values()) {
+        for (const [bkey, b] of batches) {
             doing = `merge ${materials[b.m].name} ${b.parts.length}`;
             const merged = await mergeSliced(b.parts);
             if (!merged)
                 throw new Error('car scene: could not merge geometry');
             b.parts.forEach(p => p.dispose());
-            const mm = add(keep(merged), b.m, b.group, 0);
+            const mm = add(keep(merged), b.m, b.group, 0); mm.userData.vid = `b${stage}|${bkey}`;
             if (b.group === 'static') register(mm, limitFor(materials[b.m].name));
             finish(merged);
             await rest();
@@ -634,8 +636,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         t = performance.now();
         list.forEach(([mesh, group]) => groups[group].add(mesh)); slow('add', t);
     };
-    await build(first);
-    for (const [stage, bytes] of laterStages) await build(await decodeStageAsync(data, stage, bytes));
+    await build(first, 1);
+    for (const [stage, bytes] of laterStages) await build(await decodeStageAsync(data, stage, bytes), stage);
     // far city: a list of boxes drawn as instances
     const unit = new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5);
     geometries.push(unit);
@@ -648,8 +650,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     }
     const box = new THREE.Matrix4();
     for (const [m, list] of far) {
-        for (const ids of byCell(list, 900, p => [p[0], p[1]])) {
-            const mesh = new THREE.InstancedMesh(unit, materials[m], ids.length);
+        for (const [ci, ids] of byCell(list, 900, p => [p[0], p[1]]).entries()) {
+            const mesh = new THREE.InstancedMesh(unit, materials[m], ids.length); mesh.userData.vid = `f${m}.${ci}`; mesh.userData.group = 'static';
             ids.forEach((id, i) => { const [x, y, hx, hy, h] = list[id]; mesh.setMatrixAt(i, box.makeScale(hx * 2, hy * 2, h).setPosition(x, y, 0)); });
             mesh.computeBoundingSphere();
             world.add(mesh);
@@ -694,6 +696,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             return mesh;
         };
         const near = [make(trunkGeo, palmMats[0]), make(crownGeo, palmMats[1])], farOnes = [make(trunkFar, palmMats[0]), make(crownFar, palmMats[1])];
+        [...near, ...farOnes].forEach((mesh, k) => { mesh.userData.vid = `p${palmCells.length}.${k}`; mesh.userData.group = 'static'; });
         const s = near[1].boundingSphere!;
         palmCells.push({ near, farOnes, centre: s.center.clone().applyMatrix4(Z_UP), radius: s.radius });
     }
@@ -874,7 +877,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         const n = TRAFFIC.cars.length, colour = new THREE.Color();
         const instance = (key: string) => (groups[key].children as THREE.Mesh[]).map(m => {
             const im = new THREE.InstancedMesh(m.geometry, m.material, n);
-            im.frustumCulled = false; im.castShadow = m.castShadow; im.receiveShadow = true;
+            im.frustumCulled = false; im.castShadow = m.castShadow; im.receiveShadow = true; im.userData.vid = 'fleet'; im.userData.group = 'traffic';
             for (let k = 0; k < n; k++) im.setMatrixAt(k, ZERO);
             if (/^Sedan paint \| instanced/.test((m.material as THREE.Material).name))
                 TRAFFIC.cars.forEach((c, k) => im.setColorAt(k, colour.setRGB(TRAFFIC.paints[c[4]][0], TRAFFIC.paints[c[4]][1], TRAFFIC.paints[c[4]][2])));
@@ -934,7 +937,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         for (const stage of [2, 3]) {
             const bytes = await pack(`s${stage}.bin.gz`);
             signal.throwIfAborted();
-            await build(await decodeStageAsync(data, stage, bytes));
+            await build(await decodeStageAsync(data, stage, bytes), stage);
             tc = performance.now(); apply(lastFrame); slow('apply', tc);
             await show(true);
             onStage?.(stage);
@@ -1035,5 +1038,5 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         renderer.dispose();
         renderer.forceContextLoss();
     };
-    return { renderer, scene, camera, render, animating, resize, labels, dispose, warmStep, caughtUp: () => caught, frames: carFrames, total: data.frames.length, segments, timings, complete };
+    return { renderer, scene, camera, render, animating, resize, labels, dispose, warmStep, caughtUp: () => caught, frames: carFrames, total: data.frames.length, segments, timings, complete, lastFrame: () => lastFrame };
 }

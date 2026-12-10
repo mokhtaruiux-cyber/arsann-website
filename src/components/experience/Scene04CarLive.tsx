@@ -4,7 +4,7 @@ import { readiness } from '@/lib/engine/readiness';
 import { registry } from '@/lib/engine/registry';
 import { scheduler } from '@/lib/engine/scheduler';
 import { adaptiveDpr } from '@/lib/engine/adaptiveDpr';
-import { perf } from '@/lib/perf/flags';
+import { perf, PERF_BUILD } from '@/lib/perf/flags';
 import { scene02Progress, scene03Progress, scene04Progress, storyProgress } from '@/lib/scene01/progress';
 import type { CarScene } from '@/lib/scene04/carScene';
 import { CAR_STILLS, carFiles, prefetchCar } from '@/lib/scene04/carFiles';
@@ -127,7 +127,7 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
         const { createCarScene } = await import('@/lib/scene04/carScene');
         const made = await createCarScene(canvas, abort.signal, { onStage: () => { dirty = true; } });
         if (abort.signal.aborted) { made.dispose(); return; }
-        if (process.env.NODE_ENV !== 'production') (window as unknown as { __car?: CarScene }).__car = made;   // dev-only inspection hook
+        if (process.env.NODE_ENV !== 'production' || PERF_BUILD) (window as unknown as { __car?: CarScene }).__car = made;   // dev and diagnostics builds only: inspection hook
         built = made; builtAt = performance.now(); made.resize(el.clientWidth, el.clientHeight);
         // ARS-116: the scroll gate opens now, as before ARS-111; the still picture stays up during the warm-up (at most 1.5 s, was 3 s)
         void standIn().then(() => { if (!car && built && still.style.display === 'block' && still.src) readiness.mark('car'); });

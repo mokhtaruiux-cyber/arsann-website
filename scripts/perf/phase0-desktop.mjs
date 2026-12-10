@@ -62,6 +62,20 @@ try {
     const final = f => { try { const d = JSON.parse(fs.readFileSync(f, 'utf8')); return (d.results ?? []).some(r => String(r.kind).startsWith('matrix')) ? d : null; } catch { return null; } };
     while (Date.now() < deadline) { await new Promise(r => setTimeout(r, 5000)); const now = fs.existsSync(up) ? fs.readdirSync(up).filter(f => !before.has(f)) : [];
       const done = now.map(f => final(path.join(up, f))).find(Boolean); if (done) { save(task.replace(':', '-'), { ...done, errors }); break; } }
+  } else if (task === 'carworld') {
+    // ARS-120: what the car world draws at each car view, and how much of it can be seen (window.__perfVis.carAudit, occlusion queries)
+    await open(cfg);
+    const ids = ['handoff-desert-car', 'car-drive', 'car-overview', 'car-garage', 'paid', 'hardware', 'ticketless', 'ev'];
+    await page.evaluate(async () => { const b = window.__perfBench; await b.measure(b.CHECKPOINTS.find(c => c.id === 'car-drive'), { settleMs: 500, measureMs: 500 }); });
+    await page.waitForFunction(() => window.__car, null, { timeout: 120000 });
+    await page.evaluate(() => window.__car.complete);   // all stages, mirrors captured
+    const views = [];
+    for (const id of ids) {
+      const m = await page.evaluate(async i => { const b = window.__perfBench; return b.measure(b.CHECKPOINTS.find(c => c.id === i), { settleMs: 1500, measureMs: 1500, amp: 0 }); }, id);
+      const a = await page.evaluate(() => window.__perfVis.carAudit());
+      views.push({ id, fps: m.fps, audit: a }); console.log(id, JSON.stringify(a.triangles), a.objects);
+    }
+    save('carworld', { ...(await info()), inventory: await page.evaluate(() => window.__perfVis.rendererInventory()), views, errors });
   } else if (task === 'visual') {
     // Phase 0 visual baseline: every scene-local checkpoint with the ambient clock frozen at AMBIENT_REF (12 s), panel hidden. Not a golden
     // reference (those are approved separately and are not replaced); it is the record of what Phase 0 measured.

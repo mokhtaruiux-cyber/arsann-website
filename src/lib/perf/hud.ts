@@ -1,6 +1,7 @@
 import { collector, installCollector, rows, snapshot, stats, story } from './collector';
 import { bench } from './bench';
 import { perf } from './flags';
+import './visibility';   // ARS-120: window.__perfVis (car-world visibility audit), diagnostics builds only
 
 /** Phase 0 diagnostics panel (ARS-119, marker ARSANN_PERF_PHASE0). Plain DOM, refreshed 4× a second; it collapses to one status line while a
  *  benchmark runs, so it covers as few pixels as possible. Touch targets are large enough for a phone. The panel itself never changes a scene. */
