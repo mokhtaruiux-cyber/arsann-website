@@ -2,6 +2,8 @@
 
 2026-12-10. Proposal, nothing built. Master plan §30 records it; it replaces §13.
 
+**Update, same evening:** Phase 0 is measured. Results and the proposed revised phase order are in §10 and in `docs/audit/2026-12-10-phase0/PHASE0_REPORT.md`. The text of §1–§9 is unchanged.
+
 **Brief (owner, 2026-12-10).** The scenes run well on the Mac but lag on a vivo V23e and other phones, which also fails accessibility. Design a solution the way games do it: choose frame rate and quality from the device's hardware, so every device runs smoothly without visibly losing quality or detail. Base it on current best practice for this stack, and start fresh instead of building on the earlier performance attempts in the repo.
 
 ---
@@ -295,6 +297,26 @@ Each phase gets its own branch (`perf/2026-12-xx-…`), one commit per item with
 - No Blender file is touched. Blender-side items go to the Blender team's queue.
 - No quality change while the viewer can see it.
 - No claim without a before/after measurement on the device.
+
+## 10. Phase 0 outcome (2026-12-10, measured)
+
+Full figures: `docs/audit/2026-12-10-phase0/PHASE0_REPORT.md`. Summary: master plan §30.1.
+
+**Against §1:** the estimate of 6–16 fps for the car on the vivo was right (measured 4–13 fps at fixed views, 10–13 fps while scrolling).
+
+**Against §7, Phase 0 acceptance:**
+- **"GPU or CPU per scene":**
+  - Earth: stalls from loading, shader compiles and hidden warm-ups; steady drawing is fine (34–47 fps).
+  - Desert: GPU fill.
+  - Car: both. Pixels are about 55 % of the frame on the vivo. Main-thread draw submission takes 23–43 ms. Geometry is 6–8 M triangles.
+- **"Which feature costs what":** the vivo isolation matrix in report §4.3, and the Mac GPU-time matrix in report §3.1.
+- **"MSAA is decided":** measured at about half the car frame on the vivo, about half the Earth's GPU time on the Mac. The decision is the owner's (report §9, decision 1), because removing it changes edges.
+
+**Corrections to this plan:**
+- **§7 "the phones' limit is fill rate and shading":** true for the desert. For the car it is only half the story: draw submission and geometry also cost on the main thread. Fewer draws per view (city cells, merged meshes) comes before any worker or WebGPU idea.
+- **§7 phase order:** report §8 proposes doing the no-visual-change fixes first, then the governor, then derived runtime data. It waits for the owner's approval.
+- **D6:** the phone ran over the LAN with the diagnostics panel, so no USB step is needed.
+- **Devices:** an iPhone and a mid-range Android are still unmeasured.
 
 ## Sources
 
