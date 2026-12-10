@@ -1,0 +1,35 @@
+/** ARS-120 Phase 1 switches. Every Phase 1 change can be turned off from the address bar for side-by-side comparison and rollback, in every
+ *  build (like ?scheduler=legacy):
+ *    ?p1=off                     all Phase 1 changes off (the Phase 0 behaviour)
+ *    ?p1=-handoff,-earthgate     single changes off
+ *    ?p1=+pvs                    an experiment on (off by default)
+ *  Defaults are the values below. To compare item 1 on a Mac, use a diagnostics build with ?perf=noparallelext (lib/perf/flags.ts). */
+const DEFAULTS = {
+  /** one shader program per task on devices without KHR_parallel_shader_compile (ARS-120 item 1) */
+  serialcompile: true,
+  /** the car's GPU warm-up pauses while the Earth is on screen (item 2) */
+  earthgate: true,
+  /** the desert holds its last frame while the car fades in over it (item 3) */
+  handoff: true,
+  /** experiment: precomputed visibility along the car film (item 5, needs owner approval before production use) */
+  pvs: false,
+};
+export type Feature = keyof typeof DEFAULTS;
+
+let parsed: Record<Feature, boolean> | null = null;
+function read(): Record<Feature, boolean> {
+  if (parsed) return parsed;
+  const out = { ...DEFAULTS };
+  if (typeof window !== 'undefined') {
+    const raw = new URLSearchParams(window.location.search).get('p1') ?? '';
+    for (const part of raw.split(',').map(s => s.trim().toLowerCase()).filter(Boolean)) {
+      if (part === 'off') (Object.keys(out) as Feature[]).forEach(k => { out[k] = false; });
+      else if (part[0] === '-' || part[0] === '+') { const k = part.slice(1) as Feature; if (k in out) out[k] = part[0] === '+'; }
+    }
+  }
+  parsed = out;
+  return out;
+}
+
+export const feature = (k: Feature) => read()[k];
+export const features = () => ({ ...read() });

@@ -16,7 +16,8 @@ import { installGpuTracker } from '@/components/studio/gpuTracker';
  *  and both cloud decks), steam, trails, post (Earth HDR composer: draw straight to the canvas), preload (no early desert mount or car
  *  download), adaptive (phone pixel-ratio governor).
  *  Numbers: res (multiplier on each renderer's own pixel ratio), dpr (absolute pixel ratio for every renderer), shadowsize (shadow map
- *  edge in px). Modes: inactive=skip (skip renders whose canvas is not visible), cull=all (frustum-cull every non-skinned mesh). */
+ *  edge in px). Modes: inactive=skip (skip renders whose canvas is not visible), cull=all (frustum-cull every non-skinned mesh).
+ *  Test only (ARS-120): noparallelext (hide KHR_parallel_shader_compile: link programs as a device without background compiling does). */
 export const PERF_BUILD = process.env.NEXT_PUBLIC_PERF === '1';
 
 const off = new Set<string>(); const nums: Record<string, number> = {}; const modes: Record<string, string> = {}; let raw = ''; let hud = false;
@@ -30,6 +31,17 @@ if (PERF_BUILD && typeof window !== 'undefined') {
   if (off.has('detail')) ['detail.road', 'detail.building', 'detail.cloth'].forEach(k => off.add(k));
   if ('res' in nums || 'dpr' in nums) off.add('adaptive');   // a fixed resolution experiment must not be moved by the phone governor
   if (hud) installGpuTracker();   // before any WebGL context exists, so allocation estimates are complete (same tracker as ARSANN Studio)
+  // ARS-120: ?perf=noparallelext hides KHR_parallel_shader_compile from every WebGL context (before any exists): this Mac then links programs
+  // the way the vivo V23e does (synchronously at first use), so Phase 1's one-program-per-task compiling can be compared on the Mac.
+  if (off.has('parallelext')) {
+    const KHR = 'KHR_parallel_shader_compile';
+    for (const C of [WebGL2RenderingContext, WebGLRenderingContext]) {
+      const proto = C.prototype as unknown as { getExtension(n: string): unknown; getSupportedExtensions(): string[] | null };
+      const get = proto.getExtension, list = proto.getSupportedExtensions;
+      proto.getExtension = function (this: unknown, name: string) { return name === KHR ? null : get.call(this, name); };
+      proto.getSupportedExtensions = function (this: unknown) { return (list.call(this) ?? []).filter(n => n !== KHR); };
+    }
+  }
 }
 
 export const perf = {

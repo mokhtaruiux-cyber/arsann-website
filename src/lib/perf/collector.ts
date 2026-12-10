@@ -5,6 +5,7 @@ import { readiness, type SceneId } from '@/lib/engine/readiness';
 import { lengths } from '@/lib/story/scenes';
 import { asset } from '@/lib/asset';
 import { canvasVisible, onAdopt, perf, type Adopted } from './flags';
+import { features } from '@/lib/engine/features';
 
 /** Phase 0 frame collector (ARS-119). Loaded only in a diagnostics build with ?hud=1 (see flags.ts). Marker: ARSANN_PERF_PHASE0.
  *  It never draws or changes a scene: it wraps each adopted renderer's render() to count CPU submit time, draw calls and triangles, brackets the
@@ -178,6 +179,7 @@ export function device() {
     cores: navigator.hardwareConcurrency ?? null, deviceMemoryGB: nav.deviceMemory ?? null, connection: nav.connection ? { type: nav.connection.effectiveType, downlink: nav.connection.downlink, saveData: nav.connection.saveData } : null,
     screen: `${screen.width}x${screen.height}`, viewport: `${innerWidth}x${innerHeight}`, dpr: devicePixelRatio, refreshIntervalMs: r1(interval), compactLayout: compact(),
     lang: document.documentElement.lang, reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+    phase1: features(),   // ARS-120: which Phase 1 changes were on (?p1=)
   };
 }
 
