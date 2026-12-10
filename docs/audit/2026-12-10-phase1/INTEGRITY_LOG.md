@@ -46,3 +46,8 @@
 - unchanged 2376, changed 0, missing 0, same content with a new timestamp 0, new files 1
   - new [public] website/public/data/pvs-car.json (written 2026-12-10T21:58:54.171Z)
 
+### 2026-12-10T22:24:10.968Z · M5 after the owner-approved merge (2cf0254 on release/daily-scenes and main) · PASS
+- re-hashed 2377 files in 3.5 s against asset_integrity_baseline.tsv (2376 files)
+- unchanged 2376, changed 0, missing 0, same content with a new timestamp 0, new files 1
+  - new [public] website/public/data/pvs-car.json (written 2026-12-10T22:22:50.447Z)
+
