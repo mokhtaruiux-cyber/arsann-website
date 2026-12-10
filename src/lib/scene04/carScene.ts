@@ -5,6 +5,7 @@
 import { carAudio } from './carAudio';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { createFxaa } from '@/lib/engine/fxaa';
 import { carFiles, LATER_SCENES } from './carFiles';
 import { createSteam } from './steam';
 import { decodeStageAsync, bakeStageAsync, dropStage, kept as keptByWorker, type Decoded } from './unpack';
@@ -70,6 +71,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     adopt(renderer, 'car');
+    const fxaa = q.fxaa ? createFxaa(renderer) : null; void fxaa?.compile();   // ARS-121: FXAA instead of MSAA when the preset asks (lib/engine/fxaa.ts)
     const scene = new THREE.Scene();
     const bake = JSON.parse(await (await store.file('bake.json')).text());
     const loader = new THREE.TextureLoader();
@@ -951,6 +953,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         if (fleet && !lateReady.fleet) for (const im of [...fleet.near, ...fleet.far]) im.visible = false;
         culled = cull ? cull.hide(frame) : 0;   // ARS-120 item 5 (proof of concept, ?p1=+pvs): pieces that cannot be seen from this film frame
         renderer.render(scene, camera);
+        fxaa?.apply();
         cull?.restore();
     };
     /** true while light trails or the boulevard traffic are on screen: they move on their own, so the page keeps drawing */
@@ -1069,7 +1072,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         skyTex.dispose(); groundMap.dispose(); trails?.dispose(); steam?.dispose(); mirrorRoad?.dispose(); mirrorGarage?.dispose();
         env.dispose();
         sun.shadow.map?.dispose();
-        renderer.dispose();
+        fxaa?.dispose(); renderer.dispose();
         renderer.forceContextLoss();
     };
     return { renderer, scene, camera, render, animating, resize, labels, dispose, warmStep, caughtUp: () => caught, frames: carFrames, total: data.frames.length, segments, timings, complete, lastFrame: () => lastFrame,
