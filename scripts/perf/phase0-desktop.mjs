@@ -27,13 +27,13 @@ const page = await ctx.newPage(); const errors = [];
 page.on('pageerror', e => errors.push('pageerror: ' + e.message)); page.on('console', m => { if (['error', 'warning'].includes(m.type())) errors.push(m.type() + ': ' + m.text().slice(0, 240)); });
 const lang = flag('lang', 'en'); const base = `http://localhost:${port}/arsann-website/${lang}/`;
 const open = async (perf, hud = '1') => {
-  const q = new URLSearchParams(); if (hud) q.set('hud', hud); if (perf) q.set('perf', perf);
+  const q = new URLSearchParams(); if (hud) q.set('hud', hud); if (perf) q.set('perf', perf); if (flag('p1')) q.set('p1', flag('p1'));   // ARS-120 Phase 1 switches
   await page.goto(base + '?' + q, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction(() => !document.querySelector('.arsann-loader') && document.querySelector('.s01-canvas')?.dataset.ready === 'true', null, { timeout: 120000 });
   if (hud === '1') await page.waitForFunction(() => window.__perfBench, null, { timeout: 30000 });
   await page.waitForTimeout(2500);
 };
-const save = (name, data) => { const f = path.join(OUT, `phase0_${name}_${view}${flag('uncapped') ? '_uncapped' : ''}_${(cfg || 'baseline').replace(/[^a-z0-9.=-]+/gi, '_')}.json`); fs.writeFileSync(f, JSON.stringify(data, null, 1)); console.log('saved', path.relative(process.cwd(), f)); };
+const save = (name, data) => { const f = path.join(OUT, `phase0_${name}_${view}${flag('uncapped') ? '_uncapped' : ''}_${(cfg || 'baseline').replace(/[^a-z0-9.=-]+/gi, '_')}${flag('p1') ? '_p1' + String(flag('p1')).replace(/[^a-z0-9]+/gi, '_') : ''}${flag('tag') ? '_' + flag('tag') : ''}.json`); fs.writeFileSync(f, JSON.stringify(data, null, 1)); console.log('saved', path.relative(process.cwd(), f)); };
 const info = async () => page.evaluate(() => ({ device: window.__perfCollector.device(), snapshot: window.__perfCollector.snapshot() }));
 const T0 = Date.now();
 try {
@@ -47,6 +47,14 @@ try {
     const ids = task === 'checkpoints' ? undefined : await page.evaluate(() => window.__perfBench.CHECKPOINTS.map(c => c.id));
     const r = await page.evaluate(i => window.__perfBench.checkpoints(i), ids);
     save(task, { ...(await info()), run: r, errors });
+  } else if (task === 'earthreturn') {
+    // ARS-120 item 2: the reader goes back up to the Earth just after the car scene is built (its warm-up, later stages and mirror capture
+    // still to come). Measures the Earth for 8 s: the car should do no GPU work there with Phase 1 on.
+    await open(cfg);
+    await page.evaluate(async () => { const b = window.__perfBench; await b.measure(b.CHECKPOINTS.find(c => c.id === 'horse-wide'), { settleMs: 300, measureMs: 300 }); });
+    await page.waitForFunction(() => window.__car, null, { timeout: 120000 });
+    const r = await page.evaluate(async () => { const b = window.__perfBench; return b.measure(b.CHECKPOINTS.find(c => c.id === 'earth-cities'), { settleMs: 200, measureMs: 8000 }); });
+    save('earthreturn', { ...(await info()), run: { results: [r] }, errors });
   } else if (task.startsWith('pass-')) {
     await open(cfg); const r = await page.evaluate(k => window.__perfBench.pass(k), task.slice(5)); save(task, { ...(await info()), run: r, errors });
   } else if (task.startsWith('soak:')) {
@@ -76,10 +84,21 @@ try {
       views.push({ id, fps: m.fps, audit: a }); console.log(id, JSON.stringify(a.triangles), a.objects);
     }
     save('carworld', { ...(await info()), inventory: await page.evaluate(() => window.__perfVis.rendererInventory()), views, errors });
+  } else if (task === 'pvs') {
+    // ARS-120 item 5 (proof of concept): visible set of every half film frame (window.__perfVis.computePvs). Output: <out>/pvs/pvs-car.json,
+    // derived data for test build copies only (served at /experimental/pvs-car.json; never in public/)
+    await open(cfg);
+    await page.evaluate(async () => { const b = window.__perfBench; await b.measure(b.CHECKPOINTS.find(c => c.id === 'car-drive'), { settleMs: 500, measureMs: 500 }); });
+    await page.waitForFunction(() => window.__car, null, { timeout: 120000 });
+    const t = await page.evaluate(() => window.__perfVis.computePvs({ step: 0.5, w: 3840, h: 2160 }));
+    if (t.error) throw new Error(t.error);
+    fs.mkdirSync(path.join(OUT, 'pvs'), { recursive: true }); fs.writeFileSync(path.join(OUT, 'pvs', 'pvs-car.json'), JSON.stringify(t));
+    const never = t.runs.filter(r => !r.length).length;
+    console.log(`pvs: ${t.samples} samples, ${t.ids.length} ids (${never} never visible), ${t.ms} ms, version ${t.version}, ${(JSON.stringify(t).length / 1024).toFixed(0)} KB`);
   } else if (task === 'visual') {
     // Phase 0 visual baseline: every scene-local checkpoint with the ambient clock frozen at AMBIENT_REF (12 s), panel hidden. Not a golden
     // reference (those are approved separately and are not replaced); it is the record of what Phase 0 measured.
-    await open(cfg); const dir = path.join(OUT, 'visual', `${view}_${lang}`); fs.mkdirSync(dir, { recursive: true });
+    await open(cfg); const dir = path.join(OUT, 'visual', `${view}_${lang}${flag('p1') ? '_p1' + String(flag('p1')).replace(/[^a-z0-9]+/gi, '_') : ''}`); fs.mkdirSync(dir, { recursive: true });
     const cps = await page.evaluate(() => window.__perfBench.CHECKPOINTS.map(c => c.id)); const shots = [];
     for (const id of cps) {
       await page.evaluate(async i => { window.__studio.freeze(12); const cp = window.__perfBench.CHECKPOINTS.find(c => c.id === i); return window.__perfBench.measure(cp, { settleMs: 2500, measureMs: 100, amp: 0 }); }, id);
