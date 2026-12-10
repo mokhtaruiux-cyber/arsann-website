@@ -14,6 +14,7 @@ import { adopt, perf } from '@/lib/perf/flags';
 import { compileSerially, compilesSerially } from '@/lib/engine/programs';
 
 const breathe = () => new Promise<void>(r => setTimeout(r, 0));
+const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 /** ARS-111: name any piece of the build that blocked the page for more than 30 ms (a `car:` performance measure, read by the audit harness). */
 const slow = (label: string, start: number) => { const end = performance.now(); if (end - start > 30) performance.measure(`car:${label}`, { start, end }); };
 /** The files are gzipped; a server may already have undone that, so look at the first bytes. */
@@ -25,7 +26,7 @@ const gunzip = async (blob: Blob) => {
 };
 export type CarScene = Awaited<ReturnType<typeof createCarScene>>;
 
-export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSignal, { onStage }: { onStage?: (stage: number) => void } = {}) {
+export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSignal, { onStage, hold }: { onStage?: (stage: number) => void; /** ARS-120: while true, building, compiling and mirror capture wait (the Earth is on screen) */ hold?: () => boolean } = {}) {
     const small = Math.min(screen.width, screen.height) < 900 && matchMedia('(pointer: coarse)').matches;
     const t0 = performance.now();
     const store = await carFiles();
@@ -308,6 +309,9 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         };
         m.customProgramCacheKey = () => key + (ground ? '|bakeG' : '|bakeM');
     };
+    // ARS-120 (item 2): ARS-103 keeps the car's preparation from starting while the Earth is on screen; this also pauses it when the reader
+    // scrolls back up to the Earth (or jumps there) before it has finished. The film itself never waits here.
+    const held = async () => { while (hold?.()) { await sleep(120); signal.throwIfAborted(); } };
     const first = await decodeStageAsync(data, 1, await pack('s1.bin.gz'));
     const tFetched = performance.now();
     const geometries: THREE.BufferGeometry[] = [];
@@ -318,6 +322,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         if (performance.now() - slice > 6) {
             await breathe();
             signal.throwIfAborted();
+            await held();
             slice = performance.now();
         }
     };
@@ -591,7 +596,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
      *  kind (the real meshes stay where they are), 24 per task; the programs link in parallel and are waited for together. */
     const compileStandIns = async (root: THREE.Object3D, cam: THREE.Camera, target: THREE.WebGLRenderTarget | null, label: string) => {
         // ARS-120: no background compiling on this device: one program per task (lib/engine/programs.ts)
-        if (compilesSerially(renderer)) return compileSerially(renderer, root, cam, scene, { target, onStep: (_, t0) => slow(`${label} (1 program)`, t0), alive: () => !signal.aborted });
+        if (compilesSerially(renderer)) return compileSerially(renderer, root, cam, scene, { target, onStep: (_, t0) => slow(`${label} (1 program)`, t0), alive: () => !signal.aborted, wait: held });
         const seen = new Set<string>(), stand: THREE.Object3D[] = [];
         root.traverse(o => {
             const m = o as THREE.Mesh & { instanceColor?: THREE.InstancedBufferAttribute | null; isInstancedMesh?: boolean; isPoints?: boolean };
@@ -619,7 +624,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         const list = pending; pending = [];
         // ARS-111: compile() builds every new shader program at once (0.27 s for stage 1 on a phone); hand it ~80 meshes per task instead.
         // The programs then link in parallel (KHR_parallel_shader_compile) and are all waited for together.
-        if (compilesSerially(renderer)) await compileSerially(renderer, list.map(([mesh]) => mesh), camera, scene, { onStep: (_, t0) => slow('compile 1 program', t0), alive: () => !signal.aborted });   // ARS-120
+        if (compilesSerially(renderer)) await compileSerially(renderer, list.map(([mesh]) => mesh), camera, scene, { onStep: (_, t0) => slow('compile 1 program', t0), alive: () => !signal.aborted, wait: held });   // ARS-120
         else {
             const ready: Promise<unknown>[] = [];
             for (let i = 0; i < list.length; i += 32) {   // ARS-112: 32 (80 was still a 60 ms task on a phone)
@@ -627,7 +632,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
                 list.slice(i, i + 32).forEach(([mesh]) => holder.add(mesh));
                 t = performance.now();
                 ready.push(renderer.compileAsync(holder, camera, scene)); slow(`compile ${Math.min(32, list.length - i)} meshes`, t);
-                await breathe();
+                await breathe(); await held();
             }
             await Promise.all(ready);
         }
@@ -941,6 +946,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const warmDone = new Promise<void>(r => { warmedAll = r; });
     const complete = (async () => {
         for (const stage of [2, 3]) {
+            await held();
             const bytes = await pack(`s${stage}.bin.gz`);
             signal.throwIfAborted();
             await build(await decodeStageAsync(data, stage, bytes), stage);
@@ -967,6 +973,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
                 frozen = true;   // the film still draws between faces, but its traffic, light trails and steam hold still until the last face
                 rt.texture.mipmapsAutoUpdate = false;
                 for (let f = 0; f < 6; f++) {
+                    await held();
                     const t = performance.now();
                     if (f === 5) rt.texture.mipmapsAutoUpdate = auto;   // the last face makes the mipmaps, as CubeCamera.update() does
                     apply(frame); cam.position.copy(carPos).add(new THREE.Vector3(0, 1.05, 0));

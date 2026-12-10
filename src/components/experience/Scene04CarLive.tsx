@@ -9,6 +9,7 @@ import { scene02Progress, scene03Progress, scene04Progress, storyProgress } from
 import type { CarScene } from '@/lib/scene04/carScene';
 import { CAR_STILLS, carFiles, prefetchCar } from '@/lib/scene04/carFiles';
 import type { Lang } from '@/content/scene01';
+import { feature } from '@/lib/engine/features';
 
 /** Overview labels, drawn as page text over the 3D city (same look as the Earth's city labels). Arabic wording awaits owner review. */
 const CAR_LABELS: Record<string, { en: string; ar: string }> = {
@@ -111,9 +112,12 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
       car.resize(el.clientWidth, el.clientHeight); if (vis > 0) car.render(frame()); dirty = true; still.style.display = 'none'; show(); readiness.mark('car');
       console.info('[scene04] car scene ready', car.timings);
     };
+    // ARS-120 (item 2): the Earth is on screen (top of the page, reverse scroll or a jump back): no car GPU work at all (?p1=-earthgate: off)
+    const earthUp = () => feature('earthgate') && scene02Progress.ref.current <= 0 && scene03Progress.ref.current <= 0;
     const draw = () => {
+      if (built && earthUp()) return;
       if (built) { if (built.warmStep()) warming = false; if (!warming || built.caughtUp() || performance.now() - builtAt > 1500) go(); return; }
-      if (car && warming) { warming = !car.warmStep(); if (vis > 0) dirty = true; }   // a warm step touches the canvas: draw the real frame after it
+      if (car && warming && !earthUp()) { warming = !car.warmStep(); if (vis > 0) dirty = true; }   // a warm step touches the canvas: draw the real frame after it
       if (!car || vis <= 0 || !(dirty || car.animating())) return; dirty = false; car.render(frame(), scheduler.ambient()); placeLabels(); scheduler.markRender('car');
       sharp ??= adaptiveDpr(d => { if (!car) return; car.renderer.setPixelRatio(d); car.resize(el.clientWidth, el.clientHeight); redraw(); }, car.renderer.getPixelRatio(), 1); sharp.frame(); };
     const offFrame = scheduler.add('render', draw, 30, 'car');
@@ -125,7 +129,7 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
       if (started) return; started = true;
       try {
         const { createCarScene } = await import('@/lib/scene04/carScene');
-        const made = await createCarScene(canvas, abort.signal, { onStage: () => { dirty = true; } });
+        const made = await createCarScene(canvas, abort.signal, { onStage: () => { dirty = true; }, hold: earthUp });
         if (abort.signal.aborted) { made.dispose(); return; }
         if (process.env.NODE_ENV !== 'production' || PERF_BUILD) (window as unknown as { __car?: CarScene }).__car = made;   // dev and diagnostics builds only: inspection hook
         built = made; builtAt = performance.now(); made.resize(el.clientWidth, el.clientHeight);

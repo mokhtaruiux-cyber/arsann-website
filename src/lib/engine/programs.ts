@@ -33,9 +33,10 @@ function link(renderer: THREE.WebGLRenderer, material: THREE.Material) {
 }
 
 /** One program at a time, each in its own task (see above). `target`: the render target the objects will be drawn into (programs differ for a
- *  render target: no tone mapping, linear output). `noFog`: compile as the shadow pass does. `onStep(ms)`: time each step blocked. */
+ *  render target: no tone mapping, linear output). `noFog`: compile as the shadow pass does. `onStep(ms)`: time each step blocked.
+ *  `wait`: awaited before each step (a pause, e.g. while the Earth is on screen). */
 export async function compileSerially(renderer: THREE.WebGLRenderer, roots: THREE.Object3D | THREE.Object3D[], camera: THREE.Camera, scene: THREE.Scene,
-  { target = null, noFog = false, onStep, alive = () => true }: { target?: THREE.WebGLRenderTarget | null; noFog?: boolean; onStep?: (ms: number, start: number) => void; alive?: () => boolean } = {}) {
+  { target = null, noFog = false, onStep, alive = () => true, wait }: { target?: THREE.WebGLRenderTarget | null; noFog?: boolean; onStep?: (ms: number, start: number) => void; alive?: () => boolean; wait?: () => Promise<void> } = {}) {
   const list = distinctDrawables(Array.isArray(roots) ? roots : [roots]);
   // Pipelined by one step: each task first links the program queued in the previous task (the GPU process compiled it during the yield, so the
   // wait is short), then queues the next one. At most one program is ever pending, so a frame never waits for more than one.
@@ -43,6 +44,7 @@ export async function compileSerially(renderer: THREE.WebGLRenderer, roots: THRE
   const flush = () => { for (const m of queued) link(renderer, m); queued = []; };
   for (const o of list) {
     await nextTask();   // never inside the caller's frame
+    await wait?.();
     if (!alive()) return;
     const t = performance.now(), before = renderer.getRenderTarget(), fog = scene.fog;
     flush();
