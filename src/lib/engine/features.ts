@@ -27,7 +27,8 @@ function read(): Record<Feature, boolean> {
   const out = { ...DEFAULTS };
   if (typeof window !== 'undefined') {
     const raw = new URLSearchParams(window.location.search).get('p1') ?? '';
-    for (const part of raw.split(',').map(s => s.trim().toLowerCase()).filter(Boolean)) {
+    // a '+' typed in the address bar arrives as a space (form encoding), so ' pvs' means '+pvs'
+    for (const part of raw.split(',').map(s => s.replace(/^ +(?=[a-z])/i, '+').trim().toLowerCase()).filter(Boolean)) {
       if (part === 'off') (Object.keys(out) as Feature[]).forEach(k => { out[k] = false; });
       else if (part[0] === '-' || part[0] === '+') { const k = part.slice(1) as Feature; if (k in out) out[k] = part[0] === '+'; }
     }
