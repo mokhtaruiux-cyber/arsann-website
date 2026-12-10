@@ -947,6 +947,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         for (const im of [...fleet.near, ...fleet.far]) im.instanceMatrix.needsUpdate = true;
         return true;
     };
+    let cull: { hide(frame: number): number; restore(): void } | null = null, culled = 0;
     const render = (frame: number, time = performance.now() / 1000) => {
         lastFrame = frame; apply(frame); makeTrails(); if (!frozen) trafficLive = drive(frame, time);
         carAudio.frame = frame; carAudio.speed = speeds[Math.min(last, Math.max(0, Math.round(frame)))] ?? 0; carAudio.gap = camera.position.distanceTo(carPos); carAudio.height = camera.position.y; carAudio.garage = inGarage(frame) ? 1 : 0; carAudio.ready = true;
@@ -957,7 +958,9 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         }
         if (trails) trails.group.visible = lateReady.trails;
         if (fleet && !lateReady.fleet) for (const im of [...fleet.near, ...fleet.far]) im.visible = false;
+        culled = cull ? cull.hide(frame) : 0;   // ARS-120 item 5 (proof of concept, ?p1=+pvs): pieces that cannot be seen from this film frame
         renderer.render(scene, camera);
+        cull?.restore();
     };
     /** true while light trails or the boulevard traffic are on screen: they move on their own, so the page keeps drawing */
     const animating = () => trailsLive || trafficLive || steamLive;
@@ -1080,5 +1083,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         renderer.dispose();
         renderer.forceContextLoss();
     };
-    return { renderer, scene, camera, render, animating, resize, labels, dispose, warmStep, caughtUp: () => caught, frames: carFrames, total: data.frames.length, segments, timings, complete, lastFrame: () => lastFrame };
+    return { renderer, scene, camera, render, animating, resize, labels, dispose, warmStep, caughtUp: () => caught, frames: carFrames, total: data.frames.length, segments, timings, complete, lastFrame: () => lastFrame,
+        /** ARS-120 item 5: visibility table along the film (lib/scene04/pvs.ts); null = off */
+        setCull: (c: typeof cull) => { cull = c; }, culled: () => culled };
 }
