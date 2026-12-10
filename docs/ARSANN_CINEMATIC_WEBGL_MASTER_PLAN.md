@@ -1359,7 +1359,7 @@ The Earth reaches a steady 60 fps on the vivo when nothing loads in the backgrou
 - **Two older differences:** `car_work` (6 Dec) and `Kingdom_Centre` (30 Nov) both predate this phase and were already recorded.
 - **Checksums:** `docs/audit/2026-12-10-phase0/blender_checksums_after_phase0.sha256`.
 
-### 30.2 Phase 1 outcome (2026-12-10, Mac measured; vivo pending)
+### 30.2 Phase 1 outcome (2026-12-10, Mac and vivo measured)
 
 Report: `docs/audit/2026-12-10-phase1/PHASE1_REPORT.md`. Architecture map: `ARCHITECTURE_MAP.md`. Rollback: `ROLLBACK.md`. Branch `perf/2026-12-10-phase1`, local, not merged.
 
@@ -1367,11 +1367,11 @@ Every change has a switch that works in any build: `?p1=off` turns all of them o
 
 | # | Change | Switch | Mac result |
 |---|---|---|---|
-| 1 | Shader programs compiled one per task, flushed, on GPUs without background compiling | `serialcompile` | emulated: longest wait 91–115 → 67–73 ms, total waits +0.25 s; inactive on the real Mac path |
-| 2 | No car warm-up, build or mirror capture while the Earth is on screen | `earthgate` | at the Earth: 0 car frames and 0 links (was 55 and 37); worst frame 37.5 → 20.3 ms |
-| 3 | Desert holds its last frame during the car cross-fade | `handoff` | hand-off 47 → 60 fps, p95 ≈23 → 17.5 ms; idle motion pauses under the fade (owner check) |
-| 4 | Car merged batches built in the decode worker | `workerbuild` | byte-identical; main-thread placing 393 → 28 ms; first car view 1.49 → 1.09 s |
-| 5 | Precomputed visibility along the car film (proof of concept) | `pvs`, **off** | car views pixel-identical AR/EN; draw calls −23…−79 %, triangles −16…−62 %; derived table 41 KB gzipped, outside `public/` |
+| 1 | Shader programs compiled one per task, flushed, on GPUs without background compiling | `serialcompile`, **off** | vivo: total shader waits 3.6–4.4 → 10.8–23 s, so off by default (`fa3fef5`) |
+| 2 | No car warm-up, build or mirror capture while the Earth is on screen | `earthgate`, **off** | Mac: 0 car frames at the Earth; vivo: deadlock with the scroll gate (car ready at 101 s instead of 13 s), no Earth gain, so off (`8e991ee`) |
+| 3 | Desert holds its last frame during the car cross-fade | `handoff` | Mac hand-off 47 → 60 fps; vivo 7.5–8.2 → 10.3–11.8 fps; idle motion pauses under the fade (owner check) |
+| 4 | Car merged batches built in the decode worker | `workerbuild` | byte-identical; vivo: car ready about twice as early in a calm read (fully ready 28–38 s vs 55–64 s); reader held at the hand-off 10 s vs 21 s |
+| 5 | Precomputed visibility along the car film (proof of concept) | `pvs`, **off** | vivo car views 1.4–3.6× faster (garage 7 → 20 fps, paid 9 → 17, EV 7–8 → 24); car pixels identical AR/EN at 16:9 and portrait; derived table 41 KB gzipped, outside `public/`, awaiting approval |
 
 **Persistent parking world:**
 - Scenes 04–08 are already one persistent level: one renderer, scene graph and camera; shared materials and programs; 0 links at chapter changes; 0 duplicated geometry.
@@ -1379,6 +1379,8 @@ Every change has a switch that works in any build: `?p1=off` turns all of them o
 
 **Integrity:** 2376 asset files (Blender, GLB/KTX2, `public/`, media) unchanged at M0, M1 and M2.
 
+**vivo method:** runs B to D2 were driven remotely from the Mac over Android wireless debugging (adb and the DevTools protocol, ARSANN tab only). They ran in ABBA order with the phone unplugged.
+
 **Next:**
-1. The vivo runs in `PHONE_STEPS_PHASE1.md`; they decide items 1 and 5.
-2. Owner decisions, report §7: the hand-off idle pause, item 1's default, the PVS derived file.
+1. Owner decisions, report §7: the hand-off idle pause; keeping items 3 and 4; removing items 1 and 2; approving the PVS file for production.
+2. Then the quality-governor phase: pixels and MSAA are the remaining car cost; the car views are still at 10–25 fps on the vivo with the table.

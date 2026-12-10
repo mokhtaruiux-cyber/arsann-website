@@ -13,11 +13,11 @@ Related documents:
 
 | # | Change (authorised Phase 1 item) | Switch (default) | Mac result | vivo V23e |
 |---|---|---|---|---|
-| 1 | Shader programs compiled one per task, pipelined, on devices without `KHR_parallel_shader_compile` | `serialcompile` (on) | longest wait 91–115 → 67–73 ms; total waits +0.25 s (emulated, §3.1) | pending phone run A |
-| 2 | No car GPU work while the Earth is on screen (warm-up, build, compiles, mirror capture pause) | `earthgate` (on) | 0 car frames and 0 links at the Earth (was 55 and 37) | pending phone run B |
-| 3 | Desert keeps its last frame during the 8 % car cross-fade | `handoff` (on) | hand-off view 47 → 60 fps, p95 23.5 → 17.3 ms | pending phone run A |
-| 4 | Car merged batches built in the decode worker (byte-identical) | `workerbuild` (on) | main-thread placing 393 → 28 ms; first car view 1.49 → 1.09 s; byte-identical | pending phone run A |
-| 5 | Persistent world: investigated; precomputed visibility (PVS) proof of concept | `pvs` (**off**) | car views pixel-identical; draw calls −23…−79 %, triangles −16…−62 %; see §4.1 | pending phone run D |
+| 1 | Shader programs compiled one per task, pipelined, on devices without `KHR_parallel_shader_compile` | `serialcompile` (**off** since vivo run A) | longest wait 91–115 → 67–73 ms; total waits +0.25 s (emulated, §3.1) | **worse**: total shader waits 3.6–4.4 → 10.8–23 s (§3.5) |
+| 2 | No car GPU work while the Earth is on screen (warm-up, build, compiles, mirror capture pause) | `earthgate` (**off** since vivo run B) | 0 car frames and 0 links at the Earth (was 55 and 37) | **deadlock** with the scroll gate: car ready at 101 s instead of 13 s (§3.5) |
+| 3 | Desert keeps its last frame during the 8 % car cross-fade | `handoff` (on) | hand-off view 47 → 60 fps, p95 23.5 → 17.3 ms | hand-off 7.5–8.2 → 10.3–11.8 fps; desert frames ≈30 → 0 (§3.5) |
+| 4 | Car merged batches built in the decode worker (byte-identical) | `workerbuild` (on) | main-thread placing 393 → 28 ms; first car view 1.49 → 1.09 s; byte-identical | placing ≈2.0 → 0.15 s; car build ≈5.9 → 2.5 s; first car view 13–16 → 10.8 s (§3.5) |
+| 5 | Persistent world: investigated; precomputed visibility (PVS) proof of concept | `pvs` (**off**) | car views pixel-identical; draw calls −23…−79 %, triangles −16…−62 %; see §4.1 | **car views 1.4–3.6× faster** (garage 7 → 20 fps, EV 7–8 → 24 fps); pixel-identical in portrait (§3.5 Run D2) |
 
 Switches: `?p1=off` turns everything off, `?p1=-name` one change, `?p1=+pvs` the experiment ([ROLLBACK.md](ROLLBACK.md)).
 
@@ -116,6 +116,119 @@ Bug found and fixed in the visual check:
 
 On the vivo the same work was about 6 s of the build (Phase 0, Run 5: build 6.2 s) while the horse walk played at 32 fps. Phone run A measures what moving it off the main thread gives there.
 
+### 3.5 vivo V23e results (Chrome 158, Android 13, Mali-G57 MC2, unplugged)
+
+Raw files: `perf-results/device-runs/2026-12-10T20-*` (not committed).
+
+**Run A: first visit in Incognito (cold), quick checkpoints, Phase 1 off / on / on / off.**
+
+The two later runs were saved during their last checkpoint (the tab was closed early). They lack three car views; their load and shader figures are complete.
+
+| | Phase 1 off (×2) | Phase 1 on, item 1 included (×2) |
+|---|---|---|
+| Total shader link waits | 3.6 / 4.4 s | **23.0 / 10.8 s** |
+| Longest single wait | 719 / 526 ms | 529 / 507 ms |
+| Car compile phase | 0.85 / 1.1 s | 10.1 / 5.7 s |
+| Car first view ready | 16.3 / 13.1 s | 19.8 / 16.2 s |
+| Car build (wall) | 5.6 / 6.1 s | 2.6 / 2.5 s |
+| Main thread: placing / merging | 2.09 / 1.96 s · 0.93 / 0.95 s | 0.17 / 0.14 s · 0.41 / 0.40 s |
+| Hand-off checkpoint | 7.5 / 8.2 fps, desert drawn 29 / 32 frames | 10.3 / 11.8 fps, desert 0 frames |
+
+**Item 1 is worse on the vivo.**
+
+- Waiting for each link before issuing the next removed the overlap that the batched path had.
+- On this GPU, Chrome links a program in 100–580 ms in the GPU process.
+- The main thread then waited for every link in turn.
+- Item 1 is off by default since `fa3fef5`. The code stays behind `?p1=+serialcompile`.
+
+**Items 3 and 4 work as on the Mac.**
+
+**Run B: going back to the Earth (pass reverse, normal tab), Phase 1 off vs on.**
+
+The pass jumps to the end and waits for the car, then scrolls back to the Earth in 90 s.
+
+- With item 2 on, the car was ready only at 101 s (off: 13.4 s), although the desert was ready at 12.5 s.
+- Cause: the pass was started at about 5 s, before the desert was ready. The scroll gate (ARS-116) parked the story at the end of the Earth, where item 2 holds the car's whole preparation.
+- Nothing scrolled again, so both waited until the benchmark's 90 s limit broke the hold.
+- A reader who scrolls again would release it. Still, item 2 holds more than GPU work, so the car's preparation no longer overlaps the time spent on the Earth.
+- Neither run A nor run B showed a better Earth frame rate with item 2.
+- Item 2 is off by default since `8e991ee` (`?p1=+earthgate`).
+- A narrower version would need its own measurement first: GPU work only, released while the scroll gate holds.
+
+**Checkpoint pair, normal tab, new defaults (items 3 and 4 on) vs off**, one run each (the panel's checkpoint button was used by mistake for the first run B; kept as an extra comparison):
+
+| | Phase 1 off | Phase 1 (items 3, 4) |
+|---|---|---|
+| Car first view / fully ready | 16.0 / 30.6 s | **10.8 / 23.3 s** |
+| Car build (wall) | 5.6 s | **2.7 s** |
+| Shader waits | 4.2 s | 4.3 s |
+| Hand-off | 8.0 fps, waited 11.0 s for the car | **10.0 fps, waited 6.0 s** |
+| Drive / garage / paid | 11.1 / 8.1 / 9.7 fps | 15.1 / 10.4 / 12.2 fps (single run) |
+
+**Run C: scrolling the whole story, Phase 1 (items 3, 4) vs off.**
+
+- Normal tab, remote-controlled over wireless debugging (`&rc=1` in the URL).
+- Order on, off, off, on (ABBA).
+- Pass normal is a calm 90 s read; pass fast is a 25 s flick-through.
+
+| Pass normal | on (run 1) | off (run 2) | off (run 3) | on (run 4) |
+|---|---|---|---|---|
+| Story held behind the scroll | 6.6 s | 28.0 s | 14.4 s | 13.0 s |
+| Car first view ready | 15.6 s | 29.7 s | 33.0 s | 22.5 s |
+| Car fully ready | 28.3 s | 63.7 s | 55.0 s | 37.6 s |
+| Car build (wall, sharing the main thread with the Earth and desert) | 3.7 s | 21.2 s | 24.3 s | 14.9 s |
+| Shader link waits | 6.4 s | 10.4 s | 6.9 s | 6.3 s |
+
+Reading:
+
+- With items 3 and 4 the car is ready about twice as early during a calm read.
+- On average the reader is held at the hand-off half as long: 9.8 s vs 21.2 s.
+- Per-scene frame rates in the passes are not comparable between the arms. Without Phase 1 the story spent longer held at the hand-off, drawing only the desert (413–420 desert frames), which flatters its overall and "car" figures (16.6–18.4 vs 14.7–15.3 fps overall).
+- Pass fast: the same on and off (16.1–17.4 fps overall, held 0.8–4.2 s). The car was already loaded from the preceding normal pass.
+
+**Run D: precomputed visibility (item 5), quick checkpoints, order on, off, off, on.**
+
+- The table is applied only once the car world has fully loaded.
+- In these runs the first car views were often measured before that, so they compare loading states, not the table. In one default run the garage had 511 draw calls; in another, measured after the later chapters had joined, it had 1189.
+- Views measured with the table active:
+  - **EV:** 23.6 / 18.3 fps vs 11.8 / 9.7 fps without, with draw calls 140 vs 596 and main-thread submit 11–20 vs 45 ms;
+  - **paid** (run 4): 16.8 fps, 303 calls, vs 9.7–10.2 fps and 539 calls.
+- A clean comparison with the car fully loaded before measuring follows (Run D2).
+
+**Run D2: precomputed visibility with the car world fully loaded.** Each run waits for the full load (25–29 s), then runs the quick checkpoints. Order off, on, on, off; the shader cache is warm, so there are 0 links during the car views.
+
+| vivo car view | without table: fps (p95) | with table: fps (p95) | draw calls | triangles | main-thread submit p50 |
+|---|---|---|---|---|---|
+| hand-off | 7.0 / 6.5 (206 / 249 ms) | **10.1 / 9.6** (180 / 197 ms) | 743 → 409 | 7.0 → 5.4 M | 55 → 37 ms |
+| drive | 8.3 / 8.4 (233 / 235) | **13.8 / 13.4** (130 / 154) | 741 → 415 | 7.2 → 5.7 M | 47 → 36 ms |
+| overview | 6.8 / 6.8 (290 / 272) | **11.0 / 9.7** (106 / 127) | 865 → 694 | 7.7 → 6.6 M | 59 → 46 ms |
+| garage | 6.7 / 7.1 (313 / 298) | **20.7 / 19.4** (85 / 100) | 687 → 167 | 7.9 → 3.1 M | 51 → 17–24 ms |
+| paid | 8.4 / 8.9 (233 / 224) | **17.0 / 17.2** (104 / 95) | 539 → 302 | 6.3 → 4.9 M | 41 → 22–28 ms |
+| EV | 6.6 / 8.1 (212 / 239) | **24.7 / 23.6** (45 / 64) | 595 → 140 | 7.1 → 2.8 M | 49–63 → 20 ms |
+
+With the car fully loaded, the table raises every car view on the vivo:
+
+- by 1.4–1.6× in the hand-off, drive and overview;
+- by 2–3.6× in the garage, paid and EV.
+
+p95 frame times fall by 30–80 %. This is the largest gain measured in Phase 1, and it changes no pixel. The views are still under the 30 fps target; the remaining cost is pixels and MSAA (Phase 0), for the quality-governor phase.
+
+**Phone-shaped golden frames** (Mac, 393×851, pixel ratio 2.75, EN and AR, table on vs off):
+
+- the 7 car views and the 4 Earth views are pixel-identical;
+- only the desert views differ, as between any two runs (§5.1).
+
+The 16:9 table therefore holds for portrait screens, as designed: a narrower screen keeps the height and sees a subset of the 16:9 view.
+
+**Soak, 5 min on the city overview with the table on:** 9.4–11.6 fps in every 10 s window (first minute 10.5, last minute 11.3), JS heap 24.8 MB throughout. Phase 0 held 11 fps there without the table. On the Mac the table removes the fewest draws at the overview (−23 %).
+
+**Arabic:** quick checkpoints, Phase 1 defaults. No errors. Frame rates match English:
+
+- Earth to horse: 21–28 fps;
+- hand-off, paid and EV: 11–12 fps.
+
+The file was saved during the last checkpoint, so it lacks three car views. Arabic visual equivalence is covered on the Mac (§5.1).
+
 ## 4. Persistent parking world and PVS proof of concept
 
 See [ARCHITECTURE_MAP.md](ARCHITECTURE_MAP.md).
@@ -213,6 +326,7 @@ Screens: `perf-results/phase1/b5/visual/desk_{en,ar}{_p1off,_on1,,_p1_pvs}/` (no
 | M0 | baseline, before any Phase 1 code | PASS |
 | M1 | items 1–4 implemented, PVS written, before commit | PASS: 2376 unchanged |
 | M2 | after all commits, Mac benchmarks, visual runs and the phone build | PASS: 2376 unchanged, 0 new timestamps |
+| M3 | after the vivo runs, the default changes (`fa3fef5`, `8e991ee`), the parser fix and the portrait golden frames | PASS: 2376 unchanged, 0 new timestamps |
 
 No Phase 1 commit touches a `.blend`, a GLB, a texture or `public/`. The PVS table and every benchmark output live outside the asset folders.
 
@@ -230,6 +344,10 @@ Branch `perf/2026-12-10-phase1`, from Phase 0 `3bf0a75`. Local only. Each change
 | `196f731` | item 4: car merged batches built in the decode worker | yes (byte-identical output) |
 | `7d2e4dd` | item 5: precomputed visibility, proof of concept | none (off by default; the table is not in `public/`) |
 | `eeae8af` | runner tasks, pixel diff, architecture map, rollback, phone steps, integrity M1 | none |
+| `a9b32c9` | report, master plan §30.2, integrity M2 | none |
+| `fa3fef5` | item 1 off by default (vivo run A) | item 1 inactive unless `?p1=+serialcompile` |
+| `8e991ee` | item 2 off by default (vivo pass reverse) | item 2 inactive unless `?p1=+earthgate` |
+| `af05533` | a `+` typed in the address bar works in `?p1=` | switches only |
 
 Each item's state was typechecked on its own (a scratch copy per commit: clean at HEAD and after each of items 1–5).
 
@@ -237,12 +355,19 @@ Each item's state was typechecked on its own (a scratch copy per commit: clean a
 
 Nothing here is merged or deployed. Each decision below is needed before a merge to `main`.
 
-1. **Item 3, hand-off hold.** During the 8 % cross-fade the desert shows one held frame, so its idle motion pauses under the fading-in car: the horse's walk cycle, the drifting clouds and the footprints. Its scroll-driven motion is already complete at that point. Please check it on the page (scroll slowly from the horse to the car). If the pause shows, `?p1=-handoff` restores the old behaviour.
-2. **Item 1, default on phones without background compiling.** On the Mac's emulated path it trades one long wait for many short ones and readies the first car view about 1.2 s later (still during the horse walk). Proposal: keep it on only if phone run A shows shorter or fewer stalls on the vivo; otherwise revert `7f78f05` (after items 2–5, which read its switch file).
-3. **Items 2 and 4:** no visible change. Proposal: keep both if the vivo runs confirm them.
-4. **Item 5, precomputed visibility (off).** Turning it on in production needs:
-   - a measured gain on the vivo (phone run D);
-   - your approval of a new derived runtime file (`pvs-car.json`, about 110 KB), generated from the approved GLBs by `scripts/perf/phase0-desktop.mjs … pvs`, never from Blender;
-   - a rule that the file is regenerated whenever the car world changes. Until then the version check rejects a stale file and the car draws everything, as now.
-5. **Persistent parking world:** no new architecture is proposed. Scenes 04–08 already run as one persistent level (§4). The next gain there is visibility (item 5) and fewer draws, which belong to the later "derived runtime data" phase.
-6. **Still open from Phase 0:** the one-time mirror capture policy (§30.1 of the master plan).
+1. **Item 3, hand-off hold (on).** During the 8 % cross-fade the desert shows one held frame, so its idle motion pauses under the fading-in car: the horse's walk cycle, the drifting clouds and the footprints. Its scroll-driven motion is already complete at that point.
+   - vivo: hand-off 7.5–8.2 → 10.3–11.8 fps.
+   - Please check it on the page by scrolling slowly from the horse to the car. `?p1=-handoff` restores the old behaviour.
+2. **Item 4, car geometry in the worker (on):** byte-identical output, nothing visible. On the vivo the car is ready about twice as early during a calm read. Proposal: keep it.
+3. **Items 1 and 2: off by default after the vivo runs.**
+   - Item 1 made shader waits 3–5× longer.
+   - Item 2 deadlocked with the scroll gate, and no Earth gain was measured.
+   - Their code stays behind switches. Proposal: remove both before a merge (revert `7f78f05`'s compile path and `d349ad2`) unless a narrower item 2 (GPU work only, released while the scroll gate holds) is wanted as a new measured item.
+4. **Item 5, precomputed visibility (off): proposed for production.**
+   - vivo: car views 1.4–3.6× faster, with every car pixel identical on the Mac at 16:9 and in portrait, Arabic and English.
+   - It needs your approval of a new derived runtime file: `pvs-car.json`, 152 KB (41 KB gzipped).
+     - It is generated from the approved GLBs with `scripts/perf/phase0-desktop.mjs <build> pvs`, never from Blender.
+     - It would be served from `public/` once approved; today it is copied only into test builds.
+   - It also needs a rule that the file is regenerated whenever the car world changes. Until then the version check rejects a stale file and the car draws everything, as now.
+5. **Persistent parking world:** no new architecture is proposed. Scenes 04–08 already run as one persistent level (§4); visibility (item 5) is the gain found there.
+6. **Still open from Phase 0:** the one-time mirror capture policy (§30.1 of the master plan), MSAA on weak GPUs and the 30 fps lock. These are for the governor phase.

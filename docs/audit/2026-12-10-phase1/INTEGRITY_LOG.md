@@ -37,3 +37,7 @@
 - re-hashed 2376 files in 3.4 s against asset_integrity_baseline.tsv (2376 files)
 - unchanged 2376, changed 0, missing 0, same content with a new timestamp 0, new files 0
 
+### 2026-12-10T21:54:00.172Z · M3 after the vivo runs, items 1-2 off by default, switch parser fix and phone-shaped golden frames · PASS
+- re-hashed 2376 files in 3.5 s against asset_integrity_baseline.tsv (2376 files)
+- unchanged 2376, changed 0, missing 0, same content with a new timestamp 0, new files 0
+

@@ -7,8 +7,8 @@ Every Phase 1 change can be undone in three independent ways. Each way restores 
 | Address-bar switch | Effect |
 |---|---|
 | `?p1=off` | all Phase 1 changes off (Phase 0 behaviour) |
-| `?p1=-serialcompile` | item 1 off: batched `compileAsync` everywhere, as before |
-| `?p1=-earthgate` | item 2 off: the car's warm-up, build and mirror capture also run while the Earth is on screen |
+| `?p1=+serialcompile` | item 1 on (off by default since `fa3fef5`: it lengthened shader waits on the vivo) |
+| `?p1=+earthgate` | item 2 on (off by default since `8e991ee`: it deadlocked with the scroll gate on the vivo) |
 | `?p1=-handoff` | item 3 off: the desert keeps drawing during the car cross-fade |
 | `?p1=-workerbuild` | item 4 off: the car's merged batches are built on the main thread, as before |
 | `?p1=+pvs` | experiment on: precomputed visibility (default off; not for production without owner approval) |
@@ -36,6 +36,8 @@ Phase 1 commits are atomic, one change each, on `perf/2026-12-10-phase1` (branch
 | `b5afcec` | item 3: the desert keeps its last frame during the car cross-fade | `git revert b5afcec` |
 | `196f731` | item 4: the car's merged batches built in the decode worker | `git revert 196f731` |
 | `7d2e4dd` | item 5 proof of concept (off by default): visibility table along the car film | `git revert 7d2e4dd` |
+| `fa3fef5` | item 1 off by default (vivo run A) | `git revert fa3fef5` turns it back on |
+| `8e991ee` | item 2 off by default (vivo pass reverse) | `git revert 8e991ee` turns it back on |
 
 Notes:
 
