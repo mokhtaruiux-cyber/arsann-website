@@ -9,8 +9,8 @@ const DEFAULTS = {
   handoff: true,
   /** the car's merged batches are made in the decode worker (item 4) */
   workerbuild: true,
-  /** experiment: precomputed visibility along the car film (item 5, needs owner approval before production use) */
-  pvs: false,
+  /** precomputed visibility along the car film (item 5; table: public/data/pvs-car.json, a derived file, see docs/audit/2026-12-10-phase1/DERIVATIVES.md) */
+  pvs: true,
 };
 export type Feature = keyof typeof DEFAULTS;
 

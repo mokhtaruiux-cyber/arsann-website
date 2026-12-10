@@ -135,9 +135,9 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
         // ARS-116: the scroll gate opens now, as before ARS-111; the still picture stays up during the warm-up (at most 1.5 s, was 3 s)
         void standIn().then(() => { if (!car && built && still.style.display === 'block' && still.src) readiness.mark('car'); });
         made.complete.catch(err => { if (!abort.signal.aborted) console.warn('[scene04] some car scene detail did not load', err); });
-        // ARS-120 item 5, proof of concept (off by default, ?p1=+pvs): visibility table along the film, after every stage and the mirror captures
+        // ARS-120 item 5 (?p1=-pvs: off): visibility table along the film, applied after every stage and the mirror captures; a stale table is ignored
         if (feature('pvs')) void made.complete.then(async () => { const { loadPvs } = await import('@/lib/scene04/pvs'); const p = await loadPvs(made.scene, made.total);
-          if (p && !abort.signal.aborted) { made.setCull(p); dirty = true; } }).catch(() => { /* proof of concept: the scene draws without it */ });
+          if (p && !abort.signal.aborted) { made.setCull(p); dirty = true; } }).catch(() => { /* without the table the scene draws everything, as before */ });
       } catch (err) { if (!abort.signal.aborted) { console.error('[scene04] live car scene failed, using the image sequence', err); onError(); } }
     };
     // ARS-103: nothing of the car film (12 MB download, gunzip + JSON parse + geometry build, GPU warm-up) may run while the Earth is on screen:

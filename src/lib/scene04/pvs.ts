@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import { asset } from '@/lib/asset';
 
-/** ARS-120 item 5, proof of concept. Off by default; on with ?p1=+pvs. Not for production without measured gains and the owner's approval.
+/** ARS-120 item 5. On by default (?p1=-pvs: off). Measured on the vivo V23e: car views 1.4-3.6x faster, every car pixel unchanged (Phase 1 report §3.5).
  *
  *  Precomputed visibility along the car film: the camera only ever moves along the film path, so which city pieces can be seen from each film
  *  frame is known in advance (computed offline by window.__perfVis.computePvs in a diagnostics build, lib/perf/visibility.ts). During each
@@ -11,7 +11,9 @@ import { asset } from '@/lib/asset';
  *  building can still throw a visible shadow), trails and steam. Mirror captures and the GPU warm-up do not go through this at all.
  *  The table is keyed to the exact object list and film: after any re-export or build change it no longer matches and is ignored.
  *
- *  The table is derived data, not an asset: it is not in public/ and only exists in a test build copy (served at /experimental/pvs-car.json). */
+ *  The table (public/data/pvs-car.json) is a derived file, generated from the approved car GLB exports by `scripts/perf/phase0-desktop.mjs
+ *  <diagnostics build> pvs`, never from Blender. Its sources and checksum: docs/audit/2026-12-10-phase1/DERIVATIVES.md. Regenerate it whenever the
+ *  car world changes; until then the version check makes the car draw everything, as before. */
 export type PvsTable = { version: string; step: number; from: number; samples: number; ids: string[]; runs: number[][] };
 
 /** FNV-1a of the sorted unique ids and the film length (the same function makes the table) */
@@ -55,7 +57,7 @@ export function makePvs(scene: THREE.Scene, table: PvsTable, frames: number) {
 
 export async function loadPvs(scene: THREE.Scene, frames: number) {
   try {
-    const r = await fetch(asset('/experimental/pvs-car.json'));
+    const r = await fetch(asset('/data/pvs-car.json'));
     if (!r.ok) { console.info('[pvs] no visibility table in this build'); return null; }
     const p = makePvs(scene, await r.json() as PvsTable, frames);
     console.info(p ? `[pvs] on: ${p.controlled} pieces controlled` : '[pvs] the table does not match this scene: off');
