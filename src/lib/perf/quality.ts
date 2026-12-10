@@ -59,7 +59,7 @@ let chosen: Quality | null = null;
 let profileTier: Mode | null = null;
 
 /** localStorage key of the device profile (lib/perf/deviceProfile.ts writes it; read here synchronously so a repeat visit is settled at once) */
-export const PROFILE_KEY = 'arsann.profile.v1';
+export const PROFILE_KEY = 'arsann.profile.v2';   // v2: the auto policy changed (19019ae); v1 picks are not reused
 function cachedTier(): Mode | null {
   try {
     if (new URLSearchParams(window.location.search).get('profile') === 'fresh') return null;

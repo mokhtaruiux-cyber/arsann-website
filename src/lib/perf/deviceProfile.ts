@@ -8,7 +8,7 @@ import { PERF_BUILD } from '@/lib/perf/flags';
  *  - Benchmark (~0.3–1 s, offscreen, its own tiny WebGL2 context, released after): a full-screen shader shaped like ours (value noise,
  *    a texture lookup, a few transcendental ops), blended additively so no pass can be skipped, drawn into a 1024² target, timed with fenceSync/clientWaitSync polling (GPU timer queries
  *    are not available in Chrome for Android). The pass count doubles until one batch takes ≥ 40 ms; the best of three such batches counts (other GPU work only slows a batch). Score: ms per megapixel per pass.
- *  - Cache: localStorage `arsann.profile.v1`, keyed by renderer string and screen; later visits read it synchronously (lib/perf/quality.ts)
+ *  - Cache: localStorage `arsann.profile.v2`, keyed by renderer string and screen; later visits read it synchronously (lib/perf/quality.ts)
  *    so every renderer gets the right preset from its first frame. A profile older than 7 days is measured again. A first visit uses today's values for the Earth (it mounts before the
  *    benchmark ends) and the profile's preset for the desert and car.
  *  Nothing is sent anywhere. */
