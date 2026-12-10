@@ -4,10 +4,13 @@ import { readiness } from '@/lib/engine/readiness';
 import { registry } from '@/lib/engine/registry';
 import { scheduler } from '@/lib/engine/scheduler';
 import { adaptiveDpr } from '@/lib/engine/adaptiveDpr';
+import { perf, PERF_BUILD } from '@/lib/perf/flags';
 import { scene02Progress, scene03Progress, scene04Progress, storyProgress } from '@/lib/scene01/progress';
 import type { CarScene } from '@/lib/scene04/carScene';
 import { CAR_STILLS, carFiles, prefetchCar } from '@/lib/scene04/carFiles';
 import type { Lang } from '@/content/scene01';
+import { handoff } from '@/lib/engine/handoff';
+import { feature } from '@/lib/engine/features';
 
 /** Overview labels, drawn as page text over the 3D city (same look as the Earth's city labels). Arabic wording awaits owner review. */
 const CAR_LABELS: Record<string, { en: string; ar: string }> = {
@@ -72,6 +75,7 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
     // composites one canvas instead of three, and a car frame that is ever missing shows nothing instead of the horse scene underneath.
     const root = document.documentElement;
     const show = () => { vis = ss(0, HANDOFF, q); const on = (car || still.src) && vis > 0; el.style.opacity = String(on ? vis : 0); el.style.visibility = on ? 'visible' : 'hidden';
+      handoff.carFading = !!car && vis > 0;   // ARS-120: the desert keeps its last frame while the live car fades in over it
       const cover = on && vis >= 1 && (!!car || (still.style.display === 'block' && still.complete));
       if (cover !== ('carCover' in root.dataset)) { if (cover) root.dataset.carCover = ''; else delete root.dataset.carCover; } };
     /** car film 0 … frames-1; Scene 05 continues from the car's last frame through the frames appended after it */
@@ -117,7 +121,7 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
       sharp ??= adaptiveDpr(d => { if (!car) return; car.renderer.setPixelRatio(d); car.resize(el.clientWidth, el.clientHeight); redraw(); }, car.renderer.getPixelRatio(), 1); sharp.frame(); };
     const offFrame = scheduler.add('render', draw, 30, 'car');
     const ro = new ResizeObserver(() => { if (!car) return; car.resize(el.clientWidth, el.clientHeight); redraw(); }); ro.observe(el);
-    const offRegistry = registry.register({ id: 'car', label: 'Car drive (live three.js)', info: () => car ? { frame: +frame().toFixed(1), drawCalls: car.renderer.info.render.calls, triangles: car.renderer.info.render.triangles, geometries: car.renderer.info.memory.geometries, textures: car.renderer.info.memory.textures, ...car.timings } : { loading: started } });
+    const offRegistry = registry.register({ id: 'car', label: 'Car drive (live three.js)', info: () => car ? { frame: +frame().toFixed(1), drawCalls: car.renderer.info.render.calls, triangles: car.renderer.info.render.triangles, geometries: car.renderer.info.memory.geometries, textures: car.renderer.info.memory.textures, culled: car.culled(), ...car.timings } : { loading: started } });
     const lost = (e: Event) => { e.preventDefault(); if (!abort.signal.aborted) onError(); };
     canvas.addEventListener('webglcontextlost', lost);
     const load = async () => {
@@ -126,23 +130,26 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
         const { createCarScene } = await import('@/lib/scene04/carScene');
         const made = await createCarScene(canvas, abort.signal, { onStage: () => { dirty = true; } });
         if (abort.signal.aborted) { made.dispose(); return; }
-        if (process.env.NODE_ENV !== 'production') (window as unknown as { __car?: CarScene }).__car = made;   // dev-only inspection hook
+        if (process.env.NODE_ENV !== 'production' || PERF_BUILD) (window as unknown as { __car?: CarScene }).__car = made;   // dev and diagnostics builds only: inspection hook
         built = made; builtAt = performance.now(); made.resize(el.clientWidth, el.clientHeight);
         // ARS-116: the scroll gate opens now, as before ARS-111; the still picture stays up during the warm-up (at most 1.5 s, was 3 s)
         void standIn().then(() => { if (!car && built && still.style.display === 'block' && still.src) readiness.mark('car'); });
         made.complete.catch(err => { if (!abort.signal.aborted) console.warn('[scene04] some car scene detail did not load', err); });
+        // ARS-120 item 5 (?p1=-pvs: off): visibility table along the film, applied after every stage and the mirror captures; a stale table is ignored
+        if (feature('pvs')) void made.complete.then(async () => { const { loadPvs } = await import('@/lib/scene04/pvs'); const p = await loadPvs(made.scene, made.total);
+          if (p && !abort.signal.aborted) { made.setCull(p); dirty = true; } }).catch(() => { /* without the table the scene draws everything, as before */ });
       } catch (err) { if (!abort.signal.aborted) { console.error('[scene04] live car scene failed, using the image sequence', err); onError(); } }
     };
     // ARS-103: nothing of the car film (12 MB download, gunzip + JSON parse + geometry build, GPU warm-up) may run while the Earth is on screen:
     // it caused the Earth's stutter (0.2-5 s main-thread tasks, audit 2026-12-08). Download once the desert dive starts, build during the horse walk;
     // the scroll gate still holds at the end of the walk (split3) until the car can draw.
-    const background = () => { if (scene02Progress.ref.current > 0) void prefetchCar(); };
+    const background = () => { if (perf.on('preload') && scene02Progress.ref.current > 0) void prefetchCar(); };
     const early = () => { background(); if (scene02Progress.ref.current > 0.6 || scene03Progress.ref.current > 0) void load(); };
     const onP4 = (p: number) => { q = p; dirty = true; if (p > 0) { void load(); void standIn(); } show(); };
     const offReady = readiness.subscribe(early);
     const offLater = ['paid', 'hardware', 'ticketless', 'ev', 'valet', 'onstreet', 'wash'].map(id => storyProgress(id).subscribe(() => { dirty = true; })); const offPaid = () => offLater.forEach(o => o());
     const off1 = scene04Progress.subscribe(onP4), off2 = scene02Progress.subscribe(early), off3 = scene03Progress.subscribe(early); onP4(q); early();
-    return () => { abort.abort(); delete root.dataset.carCover; offReady(); readiness.unmark('car'); offRegistry(); offFrame(); offPaid(); off1(); off2(); off3(); ro.disconnect(); canvas.removeEventListener('webglcontextlost', lost); (car ?? built)?.dispose(); canvas.remove(); still.remove(); stills.forEach(u => URL.revokeObjectURL(u)); };
+    return () => { abort.abort(); handoff.carFading = false; delete root.dataset.carCover; offReady(); readiness.unmark('car'); offRegistry(); offFrame(); offPaid(); off1(); off2(); off3(); ro.disconnect(); canvas.removeEventListener('webglcontextlost', lost); (car ?? built)?.dispose(); canvas.remove(); still.remove(); stills.forEach(u => URL.revokeObjectURL(u)); };
   }, [onError]);
   return (
     <div ref={box} className="s04-car" aria-hidden="true" style={{ opacity: 0, visibility: 'hidden' }}>

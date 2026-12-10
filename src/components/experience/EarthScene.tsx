@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { acquireKTX2 } from '@/lib/engine/ktx2';
+import { perf } from '@/lib/perf/flags';
 import { COL, CITIES, CAMERA_JSON, GLB_SECONDS, NOTEX_GLB, NOTEX_GLB_V3, R, REGION, REGION_V4, TEX_BASE, TIER_SETS_KTX2, TIER_SETS_V4, TIER_SETS_WEBP, lonLatToVec3, type Tier } from '@/lib/recon/config';
 import { ATMO_FRAG, BORDER_FRAG, BORDER_VERT, CLOUD_BAKE_FRAG, CLOUD_BAKE_VERT, CLOUD_FRAG, CLOUD_REAL_FRAG, EARTH_FRAG, NIGHT_FRAG, OCEAN_FRAG, SHELL_FRAG, VERT } from '@/lib/recon/shaders';
 import { drive, fitCamera, playAll } from '@/lib/glbOps';
@@ -18,7 +19,7 @@ import { applyV4Camera, at100, loadEarthV4, type EarthV4 } from '@/lib/scene01/e
 /** The white-out the Earth ends on; the Composer draws it over the tone-mapped frame (same deck as the desert dive). */
 const earthDeck: { cover: number; travel: number; deck: CloudDeck | null; warm: boolean } = { cover: 0, travel: 0, deck: null, warm: false };
 /** After the screen pass. The first frame draws it once, invisibly, so the GPU builds its pipelines before the fly-through. */
-function drawDeck(gl: THREE.WebGLRenderer, aspect: number) { earthDeck.deck?.draw(gl, earthDeck.warm ? Math.max(earthDeck.cover, 0.003) : earthDeck.cover, earthDeck.travel, aspect); if (earthDeck.deck) earthDeck.warm = false; }
+function drawDeck(gl: THREE.WebGLRenderer, aspect: number) { if (perf.off('clouds')) return; earthDeck.deck?.draw(gl, earthDeck.warm ? Math.max(earthDeck.cover, 0.003) : earthDeck.cover, earthDeck.travel, aspect); if (earthDeck.deck) earthDeck.warm = false; }
 
 export type ReconStats = { fps: number; avgMs: number; p95Ms: number; maxMs: number; spikes33: number; frames: number; calls: number; triangles: number; geometries: number; textures: number; programs: number; maxTex: number; gpu: string; camera: string; tier: string; quality: string };
 declare global { interface Window { __recon?: { stats: () => ReconStats | null; ready: boolean; timings: Record<string, number>; resetFrames: () => void; log: unknown[]; renderer?: THREE.WebGLRenderer } } }
@@ -307,6 +308,7 @@ export function Composer({ exposure, samples, glow = false }: { exposure: number
   useEffect(() => { setUniform(pass.mat, 'uGlow', glow ? 1 : 0); }, [pass, glow]);
   useEffect(() => () => { rt.dispose(); pass.mat.dispose(); pass.sc.children.forEach(c => (c as THREE.Mesh).geometry.dispose()); }, [rt, pass]);
   const tm = useRef(true);
-  useFrame(({ scene, camera }) => { applyComposerOverrides(gl, pass.mat, exposure, tm); renderHdr(gl, rt, scene, camera, pass); drawDeck(gl, size.width / size.height); }, 1);
+  useFrame(({ scene, camera }) => { if (perf.off('post')) { gl.setRenderTarget(null); gl.render(scene, camera); drawDeck(gl, size.width / size.height); return; }   // Phase 0 switch: no HDR target, no final pass
+    applyComposerOverrides(gl, pass.mat, exposure, tm); renderHdr(gl, rt, scene, camera, pass); drawDeck(gl, size.width / size.height); }, 1);
   return null;
 }

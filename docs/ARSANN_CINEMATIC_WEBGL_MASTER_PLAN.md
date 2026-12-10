@@ -477,6 +477,8 @@ Example of why: the B5 warm-up removed 11 of 14 visible-time links, but the visi
 
 ## 13. Adaptive quality
 
+**Superseded on 2026-12-10 by §30 (device-adaptive rendering plan).** The text below is kept only for the record.
+
 Unchanged from v1.0: capability + micro-benchmark + runtime governor (2 s windows, step down if p90 > 1.15 × budget twice, step up after 10 s below 0.7 × budget, 8 s cooldown, never during a transition, DPR first).
 
 The tier must not depend on network speed or user agent. Today it does (ARS-006): a headless "3g" estimate gives the low tier, Safari always gets high, phones always get low.
@@ -1171,6 +1173,9 @@ Detail: `docs/audit/2026-11-29-engine/golden/README.md`.
 
 ## 26. Changelog
 
+- **2026-12-11 (Phase 1 merge candidate, ARS-120, branch `candidate/2026-12-10-phase1`, local):** items 1 and 2 removed; items 3, 4 and the visibility table on, with the table served as `public/data/pvs-car.json` (derived from the car world exports, never from Blender; map in `docs/audit/2026-12-10-phase1/DERIVATIVES.md`). Car views pixel-identical to production behaviour (desktop and phone, AR and EN), Mac hand-off 48 → 60 fps, integrity M4 PASS. Awaiting the owner's hand-off check and merge approval (§30.2).
+- **2026-12-10 (Phase 1, ARS-120, branch `perf/2026-12-10-phase1`, local):** stall, hidden-rendering, hand-off and worker-build fixes plus a precomputed-visibility proof of concept (off). Each change is its own commit with an address-bar switch. Measured on the Mac; vivo runs pending. Persistent parking world investigated: already one level. Outcome in §30.2. Asset integrity 2376/2376 unchanged (M0–M2).
+- **2026-12-10 (Phase 0, ARS-119, branch `perf/2026-12-10-phase0`, local):** diagnostics panel, isolation switches and LAN phone workflow (inert in normal builds); measured on the M2 Pro and the vivo V23e. Report: `docs/audit/2026-12-10-phase0/PHASE0_REPORT.md`; outcome in §30.1. Blender files verified unchanged by Phase 0 (68 hashed; §30.1).
 - **2026-12-05 (text sync, local):** every message checked against its shot in the browser (ARS-064). Earth and landing already matched (city labels with 'Across the Kingdom.', arcs with 'Every place, connected.', MADINAH with 'A journey begins.'). Horse: 'From horses to intelligent mobility.' now holds through the horse-head close-up (Figma 28:82) instead of leaving just before it; 'From movement to mobility intelligence.' starts after the camera turn. Car: '2026 — The same road.' rides the drive only, steps aside for the city overview, gold trails and garage gate (it never faded before), and returns as the car pulls into its bay with 'ARSANN — Saudi Arabia.' (Figma 28:134 pairing). Open defect: around 70–73 % of the horse scene the camera passes through the man's shemagh (camera path, needs owner OK).
 - **2026-12-05 (owner review, published):** Earth stutter traced in the browser to the full-screen CSS sun glow (`.s01-sun`, `mix-blend-mode: screen`): the browser blended the whole canvas once more every frame (88 → 104 fps warm at 1512×982 with it hidden). The glow now runs in the Earth's final pass with the same gradient and screen formula (ARS-056). Shorter story without retiming any scene (ARS-057): Earth 700 → 560vh with its end clouds at half the distance, landing 260 → 150vh (clouds break fast, MADINAH and its gold lines keep most of it, short descent into the horse scene, so it reads as one desert), horse 450 → 400vh, Lenis wheel multiplier 0.9 → 1 (its default); total 2110 → 1810vh. Sparse dry desert shrubs on the dune patch, three.js only, no Blender change (ARS-058). Letter-by-letter colour sweep on the scene headlines, word by word in Arabic (ARS-059). ARSANN mark favicon (ARS-060). Services plan §27. Same day, owner follow-ups: brand fonts and the poster were requested without the Pages base path and fell back to system faces (ARS-061); Arabic copy moved to the left safe zone, right-aligned (ARS-062); animated mouse scroll cue (ARS-063).
 - **2026-12-05 (late):** car overview connections redrawn as thin gold light trails that draw themselves and carry pulses (ARS-052); star field behind the Earth on the brand background (ARS-053); bay sensor seated on the ceiling in the web copy (`scripts/fix_car_sensor.py`, +0.11 m for body, emitter, status rings and green spill light) plus a green light cone on arrival (ARS-054); hero car mirror glass reflects captured road and garage views (ARS-055). Not re-measured: the Browser pane was hidden during the last frame-rate run.
@@ -1269,3 +1274,123 @@ node scripts/verify-deploy.mjs
 A fix made later on the working branch reaches the release branch by cherry-pick (`git cherry-pick <sha>`). Scenes 12–17 (batches C and D) follow the same path once they are built and approved.
 
 **What the day-1 bundle still contains.** The JavaScript bundle still holds the copy (headings, labels) of scenes 6–11. Nothing on the page shows it, but it can be read in the source. Stripping it would mean re-adding code every day, so it stays unless the owner wants it out.
+
+## 30. Device-adaptive rendering: game-style quality and frame rate (2026-12-10, proposal; Phase 0 measured, see §30.1)
+
+Full text: `docs/reports/DEVICE_ADAPTIVE_RENDERING_PLAN_2026-12-10.md`. It replaces §13 and starts fresh. When it lands, the earlier ad-hoc paths are removed: `adaptiveDpr.ts`, tier picking in `recon/config.ts` and `renderFlags.ts`, and the per-scene phone branches.
+
+**Problem.** The scenes are smooth on the M2 Pro but lag on a vivo V23e (Mali-G57 MC2, about 1/13 to 1/31 of the Mac's GPU in GFXBench). The phone draws about a quarter of the Mac's pixels with that fraction of the GPU. If the car scene is limited by the GPU, that gives an estimated 6–16 fps there. Phase 0 measures the real figure.
+
+**Design (as in games):**
+- a device profile measured during the loader: GPU signals, a self-hosted `@pmndrs/detect-gpu` prior, and a 0.7 s fence-timed benchmark, cached per device;
+- quality presets Ultra / High / Medium / Low / Lite, with a target of 60 fps or a locked 30 fps chosen per device;
+- dynamic resolution into one fixed-size target, using a viewport sub-rectangle (no reallocation), with one final pass that upscales and sharpens (FSR 1-style);
+- a sustained governor that changes presets only under the story's covers;
+- cheaper pixels with the same look: baked surface detail instead of per-pixel noise, shadows from moving actors only, KTX2 everywhere, precomputed visibility per film segment, half-resolution particles;
+- later, one WebGL context, and a Lite tier that scrubs the site's own Ultra rendering, pre-recorded.
+
+HTML text and labels are never scaled.
+
+**Phases.** Each phase is measured before and after (§16) and has its own branch.
+
+| Phase | Issue | Work | Size |
+|---|---|---|---|
+| 0 | ARS-119 | Measure on the vivo, an iPhone and a mid-range Android: HUD and feature switches | 1–2 days |
+| 1 | ARS-120 | Governor core | ≈4 days |
+| 2 | ARS-121 onwards | Cheaper pixels | 5–7 days |
+| 3 | — | One context and streaming | ≈4 days |
+| 4 | — | Lite tier, if approved | 3–4 days |
+
+**Acceptance on the vivo:** every scene holds its target frame rate with p95 ≤ 1.2× the budget, and 5 full scroll cycles pass without context loss. On the Mac (Ultra), golden frames stay within the noise floor.
+
+**Owner decisions D1–D7** (report §8): tier table, 30 fps floor, Lite tier, visible quality switch, anonymous beacon, Phase 0 device session, Blender-team queue.
+
+No Blender file is touched. Blender-side items (far-city LODs, hair cards, actor AO) are queued for the Blender team (§9.0).
+
+### 30.1 Phase 0 outcome (2026-12-10, measured)
+
+Report: `docs/audit/2026-12-10-phase0/PHASE0_REPORT.md`. Architecture inventory: `ARCHITECTURE.md`. Phone procedure: `PHONE_BENCHMARK_STEPS.md`. Everything above this section stays as written.
+
+**What runs where:**
+- **M2 Pro:** 60 fps everywhere except the desert → car hand-off (47 fps).
+- **vivo V23e (Chrome):**
+
+| | Earth | Landing | Horse | Car scenes 4–8 | Whole story |
+|---|---|---|---|---|---|
+| Held at a view | 34 fps | 33 fps | 27 fps | 4–13 fps | — |
+| Real scrolling | 47 fps | 18 fps | 26 fps | 10–13 fps | 18 fps |
+
+The Earth reaches a steady 60 fps on the vivo when nothing loads in the background (warm restart); its 34 fps came from preparing the next scenes. The vivo held a steady 11 fps for 5 minutes on the city overview, with no heat slowdown. The §30 estimate of 6–16 fps for the car was right.
+
+**Why (vivo):**
+- **Car scenes:**
+  - pixels about 53–60 % of the frame, MSAA alone about 49–56 % (overlapping);
+  - main-thread draw submission 23–43 ms per frame for 540–870 draws, still 23–30 ms at a very low resolution;
+  - 6–8 M triangles in every view, because the instanced city is never culled (forcing culling on changed nothing);
+  - mirror captures −23…−37 % in mirror views; shadows −13…−26 %.
+- **Desert:** fill-bound; at a very low resolution it reaches 60 fps.
+- **Stalls:**
+  - shader compiles: 7.8–15 s of blocking waits on a first visit, 4.5 s on a repeat visit; this phone has no background compiling;
+  - the first mirror capture: 2.9–5.5 s;
+  - hidden warm-ups of the next scene;
+  - the desert → car hand-off drawing both renderers (7 fps, worst frame 1.08 s).
+- **Car load on the vivo:** about 39–45 s until ready; geometry built on the main thread for 8–10 s.
+
+**What changes in the plan:**
+1. **The car is not only fill-bound.** The §30 design (presets, dynamic resolution) can bring the car to about 18 fps on the vivo, not 30. Reaching 30 also needs fewer draws and triangles per view: city cells with per-shot visibility, and merged static meshes. These are derived runtime data built from the approved GLBs, stored separately and reversible; Blender files stay untouched.
+2. **Proposed phase order** (replaces the table in the full plan §7 once the owner approves):
+   1. no-visual-change fixes: stalls, hidden drawing, the hand-off, the car build off the main thread, a one-time mirror capture where the reflected scene is static;
+   2. the quality governor (per-device pixel budget, MSAA policy, 60 or locked 30);
+   3. derived runtime data (city cells, merged meshes, then baked static shadows).
+
+   Lite mode and renderer consolidation stay deferred.
+3. **No USB step:** the vivo ran over the LAN with the panel (`?hud=1`). D6 (USB debugging) is no longer needed.
+4. **Not measured yet:** an iPhone and a mid-range Android (planned in §30 Phase 0). Arabic checkpoints on the vivo are still pending (optional).
+
+**Owner decisions:** report §9.
+- MSAA on weak GPUs;
+- a 30 fps lock on vivo-class phones;
+- the list of derived runtime data;
+- the mirror capture policy;
+- the `REFERENCE_FRAMES` tooling fix;
+- the design-drift plugin fix.
+
+**Blender:** 68 files hashed after Phase 0. None was written after the Phase 0 session started.
+- **6 Dec city gate:** 14 of 14 unchanged.
+- **Two older differences:** `car_work` (6 Dec) and `Kingdom_Centre` (30 Nov) both predate this phase and were already recorded.
+- **Checksums:** `docs/audit/2026-12-10-phase0/blender_checksums_after_phase0.sha256`.
+
+### 30.2 Phase 1 outcome (2026-12-10, Mac and vivo measured)
+
+Report: `docs/audit/2026-12-10-phase1/PHASE1_REPORT.md`. Architecture map: `ARCHITECTURE_MAP.md`. Rollback: `ROLLBACK.md`. Derived files: `DERIVATIVES.md`. Branch `perf/2026-12-10-phase1`, local, not merged.
+
+**Merge candidate (2026-12-11):** `candidate/2026-12-10-phase1`, local, not merged (report §8).
+- Items 1 and 2 are removed (`b7a33e7`, `041314c`).
+- Items 3, 4 and 5 are on. Item 5's table is served as `public/data/pvs-car.json` (`058be35`).
+- Car views are pixel-identical to production behaviour, desktop and phone, AR and EN.
+- Mac hand-off: 48 → 60 fps.
+- Integrity M4: PASS; the table is the one new file.
+- Waiting on the owner's hand-off check and merge approval.
+
+Every change has a switch that works in any build: `?p1=off` turns all of them off, `?p1=-name` one of them.
+
+| # | Change | Switch | Mac result |
+|---|---|---|---|
+| 1 | Shader programs compiled one per task, flushed, on GPUs without background compiling | removed in the candidate | vivo: total shader waits 3.6–4.4 → 10.8–23 s, so off by default (`fa3fef5`), then removed (`b7a33e7`) |
+| 2 | No car warm-up, build or mirror capture while the Earth is on screen | removed in the candidate | Mac: 0 car frames at the Earth; vivo: deadlock with the scroll gate (car ready at 101 s instead of 13 s), no Earth gain, so off (`8e991ee`), then removed (`041314c`) |
+| 3 | Desert holds its last frame during the car cross-fade | `handoff` | Mac hand-off 47 → 60 fps; vivo 7.5–8.2 → 10.3–11.8 fps; idle motion pauses under the fade (owner check) |
+| 4 | Car merged batches built in the decode worker | `workerbuild` | byte-identical; vivo: car ready about twice as early in a calm read (fully ready 28–38 s vs 55–64 s); reader held at the hand-off 10 s vs 21 s |
+| 5 | Precomputed visibility along the car film | `pvs`, on in the candidate | vivo car views 1.4–3.6× faster (garage 7 → 20 fps, paid 9 → 17, EV 7–8 → 24); car pixels identical AR/EN at 16:9 and portrait; derived table `public/data/pvs-car.json`, 41 KB gzipped, in the candidate only; regenerate it whenever the car world changes (`DERIVATIVES.md`) |
+
+**Persistent parking world:**
+- Scenes 04–08 are already one persistent level: one renderer, scene graph and camera; shared materials and programs; 0 links at chapter changes; 0 duplicated geometry.
+- No new container is proposed. The remaining waste is hidden geometry: 27–71 % of the drawn triangles per view. Item 5 targets that.
+
+**Integrity:** 2376 asset files (Blender, GLB/KTX2, `public/`, media) unchanged at M0–M4. At M4 the candidate's derived table is the one new file.
+
+**vivo method:** runs B to D2 were driven remotely from the Mac over Android wireless debugging (adb and the DevTools protocol, ARSANN tab only). They ran in ABBA order with the phone unplugged.
+
+**Next:**
+1. Owner: the hand-off idle-pause check on the page, then approval to merge `candidate/2026-12-10-phase1` into `main` (report §8.3).
+2. Rule from now on: after any change to the car world (a re-export of `public/models/scene04`–`08`, a new chapter such as Scene 09 valet, or a film-length change), regenerate `public/data/pvs-car.json`. Until then the car draws everything, as before.
+3. Then the quality-governor phase: pixels and MSAA are the remaining car cost; the car views are still at 10–25 fps on the vivo with the table.

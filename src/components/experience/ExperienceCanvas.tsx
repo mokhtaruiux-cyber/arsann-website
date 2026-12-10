@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { pickTier, type Tier } from '@/lib/recon/config';
 import { dprRange, readRenderFlags } from '@/lib/renderFlags';
 import { scheduler } from '@/lib/engine/scheduler';
+import { adopt, perf, perfDpr } from '@/lib/perf/flags';
 import { Composer, EarthScene, Probe, type ReconProps } from './EarthScene';
 import { EarthStars } from './EarthStars';
 
@@ -40,9 +41,9 @@ function SchedulerBridge({ paused }: { paused?: boolean }) {
 export function ExperienceCanvas(props: ReconProps) {
   const [tier, setTier] = useState<Tier | null>(null); const [fmt, setFmt] = useState<string | null>(null); const qualityRef = useRef('loading'); const [flags] = useState(readRenderFlags); const [legacyLoop] = useState(() => scheduler.legacy);
   return (
-    <Canvas frameloop={legacyLoop ? (props.paused ? 'never' : 'always') : 'never'} dpr={dprRange(tier === 'low' ? 1.5 : 2, flags)} camera={{ position: [0, 6, 26], fov: 35, near: 0.05, far: 500 }} gl={{ antialias: flags.canvasAntialias ?? false,   /* the final pass is a full-screen quad: canvas MSAA only cost GPU time (master plan §25, pixel-identical) */ powerPreference: 'high-performance', preserveDrawingBuffer: !props.projection }} flat
+    <Canvas frameloop={legacyLoop ? (props.paused ? 'never' : 'always') : 'never'} dpr={perfDpr(dprRange(tier === 'low' ? 1.5 : 2, flags))} camera={{ position: [0, 6, 26], fov: 35, near: 0.05, far: 500 }} gl={{ antialias: flags.canvasAntialias ?? false,   /* the final pass is a full-screen quad: canvas MSAA only cost GPU time (master plan §25, pixel-identical) */ powerPreference: 'high-performance', preserveDrawingBuffer: !props.projection }} flat
       onCreated={({ gl }) => {
-        gl.toneMapping = THREE.AgXToneMapping; gl.toneMappingExposure = 1; gl.setClearColor(new THREE.Color('#1E1E14'), 1);
+        gl.toneMapping = THREE.AgXToneMapping; gl.toneMappingExposure = 1; gl.setClearColor(new THREE.Color('#1E1E14'), 1); adopt(gl, 'earth', { pixelRatio: false });
         const q = new URLSearchParams(window.location.search); const maxTex = q.get('maxtex') ? +(q.get('maxtex') as string) : gl.capabilities.maxTextureSize;
         const nav = navigator as Navigator & { deviceMemory?: number; connection?: { downlink?: number; effectiveType?: string; saveData?: boolean } };
         const override = props.tier ?? q.get('tier');
@@ -57,7 +58,7 @@ export function ExperienceCanvas(props: ReconProps) {
       <color attach="background" args={['#1E1E14']} />
       {tier && <EarthStars count={tier === 'low' ? 5000 : 9000} />}
       {tier && fmt && <Suspense fallback={null}><EarthScene {...props} format={fmt} tier={tier} qualityRef={qualityRef} /></Suspense>}
-      {tier && <Composer exposure={props.exposure ?? 1} samples={flags.msaa ?? (tier === 'low' ? 0 : 2)} glow={props.sunGlow} />}
+      {tier && <Composer exposure={props.exposure ?? 1} samples={perf.off('aa') ? 0 : flags.msaa ?? (tier === 'low' ? 0 : 2)} glow={props.sunGlow} />}
       {tier && <Probe onStats={props.onStats} tier={tier} qualityRef={qualityRef} />}
     </Canvas>
   );

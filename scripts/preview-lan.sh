@@ -5,6 +5,7 @@
 # Usage:  scripts/preview-lan.sh [label=lan] [port=3191]
 #         REBUILD=1 scripts/preview-lan.sh      rebuild even if the label already exists
 #         STUDIO=1 scripts/preview-lan.sh lan-studio 3192   include ARSANN Studio (development inspector, never for sign-off or timing)
+#         PERF=1 scripts/preview-lan.sh lan-perf 3193       Phase 0 diagnostics (?hud=1); results sent from the phone land in perf-results/device-runs/
 # Stop:   Ctrl+C
 set -e
 cd "$(dirname "$0")/.."
@@ -26,4 +27,11 @@ ARSANN LAN preview  (build: $label${sha:+, commit $sha})
   4. Follow docs/qa/REAL_DEVICE_QA_CHECKLIST.md; for timelines connect the phone by cable (Safari Develop menu / chrome://inspect).
 
 EOF
+if [ -n "$PERF" ]; then
+  export PERF_UPLOAD_DIR=${PERF_UPLOAD_DIR:-$PWD/perf-results/device-runs}
+  echo "  Diagnostics (Phase 0): http://$ip:$port/arsann-website/en/?hud=1"
+  echo "  Results sent from the phone are saved in $PERF_UPLOAD_DIR"
+  echo "  Phone steps: docs/audit/2026-12-10-phase0/PHONE_BENCHMARK_STEPS.md"
+  echo
+fi
 exec node scripts/perf/serve.mjs "$dest/$label" "$port"

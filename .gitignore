@@ -49,3 +49,6 @@ export/car_raw/
 /export/car_raw.*/
 /export/v3/
 /qa/
+
+# Phase 0 diagnostics: raw device and desktop runs (summaries go to docs/audit/)
+/perf-results/

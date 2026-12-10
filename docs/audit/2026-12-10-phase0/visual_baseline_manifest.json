@@ -1,0 +1,342 @@
+{
+ "tool": "ARSANN_PERF_PHASE0",
+ "what": "Phase 0 visual baseline (not a golden reference; approved goldens are not replaced)",
+ "build": "STUDIO=1 PERF=1 scripts/perf/build.sh phase0-studio @ 55343ff",
+ "ambientFrozenAt_s": 12,
+ "browser": "Chrome (Playwright channel chrome, --use-angle=metal), M2 Pro",
+ "views": {
+  "desk": "1512x982 @2",
+  "phone": "393x851 @2.75 (emulated in desktop Chrome)"
+ },
+ "pngLocation": "perf-results/desktop/visual/<view>_<lang>/<checkpoint>.png (outside git)",
+ "sets": {
+  "desk_en": [
+   {
+    "id": "earth-hero",
+    "storyP": 0.00501,
+    "sha256": "a9fb3cc3be6134047c265df853d7ca1bf9c40158255a87c98d4dd35c3e2ce09c"
+   },
+   {
+    "id": "earth-cities",
+    "storyP": 0.13352,
+    "sha256": "6e678b37171f5d010c4af4e832715a0be1f129b62c9550c8cac7ecb9b0dac7be"
+   },
+   {
+    "id": "earth-clouds",
+    "storyP": 0.14896,
+    "sha256": "9d82376f63dfc678fec2c63133e49c5721294fd0debefc61148002b86b11a396"
+   },
+   {
+    "id": "handoff-earth-desert",
+    "storyP": 0.15651,
+    "sha256": "ebbcc5b610b332928d54aeccd98ab7ee57ccd0d75c6d09a791db501a56bdd964"
+   },
+   {
+    "id": "landing-madinah",
+    "storyP": 0.17769,
+    "sha256": "dc0d69a7afd38bfb43b3dfd8873cf857c3b2598e3af9410ad9465fb39ec50470"
+   },
+   {
+    "id": "horse-wide",
+    "storyP": 0.21975,
+    "sha256": "87f3d4b48771cbe938beadb480ead58e66c695b52aafb063f0da1defb4857d5c"
+   },
+   {
+    "id": "horse-close",
+    "storyP": 0.26426,
+    "sha256": "c46ed0fb85c54e8bd33df8fc4ce1de26b9cb09a40ce5715a9411ea64cd7bc176"
+   },
+   {
+    "id": "horse-rein",
+    "storyP": 0.29986,
+    "sha256": "2c75ff2b0f78bfb667e866fde11fa022defe6d0f6fefd8a575b7bf6978785a7f"
+   },
+   {
+    "id": "handoff-desert-car",
+    "storyP": 0.31655,
+    "sha256": "671a5114741c3f0f7236093e1d4daac08815a79035f8794b351604b37aef3ab0"
+   },
+   {
+    "id": "car-drive",
+    "storyP": 0.35435,
+    "sha256": "0901f13113a79f9e6a2979914c9981a1ec8a96562f47856906e46baad66d5f89"
+   },
+   {
+    "id": "car-overview",
+    "storyP": 0.44052,
+    "sha256": "fc936ce1ffc17ef9367abad6f7bc5fd91857acc08208d9154d22cc08ea0af46a"
+   },
+   {
+    "id": "car-garage",
+    "storyP": 0.53694,
+    "sha256": "c39446b2dca77ea977eecc9db1903686e82b591f71b70facb643df25152a3905"
+   },
+   {
+    "id": "paid",
+    "storyP": 0.61057,
+    "sha256": "9701c79de51a940cad5c3a7a5ecff986025e74575b2d148831bf83559e115acd"
+   },
+   {
+    "id": "hardware",
+    "storyP": 0.72184,
+    "sha256": "f3bf841ba64a1098e9e6dd4831a8ba943c65c460d5a25df88e38d3936334acab"
+   },
+   {
+    "id": "ticketless",
+    "storyP": 0.8331,
+    "sha256": "2b1379ee3f75f71f1ee1151a0624b433ce2d52080d3cf5810fd9809a556c1f49"
+   },
+   {
+    "id": "ev",
+    "storyP": 0.94437,
+    "sha256": "644ad25629807e71760b7c539586227dd9db5026ede9c6e5364984fdbeb4c396"
+   }
+  ],
+  "desk_ar": [
+   {
+    "id": "earth-hero",
+    "storyP": 0.00501,
+    "sha256": "36a515adabcbc17ec28bf5afbc7e9ac6c971c87d0d0251ba2be8e47a0e629f82"
+   },
+   {
+    "id": "earth-cities",
+    "storyP": 0.13352,
+    "sha256": "28fa09cec4add34f4505238eae1c6bc0e139a23e52d1ca72a4dcee4cdb250492"
+   },
+   {
+    "id": "earth-clouds",
+    "storyP": 0.14896,
+    "sha256": "4a944efa5a59664253567df968d094deca5df990de85852d18c45db3e26f2c11"
+   },
+   {
+    "id": "handoff-earth-desert",
+    "storyP": 0.15651,
+    "sha256": "82c06cb6a0ab0b6f7a1f2d4036aded7f582c91e7ff1560076326ed45f6b4e7dd"
+   },
+   {
+    "id": "landing-madinah",
+    "storyP": 0.17769,
+    "sha256": "e7c3afbd48dcb2cfe6bec8a81ba87e0bfe24a0574e401235aa788d56748f58d5"
+   },
+   {
+    "id": "horse-wide",
+    "storyP": 0.21975,
+    "sha256": "1f13d8514c44268dd1917ed771db0ff691f26149c5a7790d925f5c515390fa3e"
+   },
+   {
+    "id": "horse-close",
+    "storyP": 0.26426,
+    "sha256": "9646208cf7b48035b107b559c1cee23e0a36861dede594ef5a11e5aa93866f70"
+   },
+   {
+    "id": "horse-rein",
+    "storyP": 0.29986,
+    "sha256": "6061fcdd15e0705bfa4b0b8510b4b9551431a23914da24dc2d295a505f3a03ff"
+   },
+   {
+    "id": "handoff-desert-car",
+    "storyP": 0.31655,
+    "sha256": "cbc409d81129122d015ef42b8c6dfca31bdaf1e0dcd17738e873581d8c8a7b71"
+   },
+   {
+    "id": "car-drive",
+    "storyP": 0.35435,
+    "sha256": "3008320ffeb77146bd027119c72fff7c8803089b37efa5c9fe2764590483b094"
+   },
+   {
+    "id": "car-overview",
+    "storyP": 0.44052,
+    "sha256": "6b1eb57e3545e2eea828349611e98a087b8ba94e1fa6e6259b4931f636cf9084"
+   },
+   {
+    "id": "car-garage",
+    "storyP": 0.53694,
+    "sha256": "2667a79c6c77c4834a24490f0b85489aea0aa1d3902802ded4e27b1bb91afb79"
+   },
+   {
+    "id": "paid",
+    "storyP": 0.61057,
+    "sha256": "2165036cc7010a701e5f02c1f358a79fe430a417316dd1d320e00239970302b5"
+   },
+   {
+    "id": "hardware",
+    "storyP": 0.72184,
+    "sha256": "6767cc91b3e272798f1c3accb5dfbd4f554d198fce2480c6b1bf4b81565b0303"
+   },
+   {
+    "id": "ticketless",
+    "storyP": 0.8331,
+    "sha256": "96ac251a30e2ae9a729340f143171d4f36112c84000c26b78783e5b9849de82c"
+   },
+   {
+    "id": "ev",
+    "storyP": 0.94437,
+    "sha256": "ccdc27f41e76846d0eebccdd4bac1e2bd20fcd89c72f816341893be9c2657e4d"
+   }
+  ],
+  "phone_en": [
+   {
+    "id": "earth-hero",
+    "storyP": 0.00501,
+    "sha256": "3c746da14dd956947c1251556be9e9908df15fd37796bb23f0555017ab5ec5fa"
+   },
+   {
+    "id": "earth-cities",
+    "storyP": 0.13352,
+    "sha256": "ebe8f481904fe93defee43e611db4b569b37c126958e654b4497c49735ca8173"
+   },
+   {
+    "id": "earth-clouds",
+    "storyP": 0.14896,
+    "sha256": "31d7fcb55e7066fac00c72da3b54ba14d32b5267e8b523c2c219c97e81c575dd"
+   },
+   {
+    "id": "handoff-earth-desert",
+    "storyP": 0.15651,
+    "sha256": "7066cfd7d2c029e1d7eab2284288ba24dc7fbed584a68a44a5853858222e8256"
+   },
+   {
+    "id": "landing-madinah",
+    "storyP": 0.17769,
+    "sha256": "1cc4da8d725c1838314f56220180eea25183ab23871a6e27bd7658f8172ebef6"
+   },
+   {
+    "id": "horse-wide",
+    "storyP": 0.21975,
+    "sha256": "28fd270908548203dbc61e1634825f1e54ace817991af183e1c2bcf720d66dfa"
+   },
+   {
+    "id": "horse-close",
+    "storyP": 0.26426,
+    "sha256": "9f4affceed7be8c1a384504ca4dc4f0c510cc6b3797a00090dae9a8a8982b204"
+   },
+   {
+    "id": "horse-rein",
+    "storyP": 0.29986,
+    "sha256": "1bb29d00a60ca99105dd99fc231765b0e5e5ec86d258600d52ca6c241c8c9bf3"
+   },
+   {
+    "id": "handoff-desert-car",
+    "storyP": 0.31655,
+    "sha256": "9eaf85e42d11bcacf6e07cd59ea9fc3a0262f189463250d8638b7671a4b90ef3"
+   },
+   {
+    "id": "car-drive",
+    "storyP": 0.35435,
+    "sha256": "03d03e8e8a658a75bba3eee37261f880fff20463f6995c59fbe82f86276b758f"
+   },
+   {
+    "id": "car-overview",
+    "storyP": 0.44052,
+    "sha256": "ca4c07cd0d5d48d9192581af7012400941bec58816075c811058d7cd2c5b4714"
+   },
+   {
+    "id": "car-garage",
+    "storyP": 0.53694,
+    "sha256": "c424f3b6f333b684ebd4761b897db34c1a8ed048e08e4d71a935834ec49c24b3"
+   },
+   {
+    "id": "paid",
+    "storyP": 0.61057,
+    "sha256": "86f73fa5d2cdbd88a4d500fce9b84e01ce0fd6b2b36358bddd05313cfa393ef0"
+   },
+   {
+    "id": "hardware",
+    "storyP": 0.72184,
+    "sha256": "61a64469aea12729865a535ee9901d39ab408959cd2db138e15e4391a10858dc"
+   },
+   {
+    "id": "ticketless",
+    "storyP": 0.8331,
+    "sha256": "71d15eecf2e0c9c4dde650dae5e62b6eaf495f902ea170404bade03d83151bde"
+   },
+   {
+    "id": "ev",
+    "storyP": 0.94437,
+    "sha256": "97ba67fc7aa19761a37a0be631fc2888725dc1f4a79b3187e5f703e2088a7f5f"
+   }
+  ],
+  "phone_ar": [
+   {
+    "id": "earth-hero",
+    "storyP": 0.00501,
+    "sha256": "0ee13b68c41b26da75ecfeba3541beecd25330364caa53e4033a3eacf66b77ee"
+   },
+   {
+    "id": "earth-cities",
+    "storyP": 0.13352,
+    "sha256": "d21ca8bac686252608713038b1dd36a867e96b6ae30b40c1f027d180d91880f1"
+   },
+   {
+    "id": "earth-clouds",
+    "storyP": 0.14896,
+    "sha256": "8daf0418b507290d94a6f713a1108ef3bbb4df9b73f642c782cd2a751a1ba901"
+   },
+   {
+    "id": "handoff-earth-desert",
+    "storyP": 0.15651,
+    "sha256": "d4fdc7b362b8c0752e8dea1b3e4774eee61110c126dea5bb6473949b2207ede8"
+   },
+   {
+    "id": "landing-madinah",
+    "storyP": 0.17769,
+    "sha256": "524e194e9a461e484b925577fc5eae780f9480a23fad7dc0d5b06f35d4c677e1"
+   },
+   {
+    "id": "horse-wide",
+    "storyP": 0.21975,
+    "sha256": "20cf26ec13ec5704c9c1e6fcf5ddf44fd7827eae2bbc3c30c9c2790af847b6df"
+   },
+   {
+    "id": "horse-close",
+    "storyP": 0.26426,
+    "sha256": "f9065055bdb572a102de38cdf91e819c871e35b68f42150c1540e81038d358b1"
+   },
+   {
+    "id": "horse-rein",
+    "storyP": 0.29986,
+    "sha256": "017cd45fc630c8cd77d03149cad8b05a1165d097306b3c43bc72ae7057223591"
+   },
+   {
+    "id": "handoff-desert-car",
+    "storyP": 0.31655,
+    "sha256": "1e83bf7c1fc870a524b83e530d1545bd7b4492e472aa603780a9b82f6d4c0b09"
+   },
+   {
+    "id": "car-drive",
+    "storyP": 0.35435,
+    "sha256": "607f0dfb96d29d92deb0f293178e7a34574efa65ae5e80c335c059434a80a74d"
+   },
+   {
+    "id": "car-overview",
+    "storyP": 0.44052,
+    "sha256": "61aa1f5a4633a1ce91e949f5266af5ae0584364ea307746ea9e33201fcf3ce5b"
+   },
+   {
+    "id": "car-garage",
+    "storyP": 0.53694,
+    "sha256": "ec678b225a7a501c4a17f15aa6532c4de0d25aa3fa5f4780ee50c5c69b3f2564"
+   },
+   {
+    "id": "paid",
+    "storyP": 0.61057,
+    "sha256": "94dbac86ab70c74dc9bb8642af66f9cf644e486f9cf9bdc9e38aedea78bbb47d"
+   },
+   {
+    "id": "hardware",
+    "storyP": 0.72184,
+    "sha256": "4534320093ca58c4b6217921719c1498ab132bce532b1337627819e741e25d08"
+   },
+   {
+    "id": "ticketless",
+    "storyP": 0.8331,
+    "sha256": "09113af91b9434d413d71df9411e6e3ea254166adc26145bba59cc4b10a43cab"
+   },
+   {
+    "id": "ev",
+    "storyP": 0.94437,
+    "sha256": "57079404360c3876c096d5c6b3cf02f032ac0442f2db6ccbaf7c6d2c93f7ad11"
+   }
+  ]
+ }
+}

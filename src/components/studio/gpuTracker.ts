@@ -1,6 +1,8 @@
 /** Development-only WebGL tracker for ARSANN Studio (estimated GPU allocations, contexts, program links). Installed only in Studio builds.
  *  Estimates are allocation-level (texStorage/texImage/renderbufferStorage sizes); driver overhead and canvas back buffers are not included. */
-export type GpuTracker = { contexts: number; lost: number; links: { at: number; name: string; ctx: number; frame: number }[]; mem: () => Record<string, number>; uploadMs: number };
+export type GpuTracker = { contexts: number; lost: number; links: { at: number; name: string; ctx: number; frame: number }[]; mem: () => Record<string, number>; uploadMs: number;
+  /** ms the page waited in blocking program/shader status queries (where a link that is not finished stalls the main thread); waits over 4 ms */
+  waitMs: number; waits: { at: number; ms: number; frame: number }[] };
 declare global { interface Window { __gpuTracker?: GpuTracker } }
 
 export function installGpuTracker() {
@@ -9,7 +11,7 @@ export function installGpuTracker() {
   const tex = new Map<WebGLTexture, { ctx: number; bytes: Record<string, number>; mip?: boolean }>(); const rbs = new Map<WebGLRenderbuffer, { ctx: number; bytes: number }>();
   const shaderName = new WeakMap<WebGLShader, string>(); const progShaders = new WeakMap<WebGLProgram, string[]>();
   const BPP: Record<number, number> = { 0x8058: 4, 0x8C43: 4, 0x1908: 4, 0x881A: 8, 0x8D62: 2, 0x8229: 1, 0x822B: 2, 0x8051: 3, 0x1907: 3, 0x88F0: 4, 0x81A6: 4, 0x8CAD: 8, 0x8814: 16, 0x9278: 1, 0x9274: .5, 0x83F0: .5, 0x83F1: .5, 0x83F2: 1, 0x83F3: 1, 0x8E8C: 1, 0x93B0: 1, 0x8D64: .5, 0x1903: 1, 0x1909: 1, 0x190A: 2 };
-  const T: GpuTracker = { contexts: 0, lost: 0, links: [], uploadMs: 0, mem: () => {
+  const T: GpuTracker = { contexts: 0, lost: 0, links: [], uploadMs: 0, waitMs: 0, waits: [], mem: () => {
     const by: Record<string, number> = {}; for (const e of tex.values()) { let b = Object.values(e.bytes).reduce((x, y) => x + y, 0); if (e.mip) b *= 4 / 3; by[`ctx${e.ctx} textures`] = (by[`ctx${e.ctx} textures`] ?? 0) + b; }
     for (const e of rbs.values()) by[`ctx${e.ctx} renderbuffers`] = (by[`ctx${e.ctx} renderbuffers`] ?? 0) + e.bytes;
     for (const k in by) by[k] = +(by[k] / 1048576).toFixed(1); return by; } };
@@ -33,6 +35,8 @@ export function installGpuTracker() {
     wrap('deleteRenderbuffer', function (o, a) { rbs.delete(a[0] as WebGLRenderbuffer); return o(...a); });
     wrap('shaderSource', function (o, a) { const m = /#define SHADER_NAME (\S+)/.exec(String(a[1])); shaderName.set(a[0] as WebGLShader, m ? m[1] : 'ShaderMaterial'); return o(...a); });
     wrap('attachShader', function (o, a) { const l = progShaders.get(a[0] as WebGLProgram) ?? []; l.push(shaderName.get(a[1] as WebGLShader) ?? '?'); progShaders.set(a[0] as WebGLProgram, l); return o(...a); });
+    const timed = (n: string) => wrap(n, function (o, a) { const t0 = performance.now(); const r = o(...a); const ms = performance.now() - t0; T.waitMs += ms; if (ms > 4) { T.waits.push({ at: Math.round(t0), ms: +ms.toFixed(1), frame: frameNo() }); if (T.waits.length > 200) T.waits.shift(); } return r; });
+    timed('getProgramParameter'); timed('getShaderParameter'); timed('getProgramInfoLog');
     wrap('linkProgram', function (o, a) { T.links.push({ at: Math.round(performance.now()), name: (progShaders.get(a[0] as WebGLProgram) ?? ['?'])[0], ctx: id(this), frame: frameNo() }); if (T.links.length > 400) T.links.shift(); return o(...a); });
   }
   // contexts created through getContext (counts the boot probe as well)

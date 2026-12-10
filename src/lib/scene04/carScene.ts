@@ -7,9 +7,12 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { carFiles, LATER_SCENES } from './carFiles';
 import { createSteam } from './steam';
-import { decodeStageAsync, type Decoded } from './unpack';
+import { decodeStageAsync, bakeStageAsync, dropStage, kept as keptByWorker, type Decoded } from './unpack';
 import { STORY } from '@/lib/story/scenes';
 import { createTrails, type TrailPath } from './lightTrails';
+import { adopt, perf, PERF_BUILD } from '@/lib/perf/flags';
+import { feature } from '@/lib/engine/features';
+import { cellKey, digestArrays, type BakeJob, type BakedBatch } from './bakeCore';
 
 const breathe = () => new Promise<void>(r => setTimeout(r, 0));
 /** ARS-111: name any piece of the build that blocked the page for more than 30 ms (a `car:` performance measure, read by the audit harness). */
@@ -56,7 +59,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         steamPts.push(...(d.steam ?? []));
         for (const st of [1, 2, 3]) laterStages.push([st + base, await unzip(`s${st}.bin.gz`)]);
     }
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: perf.on('aa'), powerPreference: 'high-performance' });
     // sharp on high-density screens: ?cardpr=<n> overrides for measurement
     const dprFlag = Number(new URLSearchParams(location.search).get('cardpr')) || 0;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprFlag || (small ? 1.6 : 1.5)));
@@ -64,6 +67,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     renderer.toneMappingExposure = 1.05;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
+    adopt(renderer, 'car');
     const scene = new THREE.Scene();
     const bake = JSON.parse(await (await store.file('bake.json')).text());
     const loader = new THREE.TextureLoader();
@@ -127,7 +131,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     // ARS-076: junction mouths cut out of the boulevard's paving strips and kerbs (three.js world x/z ranges); filled by openJunction() below
     const CUT = { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, CUTS = { value: 0 };
     const CUTOUT = 'for (int i = 0; i < 16; i++) { if (i >= uCuts) break; vec4 r = uCut[i]; if (vP.x > r.x && vP.x < r.y && vP.z > r.z && vP.z < r.w) discard; }';
-    const detail = (m: any, { layers, tone, space = 'position', extra = '' }: any) => {
+    const detail = (m: any, { layers, tone, space = 'position', extra = '', cat = 'building' }: any) => {
+        if (perf.off(`detail.${cat}`)) return;   // Phase 0 switch (diagnostics builds only)
         const bumps = layers.map(([sc, h]: any) => `{ vec3 q = vP*vec3(${sc.map((v: number) => v.toFixed(2)).join(',')}); H += (vnoise(q)-0.5)*${h.toFixed(5)}*aa(q); }`).join('\n');
         m.onBeforeCompile = (sh: any) => {
             sh.uniforms.weaveMap = { value: weave }; sh.uniforms.uCut = CUT; sh.uniforms.uCuts = CUTS;
@@ -206,11 +211,11 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
                 m.metalness = 1.0;
                 m.roughness = 0.07;
                 // silver mirror glass: floor joints, pane-to-pane variation, gold on the faces turned to the low sun
-                detail(m, { layers: [], space: 'world', extra: 'diffuseColor.rgb *= 1.0 - max(0.36*jl(vP.y, 4.0, 0.22), 0.2*jl(vP.x, 1.6, 0.06)); diffuseColor.rgb *= 0.9 + 0.2*h31(floor(vec3(vP.x/1.6, vP.y/4.0, vP.z/1.6))); diffuseColor.rgb *= mix(vec3(1.0), vec3(1.45, 1.02, 0.55), smoothstep(-0.35, 0.85, dot(normalize(vN), vec3(-0.838, 0.0, -0.545))));' });
+                detail(m, { layers: [], space: 'world', cat: 'building', extra: 'diffuseColor.rgb *= 1.0 - max(0.36*jl(vP.y, 4.0, 0.22), 0.2*jl(vP.x, 1.6, 0.06)); diffuseColor.rgb *= 0.9 + 0.2*h31(floor(vec3(vP.x/1.6, vP.y/4.0, vP.z/1.6))); diffuseColor.rgb *= mix(vec3(1.0), vec3(1.45, 1.02, 0.55), smoothstep(-0.35, 0.85, dot(normalize(vN), vec3(-0.838, 0.0, -0.545))));' });
             }
         }
         else if (NAMED[d.name]) {
-            detail(m, { ...NAMED[d.name], space: 'world' });
+            detail(m, { ...NAMED[d.name], space: 'world', cat: 'building' });
         }
         else if (d.kind === 'screen') {
             m.color.setRGB(0.004, 0.005, 0.006);
@@ -227,7 +232,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             m.sheen = 0.25;
             m.sheenRoughness = 0.6;
             m.sheenColor.setRGB(0.5, 0.12, 0.06);
-            detail(m, { layers: [[[420, 420, 420], 0.0005]], tone: [60, 0.1] });
+            detail(m, { layers: [[[420, 420, 420], 0.0005]], tone: [60, 0.1], cat: 'cloth' });
         }
         else if (map) {
             m.map = map;
@@ -241,7 +246,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             m.sheen = 0.25;
             m.sheenRoughness = 0.5;
             m.sheenColor.setRGB(0.5, 0.45, 0.42);
-            detail(m, { layers: [[[9, 9, 4], 0.006], [[500, 500, 500], 0.0006]], extra: `
+            detail(m, { layers: [[[9, 9, 4], 0.006], [[500, 500, 500], 0.0006]], cat: 'cloth', extra: `
         { vec3 w = pow(abs(normalize(vN)), vec3(4.0)); w /= w.x+w.y+w.z; vec3 p = vP*22.0;
           diffuseColor.rgb *= texture2D(weaveMap,p.yz).rgb*w.x + texture2D(weaveMap,p.xz).rgb*w.y + texture2D(weaveMap,p.xy).rgb*w.z; }` });
         }
@@ -251,12 +256,12 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             m.sheen = 0.35;
             m.sheenRoughness = 0.4;
             m.sheenColor.setRGB(0.8, 0.77, 0.7);
-            detail(m, { layers: [[[9, 9, 4], 0.014], [[28, 28, 12], 0.0012], [[650, 650, 650], 0.0006]], tone: [5, 0.14] });
+            detail(m, { layers: [[[9, 9, 4], 0.014], [[28, 28, 12], 0.0012], [[650, 650, 650], 0.0006]], tone: [5, 0.14], cat: 'cloth' });
         }
         else if (!d.e.some((v: number) => v > 0) && d.a >= 0.99) {
             const g = GROUND.find(([re]) => re.test(d.name));
             if (g)
-                detail(m, { ...g[1], space: 'world' });
+                detail(m, { ...g[1], space: 'world', cat: 'road' });
         }
         if (d.a < 0.99) {
             m.transparent = true;
@@ -304,17 +309,20 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         };
         m.customProgramCacheKey = () => key + (ground ? '|bakeG' : '|bakeM');
     };
-    const first = await decodeStageAsync(data, 1, await pack('s1.bin.gz'));
+    const first = await decodeStageAsync(data, 1, await pack('s1.bin.gz'), feature('workerbuild'));
     const tFetched = performance.now();
     const geometries: THREE.BufferGeometry[] = [];
     let slice = performance.now();
     let doing = '';
+    // ARS-120 (item 4 sizing): main-thread time of the geometry build by kind of step (geoms, place, merge, measure), excluding the yields
+    const buildCpu: Record<string, number> = {}; let mark = slice, bakeDigest = 2166136261;
     const rest = async () => {
+        const now = performance.now(), kind = doing.split(' ')[0] || 'other'; buildCpu[kind] = (buildCpu[kind] ?? 0) + now - mark; mark = now;
         slow(doing, slice);
-        if (performance.now() - slice > 6) {
+        if (now - slice > 6) {
             await breathe();
             signal.throwIfAborted();
-            slice = performance.now();
+            slice = mark = performance.now();
         }
     };
     // free the copy in main memory once the graphics card has it: matters on phones
@@ -415,7 +423,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
                 const a = inner - KERB, b = outer + KERB, mesh = new THREE.Mesh(keep(new THREE.PlaneGeometry(b - a, y1 - y0)), materials[st.mat[k0]]);
                 mesh.position.set(sd * (a + b) / 2, (y0 + y1) / 2, top + 0.004);   // level with the side street; the strip and kerbs are cut away here
                 CUT.value[CUTS.value++].set(sd > 0 ? a : -b, sd > 0 ? b : -a, -y1, -y0);   // three.js world: x = Blender x, z = -Blender y
-                mesh.receiveShadow = true; mesh.name = 'junction road (ARS-075)'; pending.push([mesh, 'static']);
+                mesh.receiveShadow = true; mesh.name = 'junction road (ARS-075)'; mesh.userData.vid = `j${key}`; mesh.userData.group = 'static'; pending.push([mesh, 'static']);
                 if (process.env.NODE_ENV !== 'production') console.info('[scene04] junction opened', { side: sd, x: [inner, outer], y: [+y0.toFixed(2), +y1.toFixed(2)] });
             }
         }
@@ -426,6 +434,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         const mesh = n ? new THREE.InstancedMesh(geo, materials[m], n) : new THREE.Mesh(geo, materials[m]);
         mesh.castShadow = group !== 'static' && casts(materials[m]);
         mesh.receiveShadow = true;
+        mesh.userData.group = group;   // ARS-120: with userData.vid, a stable id for the visibility audit
         pending.push([mesh, group]);
         return mesh;
     };
@@ -440,7 +449,6 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         const s = mesh.isInstancedMesh ? mesh.boundingSphere : (mesh.geometry.computeBoundingSphere(), mesh.geometry.boundingSphere);
         cells.push({ mesh, centre: s.center.clone().applyMatrix4(Z_UP), radius: s.radius, max });
     };
-    const cellKey = (x: number, y: number, fine: number) => (Math.abs(x) < 300 && y > -450 && y < 250) ? `${Math.floor(x / fine)},${Math.floor(y / fine)}` : `far ${Math.floor(x / 900)},${Math.floor(y / 900)}`;
     /** Split a list into square cells so that whatever is off screen or far away is skipped. */
     const byCell = (list: ArrayLike<unknown>, size: number, xy: (item: any, i: number) => number[]) => {
         const out = new Map<string, number[]>();
@@ -503,9 +511,9 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         return out;
     };
     /** Turn one decoded stage into meshes. */
-    const build = async ({ geoms, rows: placements }: Decoded) => {
-        slice = performance.now(); doing = 'geoms';
-        const made = new Map<number, THREE.BufferGeometry>(), batches = new Map<string, { m: number; group: string; parts: THREE.BufferGeometry[] }>(), baked = new Set<number>(), kept = new Set<number>();
+    const build = async ({ geoms, rows: placements }: Decoded, stage = 0) => {
+        slice = mark = performance.now(); doing = 'geoms';
+        const made = new Map<number, THREE.BufferGeometry>(), batches = new Map<string, { m: number; group: string; parts: THREE.BufferGeometry[]; merged?: THREE.BufferGeometry }>(), baked = new Set<number>(), kept = new Set<number>();
         for (const [id, d] of geoms) {
             const geo = new THREE.BufferGeometry();
             geo.setAttribute('position', new THREE.BufferAttribute(d.position, 3));
@@ -515,6 +523,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             made.set(id, keep(geo));
             await rest();   // ARS-111: the bounding spheres of a whole stage were one 0.2 s task on a phone
         }
+        const jobs: BakeJob[] = [];
         for (const [index, rows] of placements) {
             const it = data.instances[index], g = data.geoms[it.g], source = made.get(it.g)!;
             doing = `place ${materials[g.mat].name} n${it.n} ni${g.ni}`;
@@ -525,28 +534,18 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
                 const tint = plain(materials[g.mat]) ? materials[g.mat].color : null;
                 const use = tint ? shared(materials[g.mat], it.group) : g.mat;
                 const key0 = `${it.group}|${use}|${!tint && g.t ? 1 : 0}`;
-                for (let k = 0; k < it.n; k++) {
-                    const o = rows.subarray(k * 12, k * 12 + 12);
-                    const key = it.group === 'static' ? `${key0}|${cellKey(o[3], o[7], 600)}` : key0;
-                    if (!batches.has(key))
-                        batches.set(key, { m: use, group: it.group, parts: [] });
-                    const part = source.clone();
-                    if (tint) {
-                        part.deleteAttribute('uv');
-                        const c = [tint.r, tint.g, tint.b].map(v => Math.round(Math.min(1, v) * 65535));
-                        part.setAttribute('color', new THREE.BufferAttribute(Uint16Array.from({ length: g.nv * 3 }, (_, i) => c[i % 3]), 3, true));
-                    }
-                    batches.get(key)!.parts.push(part.applyMatrix4(at(k)));
-                    if ((k & 31) === 31) await rest();   // ARS-112: an object with many copies was one 70 ms piece on a phone
-                }
+                // ARS-120 item 4: collected here in visiting order, merged below (in the decode worker, or here as before)
+                jobs.push({ index, g: it.g, key0, cell: it.group === 'static', m: use, group: it.group,
+                    tint: tint ? [tint.r, tint.g, tint.b].map(v => Math.round(Math.min(1, v) * 65535)) as [number, number, number] : null });
             }
             else {
                 kept.add(it.g);
                 const split = it.group === 'static' && !it.tog && it.n > 8 && it.n * g.ni > 90000;
                 const lists = split ? byCell(Array.from({ length: it.n }), 250, (_, k) => [rows[k * 12 + 3], rows[k * 12 + 7]])
                     : [Array.from({ length: it.n }, (_, k) => k)];
-                for (const list of lists) {
+                for (const [li, list] of lists.entries()) {
                     const mesh = add(source, g.mat, it.group, it.n ? list.length : 0) as THREE.InstancedMesh;
+                    mesh.userData.vid = `i${index}.${li}`; if (it.tog) mesh.userData.tog = it.tog;
                     list.forEach((k, i) => mesh.setMatrixAt(i, at(k)));
                     mesh.computeBoundingSphere();
                     if (it.tog && /^Gold label/.test(it.tog))
@@ -567,13 +566,47 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             }
             await rest();
         }
-        for (const b of batches.values()) {
+        // ARS-120 item 4: the decode worker kept this stage: it copies, transforms and merges every part there (bakeCore.ts, same three.js code
+        // and order, byte-identical). Without a worker, if it cannot, or with ?p1=-workerbuild, the parts are made and merged here as before.
+        let fromWorker: BakedBatch[] | null = null;
+        if (feature('workerbuild') && keptByWorker(stage)) { doing = 'bake'; fromWorker = await bakeStageAsync(stage, jobs); slice = mark = performance.now(); }
+        else dropStage(stage);
+        if (fromWorker)
+            for (const b of fromWorker) {
+                const geo = new THREE.BufferGeometry();
+                b.names.forEach((n, i) => geo.setAttribute(n, new THREE.BufferAttribute(b.arrays[i], n === 'uv' ? 2 : 3, n === 'normal' || n === 'color')));
+                geo.setIndex(new THREE.BufferAttribute(b.index, 1));
+                batches.set(b.key, { m: b.m, group: b.group, parts: [], merged: geo });
+            }
+        else
+            for (const job of jobs) {
+                const rows = placements.get(job.index)!, source = made.get(job.g)!, nv = data.geoms[job.g].nv, tint = job.tint;
+                doing = `place ${materials[data.geoms[job.g].mat].name} n${rows.length / 12} ni${data.geoms[job.g].ni}`;
+                const at = (k: number) => { const r = rows.subarray(k * 12, k * 12 + 12); return place.set(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11], 0, 0, 0, 1); };
+                for (let k = 0; k < rows.length / 12; k++) {
+                    const o = rows.subarray(k * 12, k * 12 + 12);
+                    const key = job.cell ? `${job.key0}|${cellKey(o[3], o[7], 600)}` : job.key0;
+                    if (!batches.has(key))
+                        batches.set(key, { m: job.m, group: job.group, parts: [] });
+                    const part = source.clone();
+                    if (tint) {
+                        part.deleteAttribute('uv');
+                        part.setAttribute('color', new THREE.BufferAttribute(Uint16Array.from({ length: nv * 3 }, (_, i) => tint[i % 3]), 3, true));
+                    }
+                    batches.get(key)!.parts.push(part.applyMatrix4(at(k)));
+                    if ((k & 31) === 31) await rest();   // ARS-112: an object with many copies was one 70 ms piece on a phone
+                }
+                await rest();
+            }
+        for (const [bkey, b] of batches) {
             doing = `merge ${materials[b.m].name} ${b.parts.length}`;
-            const merged = await mergeSliced(b.parts);
+            const merged = b.merged ?? await mergeSliced(b.parts);
             if (!merged)
                 throw new Error('car scene: could not merge geometry');
+            // diagnostics (?perf=digest=1): one digest over every merged batch, to show both paths give the same bytes
+            if (PERF_BUILD && perf.num('digest') === 1) bakeDigest = digestArrays(digestArrays(bakeDigest, [new TextEncoder().encode(bkey)]), [...Object.values(merged.attributes).map(a => (a as THREE.BufferAttribute).array), merged.index!.array]);
             b.parts.forEach(p => p.dispose());
-            const mm = add(keep(merged), b.m, b.group, 0);
+            const mm = add(keep(merged), b.m, b.group, 0); mm.userData.vid = `b${stage}|${bkey}`;
             if (b.group === 'static') register(mm, limitFor(materials[b.m].name));
             finish(merged);
             await rest();
@@ -631,8 +664,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         t = performance.now();
         list.forEach(([mesh, group]) => groups[group].add(mesh)); slow('add', t);
     };
-    await build(first);
-    for (const [stage, bytes] of laterStages) await build(await decodeStageAsync(data, stage, bytes));
+    await build(first, 1);
+    for (const [stage, bytes] of laterStages) await build(await decodeStageAsync(data, stage, bytes, feature('workerbuild')), stage);
     // far city: a list of boxes drawn as instances
     const unit = new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5);
     geometries.push(unit);
@@ -645,8 +678,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     }
     const box = new THREE.Matrix4();
     for (const [m, list] of far) {
-        for (const ids of byCell(list, 900, p => [p[0], p[1]])) {
-            const mesh = new THREE.InstancedMesh(unit, materials[m], ids.length);
+        for (const [ci, ids] of byCell(list, 900, p => [p[0], p[1]]).entries()) {
+            const mesh = new THREE.InstancedMesh(unit, materials[m], ids.length); mesh.userData.vid = `f${m}.${ci}`; mesh.userData.group = 'static';
             ids.forEach((id, i) => { const [x, y, hx, hy, h] = list[id]; mesh.setMatrixAt(i, box.makeScale(hx * 2, hy * 2, h).setPosition(x, y, 0)); });
             mesh.computeBoundingSphere();
             world.add(mesh);
@@ -691,6 +724,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             return mesh;
         };
         const near = [make(trunkGeo, palmMats[0]), make(crownGeo, palmMats[1])], farOnes = [make(trunkFar, palmMats[0]), make(crownFar, palmMats[1])];
+        [...near, ...farOnes].forEach((mesh, k) => { mesh.userData.vid = `p${palmCells.length}.${k}`; mesh.userData.group = 'static'; });
         const s = near[1].boundingSphere!;
         palmCells.push({ near, farOnes, centre: s.center.clone().applyMatrix4(Z_UP), radius: s.radius });
     }
@@ -844,7 +878,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     let trailsLive = false, steamLive = false;
     // steam of the wash scene (ARS-109): drawn from the exported nozzle points, on/off from their vis tracks
     const steam = steamPts.length ? createSteam(steamPts.map(e => ({ ...e, vis: data.vis[e.name] ?? [] }))) : null;
-    if (steam) world.add(steam.group);
+    if (steam) { steam.group.userData.perf = 'steam'; world.add(steam.group); }
     const makeTrails = () => {
         const park = markers.get('CAR PARK');
         if (trails || !park || arcs.size < 4 || markers.size < 5) return;
@@ -856,7 +890,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             const arc = arcs.get(name);
             if (arc) paths.push({ id: 'arc ' + name, kind: 'arc', from: lo, to: end, apex: arc.box.max.z - 1, vis: arc.vis });
         }
-        trails = createTrails(paths);
+        trails = createTrails(paths); trails.group.userData.perf = 'trails';
         world.add(trails.group);
         // ARS-112: created inside a film frame, so their shaders would compile in that frame (~90 ms on a phone); compile them in parallel
         // and keep them out of the picture until then (render() hides them while `lateReady` is false)
@@ -871,7 +905,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         const n = TRAFFIC.cars.length, colour = new THREE.Color();
         const instance = (key: string) => (groups[key].children as THREE.Mesh[]).map(m => {
             const im = new THREE.InstancedMesh(m.geometry, m.material, n);
-            im.frustumCulled = false; im.castShadow = m.castShadow; im.receiveShadow = true;
+            im.frustumCulled = false; im.castShadow = m.castShadow; im.receiveShadow = true; im.userData.vid = 'fleet'; im.userData.group = 'traffic';
             for (let k = 0; k < n; k++) im.setMatrixAt(k, ZERO);
             if (/^Sedan paint \| instanced/.test((m.material as THREE.Material).name))
                 TRAFFIC.cars.forEach((c, k) => im.setColorAt(k, colour.setRGB(TRAFFIC.paints[c[4]][0], TRAFFIC.paints[c[4]][1], TRAFFIC.paints[c[4]][2])));
@@ -902,6 +936,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         for (const im of [...fleet.near, ...fleet.far]) im.instanceMatrix.needsUpdate = true;
         return true;
     };
+    let cull: { hide(frame: number): number; restore(): void } | null = null, culled = 0;
     const render = (frame: number, time = performance.now() / 1000) => {
         lastFrame = frame; apply(frame); makeTrails(); if (!frozen) trafficLive = drive(frame, time);
         carAudio.frame = frame; carAudio.speed = speeds[Math.min(last, Math.max(0, Math.round(frame)))] ?? 0; carAudio.gap = camera.position.distanceTo(carPos); carAudio.height = camera.position.y; carAudio.garage = inGarage(frame) ? 1 : 0; carAudio.ready = true;
@@ -912,7 +947,9 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         }
         if (trails) trails.group.visible = lateReady.trails;
         if (fleet && !lateReady.fleet) for (const im of [...fleet.near, ...fleet.far]) im.visible = false;
+        culled = cull ? cull.hide(frame) : 0;   // ARS-120 item 5 (proof of concept, ?p1=+pvs): pieces that cannot be seen from this film frame
         renderer.render(scene, camera);
+        cull?.restore();
     };
     /** true while light trails or the boulevard traffic are on screen: they move on their own, so the page keeps drawing */
     const animating = () => trailsLive || trafficLive || steamLive;
@@ -923,7 +960,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     await compileStandIns(scene, camera, null, 'compile scene');
     let tc = 0;
     const tCompiled = performance.now();
-    const timings = { fetchMs: Math.round(tFetched - t0), buildMs: Math.round(tBuilt - tFetched), compileMs: Math.round(tCompiled - tBuilt), firstViewMs: Math.round(tCompiled - t0), fullMs: 0 };
+    const timings = { fetchMs: Math.round(tFetched - t0), buildMs: Math.round(tBuilt - tFetched), compileMs: Math.round(tCompiled - tBuilt), firstViewMs: Math.round(tCompiled - t0), fullMs: 0,
+        get buildCpuMs() { return Object.fromEntries(Object.entries(buildCpu).map(([k, v]) => [k, Math.round(v)])); }, get bakeDigest() { return bakeDigest.toString(16); } };
     let lastFrame = 0, frozen = false;   // frozen: ARS-112 mirror capture in progress
     let stagesDone = false, warmedAll = () => {};
     const warmDone = new Promise<void>(r => { warmedAll = r; });
@@ -931,7 +969,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         for (const stage of [2, 3]) {
             const bytes = await pack(`s${stage}.bin.gz`);
             signal.throwIfAborted();
-            await build(await decodeStageAsync(data, stage, bytes));
+            await build(await decodeStageAsync(data, stage, bytes, feature('workerbuild')), stage);
             tc = performance.now(); apply(lastFrame); slow('apply', tc);
             await show(true);
             onStage?.(stage);
@@ -939,7 +977,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         timings.fullMs = Math.round(performance.now() - t0);
         stagesDone = true;   // ARS-111: until now the warm-up must keep going (it used to stop for good if it caught up before stage 2 arrived)
         await breathe();
-        if (materials.some((m: any) => mirrorNames.test(m.name))) {
+        if (perf.on('reflect') && materials.some((m: any) => mirrorNames.test(m.name))) {
             // ARS-111: the capture used to stall the page 0.35 s (desktop) because it was the first draw in a cube render target: every
             // material compiled again (a render target has no tone mapping, so the programs differ) and the whole city uploaded in one task.
             // Now it waits until the warm-up has uploaded the city, and the render-target programs are compiled in parallel first.
@@ -1032,5 +1070,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         renderer.dispose();
         renderer.forceContextLoss();
     };
-    return { renderer, scene, camera, render, animating, resize, labels, dispose, warmStep, caughtUp: () => caught, frames: carFrames, total: data.frames.length, segments, timings, complete };
+    return { renderer, scene, camera, render, animating, resize, labels, dispose, warmStep, caughtUp: () => caught, frames: carFrames, total: data.frames.length, segments, timings, complete, lastFrame: () => lastFrame,
+        /** ARS-120 item 5: visibility table along the film (lib/scene04/pvs.ts); null = off */
+        setCull: (c: typeof cull) => { cull = c; }, culled: () => culled };
 }
