@@ -2,7 +2,29 @@
 
 Every Phase 1 change can be undone in three independent ways. Each way restores the approved Phase 0 behaviour.
 
+## 0. Merge candidate `candidate/2026-12-10-phase1` (prepared 2026-12-11, local only)
+
+The candidate is the Phase 1 branch plus four commits. It holds what the owner keeps:
+
+- **Removed:** item 1 (`b7a33e7`) and item 2 (`041314c`). Their code and switches are gone; the car and desert compile and prepare exactly as before Phase 1.
+- **On:** item 3 (`?p1=-handoff` turns it off), item 4 (`?p1=-workerbuild`) and item 5, the visibility table (`?p1=-pvs`).
+- **New file:** item 5 adds `public/data/pvs-car.json`, a derived file. Its sources and checksum are in `DERIVATIVES.md`.
+
+Ways back on the candidate, from fastest to most permanent:
+
+| Need | Do |
+|---|---|
+| Turn one change off on a live page, no build | `?p1=-handoff`, `?p1=-workerbuild` or `?p1=-pvs` (they combine: `?p1=-pvs,-handoff`); `?p1=off` turns all three off |
+| Turn the visibility table off for everyone | set `pvs: false` in `src/lib/engine/features.ts`, or delete `public/data/pvs-car.json`: the page then logs `[pvs] no visibility table in this build` and draws everything |
+| Remove the table entirely | `git revert 058be35` (removes the file and sets the switch back off; the loader stays, unused) |
+| Put item 1 or 2 back (not recommended) | `git revert b7a33e7` or `git revert 041314c` |
+| Remove all of Phase 1 | revert the candidate's commits, newest first, back to `9474b5f` (production at the time) |
+
+The table can never show a wrong frame after the car world changes. It is keyed to the exact object list and film length, and a mismatch makes the car draw everything (`[pvs] the table does not match this scene: off`). It then needs regenerating (`DERIVATIVES.md`) to get the speed-up back.
+
 ## 1. In the browser, without a new build (every build, production included)
+
+On the Phase 1 branch `perf/2026-12-10-phase1`:
 
 | Address-bar switch | Effect |
 |---|---|

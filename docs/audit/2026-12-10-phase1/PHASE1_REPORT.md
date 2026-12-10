@@ -327,6 +327,7 @@ Screens: `perf-results/phase1/b5/visual/desk_{en,ar}{_p1off,_on1,,_p1_pvs}/` (no
 | M1 | items 1–4 implemented, PVS written, before commit | PASS: 2376 unchanged |
 | M2 | after all commits, Mac benchmarks, visual runs and the phone build | PASS: 2376 unchanged, 0 new timestamps |
 | M3 | after the vivo runs, the default changes (`fa3fef5`, `8e991ee`), the parser fix and the portrait golden frames | PASS: 2376 unchanged, 0 new timestamps |
+| M4 | merge candidate: items 1–2 removed, the visibility table added to `public/data/` | PASS: 2376 unchanged, 0 new timestamps; 1 new file, `public/data/pvs-car.json` (expected) |
 
 No Phase 1 commit touches a `.blend`, a GLB, a texture or `public/`. The PVS table and every benchmark output live outside the asset folders.
 
@@ -355,6 +356,8 @@ Each item's state was typechecked on its own (a scratch copy per commit: clean a
 
 Nothing here is merged or deployed. Each decision below is needed before a merge to `main`.
 
+**2026-12-11:** the owner asked for a merge candidate with items 3 and 4 and the visibility table on, and items 1 and 2 removed. It is prepared locally as `candidate/2026-12-10-phase1` (§8). Decision 1 (the hand-off idle pause) is still the owner's check on the page, and a merge to `main` still needs the owner's approval.
+
 1. **Item 3, hand-off hold (on).** During the 8 % cross-fade the desert shows one held frame, so its idle motion pauses under the fading-in car: the horse's walk cycle, the drifting clouds and the footprints. Its scroll-driven motion is already complete at that point.
    - vivo: hand-off 7.5–8.2 → 10.3–11.8 fps.
    - Please check it on the page by scrolling slowly from the horse to the car. `?p1=-handoff` restores the old behaviour.
@@ -371,3 +374,66 @@ Nothing here is merged or deployed. Each decision below is needed before a merge
    - It also needs a rule that the file is regenerated whenever the car world changes. Until then the version check rejects a stale file and the car draws everything, as now.
 5. **Persistent parking world:** no new architecture is proposed. Scenes 04–08 already run as one persistent level (§4); visibility (item 5) is the gain found there.
 6. **Still open from Phase 0:** the one-time mirror capture policy (§30.1 of the master plan), MSAA on weak GPUs and the 30 fps lock. These are for the governor phase.
+
+## 8. Merge candidate `candidate/2026-12-10-phase1` (2026-12-11, local only)
+
+The owner asked for a candidate with items 3, 4 and 5 on and items 1 and 2 removed. It is branched from `perf/2026-12-10-phase1` at `a45e8f6`, which is production `9474b5f` (`origin/main`, fetched 2026-12-11) plus Phase 0 and Phase 1. Nothing is pushed or merged.
+
+| Commit | Change |
+|---|---|
+| `b7a33e7` | item 1 removed: the car and desert compile shaders exactly as in production; `lib/engine/programs.ts` and the `serialcompile` switch are gone |
+| `041314c` | item 2 removed: the car prepares exactly as in production (ARS-103 still keeps it from starting at the Earth); the `earthgate` switch and `createCarScene`'s `hold` option are gone |
+| `058be35` | item 5 on by default: `public/data/pvs-car.json` (155,384 bytes, 41,503 gzipped, SHA-256 `7c509020…`); source map and regeneration steps in `DERIVATIVES.md` |
+
+Switches on the candidate: `?p1=-handoff`, `?p1=-workerbuild`, `?p1=-pvs`, `?p1=off`. These work in every build, production included.
+
+### 8.1 Checks
+
+- **Typecheck and lint** after each commit: clean (one pre-existing lint warning, unrelated).
+- **The table regenerates** from the candidate's own diagnostics build with the same content in every field. Only `ms`, the time the generation took, differs.
+- **Production build** (`scripts/perf/build.sh`, no diagnostics):
+  - it fetches `data/pvs-car.json` once, after the car world has loaded, and logs `[pvs] on: 2346 pieces controlled`;
+  - with `?p1=-pvs` it makes no request;
+  - none of the diagnostics code is in it: no benchmark panel, no visibility tools.
+- **Golden frames** (Studio build, candidate vs `?p1=off`; the latter is production behaviour):
+
+  | View | English | Arabic |
+  |---|---|---|
+  | desktop 1512×982 | 10 of 10 car views identical | 10 of 10 |
+  | phone 393×851, DPR 2.75 | 7 of 7 car views identical | 6 of 7, see below |
+
+  - **Phone Arabic EV:** the candidate's frame (table on) is pixel-identical to the production-behaviour EV frame from the earlier run (b6, table off). The outlier is this run's `?p1=off` capture: 122,870 pixels off by 1 level spread over the whole frame, and 7 pixels by 10–31. That is run noise, not the table.
+  - **Desert, landing and Earth frames** differ between any two runs, including two runs of the same production code (b4 vs this run's `?p1=off`, by similar amounts). The horse's walk cycle, the landing and the clouds are animated and not frozen in the captures.
+  - **The hand-off frame** was checked by eye in English and Arabic: same car, text, layout and fade. Only the rider's pose under the fade differs; that is the idle motion item 3 holds (decision 1).
+- **Mac timing** (Chrome, Metal; diagnostics build; production behaviour → candidate; two runs capped at 60 fps, one uncapped):
+
+  | View | fps capped, r1 / r2 | fps uncapped | draw calls | triangles (M) |
+  |---|---|---|---|---|
+  | hand-off desert → car | 48.5 / 47.8 → 60 / 60 | 60.9 → 123.1 | 1021 → 472 | 8.45 → 6.37 |
+  | drive | 60 → 60 | 120.6 → 138.6 | 963 → 503 | 8.19 → 6.72 |
+  | overview | 60 → 60 | 119.4 → 128.7 | 1054 → 810 | 7.99 → 6.68 |
+  | garage | 60 → 60 | 121.5 → 187.1 | 807 → 169 | 8.12 → 3.06 |
+  | paid | 60 → 60 | 148.6 → 139.2 ¹ | 653 → 351 | 6.67 → 5.14 |
+  | EV | 60 → 60 | 129.4 → 123.3 ¹ | 745 → 164 | 7.68 → 3.13 |
+  | Earth, landing, horse | 60 → 60 | within ±10 % | unchanged | unchanged |
+
+  - ¹ Uncapped, the two cheapest views alternate 3 ms and 21 ms frames: Chrome's throttling without vsync, as in §4.1. Their GPU time per frame still falls (paid 10.2 → 9.0 ms, EV 11.9 → 8.1 ms).
+  - **Car loading (item 4):** main-thread placing 386–395 → 26–27 ms; build 911–923 → 444–489 ms; first car view 1.52–1.55 → 1.05–1.11 s capped; fully ready 2.93–3.00 → 2.31–2.41 s.
+  - **Console:** the same three three.js deprecation warnings both ways; no errors.
+- **Integrity M4:** PASS. All 2376 baseline files are unchanged, and the one new file is `public/data/pvs-car.json`. The tracked `export/scene01_export_copy.blend` blob is `cb07717d…`, unchanged.
+
+### 8.2 Not re-measured on the vivo
+
+The candidate's code paths are the Phase 1 branch's measured defaults with the two unused paths deleted. The vivo numbers in §3.5 therefore apply unchanged:
+- items 3 and 4: Run A and Run C, on vs off;
+- the table: Run D2, `+pvs` on the same defaults.
+
+A confirming vivo pass on the candidate build is optional before the merge.
+
+### 8.3 What a merge needs
+
+1. **Owner check of item 3 on the page:** scroll slowly from the horse to the car (decision 1).
+2. **Owner approval to merge** `candidate/2026-12-10-phase1` into `main`. A push to `main` deploys to GitHub Pages.
+3. **After the merge:** `node scripts/verify-deploy.mjs`. On the live site:
+   - the console line `[pvs] on: 2346 pieces controlled` appears once the car world has loaded;
+   - `?p1=off` restores production behaviour at once if anything looks wrong.

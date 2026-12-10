@@ -1173,6 +1173,7 @@ Detail: `docs/audit/2026-11-29-engine/golden/README.md`.
 
 ## 26. Changelog
 
+- **2026-12-11 (Phase 1 merge candidate, ARS-120, branch `candidate/2026-12-10-phase1`, local):** items 1 and 2 removed; items 3, 4 and the visibility table on, with the table served as `public/data/pvs-car.json` (derived from the car world exports, never from Blender; map in `docs/audit/2026-12-10-phase1/DERIVATIVES.md`). Car views pixel-identical to production behaviour (desktop and phone, AR and EN), Mac hand-off 48 → 60 fps, integrity M4 PASS. Awaiting the owner's hand-off check and merge approval (§30.2).
 - **2026-12-10 (Phase 1, ARS-120, branch `perf/2026-12-10-phase1`, local):** stall, hidden-rendering, hand-off and worker-build fixes plus a precomputed-visibility proof of concept (off). Each change is its own commit with an address-bar switch. Measured on the Mac; vivo runs pending. Persistent parking world investigated: already one level. Outcome in §30.2. Asset integrity 2376/2376 unchanged (M0–M2).
 - **2026-12-10 (Phase 0, ARS-119, branch `perf/2026-12-10-phase0`, local):** diagnostics panel, isolation switches and LAN phone workflow (inert in normal builds); measured on the M2 Pro and the vivo V23e. Report: `docs/audit/2026-12-10-phase0/PHASE0_REPORT.md`; outcome in §30.1. Blender files verified unchanged by Phase 0 (68 hashed; §30.1).
 - **2026-12-05 (text sync, local):** every message checked against its shot in the browser (ARS-064). Earth and landing already matched (city labels with 'Across the Kingdom.', arcs with 'Every place, connected.', MADINAH with 'A journey begins.'). Horse: 'From horses to intelligent mobility.' now holds through the horse-head close-up (Figma 28:82) instead of leaving just before it; 'From movement to mobility intelligence.' starts after the camera turn. Car: '2026 — The same road.' rides the drive only, steps aside for the city overview, gold trails and garage gate (it never faded before), and returns as the car pulls into its bay with 'ARSANN — Saudi Arabia.' (Figma 28:134 pairing). Open defect: around 70–73 % of the horse scene the camera passes through the man's shemagh (camera path, needs owner OK).
@@ -1361,26 +1362,35 @@ The Earth reaches a steady 60 fps on the vivo when nothing loads in the backgrou
 
 ### 30.2 Phase 1 outcome (2026-12-10, Mac and vivo measured)
 
-Report: `docs/audit/2026-12-10-phase1/PHASE1_REPORT.md`. Architecture map: `ARCHITECTURE_MAP.md`. Rollback: `ROLLBACK.md`. Branch `perf/2026-12-10-phase1`, local, not merged.
+Report: `docs/audit/2026-12-10-phase1/PHASE1_REPORT.md`. Architecture map: `ARCHITECTURE_MAP.md`. Rollback: `ROLLBACK.md`. Derived files: `DERIVATIVES.md`. Branch `perf/2026-12-10-phase1`, local, not merged.
+
+**Merge candidate (2026-12-11):** `candidate/2026-12-10-phase1`, local, not merged (report §8).
+- Items 1 and 2 are removed (`b7a33e7`, `041314c`).
+- Items 3, 4 and 5 are on. Item 5's table is served as `public/data/pvs-car.json` (`058be35`).
+- Car views are pixel-identical to production behaviour, desktop and phone, AR and EN.
+- Mac hand-off: 48 → 60 fps.
+- Integrity M4: PASS; the table is the one new file.
+- Waiting on the owner's hand-off check and merge approval.
 
 Every change has a switch that works in any build: `?p1=off` turns all of them off, `?p1=-name` one of them.
 
 | # | Change | Switch | Mac result |
 |---|---|---|---|
-| 1 | Shader programs compiled one per task, flushed, on GPUs without background compiling | `serialcompile`, **off** | vivo: total shader waits 3.6–4.4 → 10.8–23 s, so off by default (`fa3fef5`) |
-| 2 | No car warm-up, build or mirror capture while the Earth is on screen | `earthgate`, **off** | Mac: 0 car frames at the Earth; vivo: deadlock with the scroll gate (car ready at 101 s instead of 13 s), no Earth gain, so off (`8e991ee`) |
+| 1 | Shader programs compiled one per task, flushed, on GPUs without background compiling | removed in the candidate | vivo: total shader waits 3.6–4.4 → 10.8–23 s, so off by default (`fa3fef5`), then removed (`b7a33e7`) |
+| 2 | No car warm-up, build or mirror capture while the Earth is on screen | removed in the candidate | Mac: 0 car frames at the Earth; vivo: deadlock with the scroll gate (car ready at 101 s instead of 13 s), no Earth gain, so off (`8e991ee`), then removed (`041314c`) |
 | 3 | Desert holds its last frame during the car cross-fade | `handoff` | Mac hand-off 47 → 60 fps; vivo 7.5–8.2 → 10.3–11.8 fps; idle motion pauses under the fade (owner check) |
 | 4 | Car merged batches built in the decode worker | `workerbuild` | byte-identical; vivo: car ready about twice as early in a calm read (fully ready 28–38 s vs 55–64 s); reader held at the hand-off 10 s vs 21 s |
-| 5 | Precomputed visibility along the car film (proof of concept) | `pvs`, **off** | vivo car views 1.4–3.6× faster (garage 7 → 20 fps, paid 9 → 17, EV 7–8 → 24); car pixels identical AR/EN at 16:9 and portrait; derived table 41 KB gzipped, outside `public/`, awaiting approval |
+| 5 | Precomputed visibility along the car film | `pvs`, on in the candidate | vivo car views 1.4–3.6× faster (garage 7 → 20 fps, paid 9 → 17, EV 7–8 → 24); car pixels identical AR/EN at 16:9 and portrait; derived table `public/data/pvs-car.json`, 41 KB gzipped, in the candidate only; regenerate it whenever the car world changes (`DERIVATIVES.md`) |
 
 **Persistent parking world:**
 - Scenes 04–08 are already one persistent level: one renderer, scene graph and camera; shared materials and programs; 0 links at chapter changes; 0 duplicated geometry.
 - No new container is proposed. The remaining waste is hidden geometry: 27–71 % of the drawn triangles per view. Item 5 targets that.
 
-**Integrity:** 2376 asset files (Blender, GLB/KTX2, `public/`, media) unchanged at M0, M1 and M2.
+**Integrity:** 2376 asset files (Blender, GLB/KTX2, `public/`, media) unchanged at M0–M4. At M4 the candidate's derived table is the one new file.
 
 **vivo method:** runs B to D2 were driven remotely from the Mac over Android wireless debugging (adb and the DevTools protocol, ARSANN tab only). They ran in ABBA order with the phone unplugged.
 
 **Next:**
-1. Owner decisions, report §7: the hand-off idle pause; keeping items 3 and 4; removing items 1 and 2; approving the PVS file for production.
-2. Then the quality-governor phase: pixels and MSAA are the remaining car cost; the car views are still at 10–25 fps on the vivo with the table.
+1. Owner: the hand-off idle-pause check on the page, then approval to merge `candidate/2026-12-10-phase1` into `main` (report §8.3).
+2. Rule from now on: after any change to the car world (a re-export of `public/models/scene04`–`08`, a new chapter such as Scene 09 valet, or a film-length change), regenerate `public/data/pvs-car.json`. Until then the car draws everything, as before.
+3. Then the quality-governor phase: pixels and MSAA are the remaining car cost; the car views are still at 10–25 fps on the vivo with the table.

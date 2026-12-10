@@ -132,11 +132,11 @@ Keep the persistent level as it is. Add only what the evidence supports, each be
 
 | # | Change | Technique | Status |
 |---|---|---|---|
-| 1 | One shader program per task on devices without background compiling (car `show()`, stand-ins, mirrors, trails, fleet, desert prewarm, shadow-depth proxies) | progressive initialisation | committed `7f78f05`; **off by default** (`fa3fef5`): the vivo's total shader waits grew 3–5× (report §3.5) |
-| 2 | Car GPU warm-up and finishing paused while the Earth is on screen | selective activation | committed `d349ad2`; **off by default** (`8e991ee`): deadlocks with the scroll gate on the vivo (report §3.5) |
-| 3 | Desert keeps its last frame during the 8 % car cross-fade | selective activation | committed `b5afcec`; Mac: hand-off 47 → 60 fps |
-| 4 | Batch building in the decode worker | off-main-thread preparation | committed `196f731`; byte-identical (digest); Mac main-thread placing 393 → 28 ms, first car view 1.49 → 1.09 s |
-| 5 | Precomputed visibility (PVS) along the fixed film path, proof of concept behind `?p1=+pvs` | precomputed visibility along fixed camera paths, spatial visibility management | committed `7d2e4dd`, off; car views pixel-identical (AR/EN, 16:9 and portrait); **vivo car views 1.4–3.6× faster** (report §3.5 Run D2); awaiting owner approval |
+| 1 | One shader program per task on devices without background compiling (car `show()`, stand-ins, mirrors, trails, fleet, desert prewarm, shadow-depth proxies) | progressive initialisation | committed `7f78f05`; **off by default** (`fa3fef5`): the vivo's total shader waits grew 3–5× (report §3.5); **removed** in the merge candidate (`b7a33e7`) |
+| 2 | Car GPU warm-up and finishing paused while the Earth is on screen | selective activation | committed `d349ad2`; **off by default** (`8e991ee`): deadlocks with the scroll gate on the vivo (report §3.5); **removed** in the merge candidate (`041314c`) |
+| 3 | Desert keeps its last frame during the 8 % car cross-fade | selective activation | committed `b5afcec`; Mac: hand-off 47 → 60 fps; on in the merge candidate |
+| 4 | Batch building in the decode worker | off-main-thread preparation | committed `196f731`; byte-identical (digest); Mac main-thread placing 393 → 28 ms, first car view 1.49 → 1.09 s; on in the merge candidate |
+| 5 | Precomputed visibility (PVS) along the fixed film path, proof of concept behind `?p1=+pvs` | precomputed visibility along fixed camera paths, spatial visibility management | committed `7d2e4dd`, off; car views pixel-identical (AR/EN, 16:9 and portrait); **vivo car views 1.4–3.6× faster** (report §3.5 Run D2); **on in the merge candidate** (`058be35`), table served as `public/data/pvs-car.json` (`DERIVATIVES.md`) |
 
 Not recommended now, with reasons:
 

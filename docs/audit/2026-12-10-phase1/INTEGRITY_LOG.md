@@ -41,3 +41,8 @@
 - re-hashed 2376 files in 3.5 s against asset_integrity_baseline.tsv (2376 files)
 - unchanged 2376, changed 0, missing 0, same content with a new timestamp 0, new files 0
 
+### 2026-12-10T22:19:08.149Z · M4 merge candidate (items 1-2 removed, visibility table added as public/data/pvs-car.json) · PASS
+- re-hashed 2377 files in 3.7 s against asset_integrity_baseline.tsv (2376 files)
+- unchanged 2376, changed 0, missing 0, same content with a new timestamp 0, new files 1
+  - new [public] website/public/data/pvs-car.json (written 2026-12-10T21:58:54.171Z)
+
