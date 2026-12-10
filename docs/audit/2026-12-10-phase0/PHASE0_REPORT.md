@@ -151,10 +151,21 @@ Raw file: `perf-results/device-runs/2026-12-10T16-42-40-150Z_ANGLE-ARM-Mali-G57-
 
 **Inferred:** the fast pass has no compile stalls (0 links), because the normal pass had already compiled everything on the same page. The landing's 693 ms frame during the flick is therefore drawing or loading work, not compiling.
 
-### 4.5 Still to run on the vivo
+### 4.5 Sustained load: 5-minute soak on the car city overview
+
+| Time | fps | Typical frame | p95 |
+|---|---|---|---|
+| 0–40 s | 7.4–8.8 | 102–116 ms | 182–286 ms |
+| 40 s – 5 min | **11.0–11.3** (steady) | 83–86 ms | 104–166 ms |
+
+**Measured:**
+- **No heat slowdown within 5 minutes.** The first 40 s are slower while the view settles after loading; after that, the rate stays flat.
+- **Frame times are whole multiples of the display interval:** the 84 ms typical frame is 5 × 16.8 ms.
+- **JS memory cannot be read here:** Chrome on Android reported a fixed 26.3 MB throughout. Memory growth on the phone therefore cannot be measured with this tool; on the Mac the 5-minute soak showed no growth (JS heap 321 → 189 MB).
+
+### 4.6 Still to run on the vivo
 
 Pending until the owner runs them (steps in `PHONE_BENCHMARK_STEPS.md`):
-- 5-minute soak (heat);
 - warm restart;
 - Arabic checkpoints.
 
