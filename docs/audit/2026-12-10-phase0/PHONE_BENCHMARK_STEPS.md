@@ -65,6 +65,7 @@ This builds the diagnostics version. It is the live site plus the measuring pane
 ## If something goes wrong
 
 - **Panel missing:** check that the address ends in `?hud=1`.
+- **Stuck on the ARSANN logo after the Mac restarted the server:** the phone reused its cached page from the previous build (the server, like GitHub Pages, lets pages be kept for 10 minutes). Add `&v=` and any new number to the address, for example `?hud=1&v=3`.
 - **Page does not load:** check that the phone and the Mac are on the same Wi-Fi and that the script is running on the Mac.
 - **A run seems stuck:** a view waits up to 90 s for its scene to load. Tap **+** to open the panel, then **Stop**. Then tap **Copy** or **Download** to keep what was measured.
 - **"not sent":** tap **Copy** and paste into chat, or tap **Download** and send the file.
