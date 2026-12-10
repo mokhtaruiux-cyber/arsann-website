@@ -1,10 +1,23 @@
 /** ARS-103: decodes car-film geometry stages off the main thread (35 MB for stage 1 was a 0.7 s freeze on phones). */
-import { decodeStage } from './unpackCore';
+import { decodeStage, type Decoded } from './unpackCore';
+import { bake, type BakeJob } from './bakeCore';
+
+/** ARS-120 item 4: a decoded stage kept here until its merged batches are asked for (then freed) */
+const kept = new Map<number, Decoded>();
 
 /** ARS-112: send a stage as a few large arrays plus an offset table, not thousands of small ones: receiving each small array
  *  costs the main thread (stage 2 arrived as one 95 ms message on a phone). unpack.ts slices them back into views. */
-self.onmessage = (e: MessageEvent<{ id: number; meta: unknown; stage: number; buffer: ArrayBuffer }>) => {
+self.onmessage = (e: MessageEvent<{ id: number; meta: unknown; stage: number; buffer: ArrayBuffer; keep?: boolean; bake?: BakeJob[]; drop?: boolean }>) => {
   const { id, meta, stage, buffer } = e.data;
+  if (e.data.drop) { kept.delete(stage); return; }
+  if (e.data.bake) {   // ARS-120 item 4: the merged batches of a stage decoded here earlier
+    try {
+      const d = kept.get(stage); kept.delete(stage); if (!d) throw new Error(`stage ${stage} is not kept`);
+      const baked = bake(d, e.data.bake);
+      (self as unknown as Worker).postMessage({ id, baked }, baked.flatMap(b => [...b.arrays.map(a => a.buffer), b.index.buffer]));
+    } catch (err) { (self as unknown as Worker).postMessage({ id, err: String(err) }); }
+    return;
+  }
   try {
     const d = decodeStage(meta, stage, buffer);
     let nPos = 0, nNor = 0, n16 = 0, n32 = 0, nUv = 0, nRow = 0;
@@ -24,6 +37,7 @@ self.onmessage = (e: MessageEvent<{ id: number; meta: unknown; stage: number; bu
     for (const [rid, r] of d.rows) { rt.set([rid, o, r.length], k * 3); k++; rows.set(r, o); o += r.length; }
     const packed = { gt, rt, pos, nor, i16, i32, uv, rows };
     (self as unknown as Worker).postMessage({ id, packed }, [gt.buffer, rt.buffer, pos.buffer, nor.buffer, i16.buffer, i32.buffer, uv.buffer, rows.buffer]);
+    if (e.data.keep) kept.set(stage, d);   // the packed copies went to the main thread; these views stay for bake
   } catch (err) {
     (self as unknown as Worker).postMessage({ id, err: String(err) });
   }

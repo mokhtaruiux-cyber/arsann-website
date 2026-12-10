@@ -11,6 +11,8 @@ const DEFAULTS = {
   earthgate: true,
   /** the desert holds its last frame while the car fades in over it (item 3) */
   handoff: true,
+  /** the car's merged batches are made in the decode worker (item 4) */
+  workerbuild: true,
   /** experiment: precomputed visibility along the car film (item 5, needs owner approval before production use) */
   pvs: false,
 };

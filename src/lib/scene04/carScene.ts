@@ -7,11 +7,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { carFiles, LATER_SCENES } from './carFiles';
 import { createSteam } from './steam';
-import { decodeStageAsync, type Decoded } from './unpack';
+import { decodeStageAsync, bakeStageAsync, dropStage, kept as keptByWorker, type Decoded } from './unpack';
 import { STORY } from '@/lib/story/scenes';
 import { createTrails, type TrailPath } from './lightTrails';
-import { adopt, perf } from '@/lib/perf/flags';
+import { adopt, perf, PERF_BUILD } from '@/lib/perf/flags';
 import { compileSerially, compilesSerially } from '@/lib/engine/programs';
+import { feature } from '@/lib/engine/features';
+import { cellKey, digestArrays, type BakeJob, type BakedBatch } from './bakeCore';
 
 const breathe = () => new Promise<void>(r => setTimeout(r, 0));
 const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
@@ -312,18 +314,21 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     // ARS-120 (item 2): ARS-103 keeps the car's preparation from starting while the Earth is on screen; this also pauses it when the reader
     // scrolls back up to the Earth (or jumps there) before it has finished. The film itself never waits here.
     const held = async () => { while (hold?.()) { await sleep(120); signal.throwIfAborted(); } };
-    const first = await decodeStageAsync(data, 1, await pack('s1.bin.gz'));
+    const first = await decodeStageAsync(data, 1, await pack('s1.bin.gz'), feature('workerbuild'));
     const tFetched = performance.now();
     const geometries: THREE.BufferGeometry[] = [];
     let slice = performance.now();
     let doing = '';
+    // ARS-120 (item 4 sizing): main-thread time of the geometry build by kind of step (geoms, place, merge, measure), excluding the yields
+    const buildCpu: Record<string, number> = {}; let mark = slice, bakeDigest = 2166136261;
     const rest = async () => {
+        const now = performance.now(), kind = doing.split(' ')[0] || 'other'; buildCpu[kind] = (buildCpu[kind] ?? 0) + now - mark; mark = now;
         slow(doing, slice);
-        if (performance.now() - slice > 6) {
+        if (now - slice > 6) {
             await breathe();
             signal.throwIfAborted();
             await held();
-            slice = performance.now();
+            slice = mark = performance.now();
         }
     };
     // free the copy in main memory once the graphics card has it: matters on phones
@@ -450,7 +455,6 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         const s = mesh.isInstancedMesh ? mesh.boundingSphere : (mesh.geometry.computeBoundingSphere(), mesh.geometry.boundingSphere);
         cells.push({ mesh, centre: s.center.clone().applyMatrix4(Z_UP), radius: s.radius, max });
     };
-    const cellKey = (x: number, y: number, fine: number) => (Math.abs(x) < 300 && y > -450 && y < 250) ? `${Math.floor(x / fine)},${Math.floor(y / fine)}` : `far ${Math.floor(x / 900)},${Math.floor(y / 900)}`;
     /** Split a list into square cells so that whatever is off screen or far away is skipped. */
     const byCell = (list: ArrayLike<unknown>, size: number, xy: (item: any, i: number) => number[]) => {
         const out = new Map<string, number[]>();
@@ -514,8 +518,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     };
     /** Turn one decoded stage into meshes. */
     const build = async ({ geoms, rows: placements }: Decoded, stage = 0) => {
-        slice = performance.now(); doing = 'geoms';
-        const made = new Map<number, THREE.BufferGeometry>(), batches = new Map<string, { m: number; group: string; parts: THREE.BufferGeometry[] }>(), baked = new Set<number>(), kept = new Set<number>();
+        slice = mark = performance.now(); doing = 'geoms';
+        const made = new Map<number, THREE.BufferGeometry>(), batches = new Map<string, { m: number; group: string; parts: THREE.BufferGeometry[]; merged?: THREE.BufferGeometry }>(), baked = new Set<number>(), kept = new Set<number>();
         for (const [id, d] of geoms) {
             const geo = new THREE.BufferGeometry();
             geo.setAttribute('position', new THREE.BufferAttribute(d.position, 3));
@@ -525,6 +529,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             made.set(id, keep(geo));
             await rest();   // ARS-111: the bounding spheres of a whole stage were one 0.2 s task on a phone
         }
+        const jobs: BakeJob[] = [];
         for (const [index, rows] of placements) {
             const it = data.instances[index], g = data.geoms[it.g], source = made.get(it.g)!;
             doing = `place ${materials[g.mat].name} n${it.n} ni${g.ni}`;
@@ -535,20 +540,9 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
                 const tint = plain(materials[g.mat]) ? materials[g.mat].color : null;
                 const use = tint ? shared(materials[g.mat], it.group) : g.mat;
                 const key0 = `${it.group}|${use}|${!tint && g.t ? 1 : 0}`;
-                for (let k = 0; k < it.n; k++) {
-                    const o = rows.subarray(k * 12, k * 12 + 12);
-                    const key = it.group === 'static' ? `${key0}|${cellKey(o[3], o[7], 600)}` : key0;
-                    if (!batches.has(key))
-                        batches.set(key, { m: use, group: it.group, parts: [] });
-                    const part = source.clone();
-                    if (tint) {
-                        part.deleteAttribute('uv');
-                        const c = [tint.r, tint.g, tint.b].map(v => Math.round(Math.min(1, v) * 65535));
-                        part.setAttribute('color', new THREE.BufferAttribute(Uint16Array.from({ length: g.nv * 3 }, (_, i) => c[i % 3]), 3, true));
-                    }
-                    batches.get(key)!.parts.push(part.applyMatrix4(at(k)));
-                    if ((k & 31) === 31) await rest();   // ARS-112: an object with many copies was one 70 ms piece on a phone
-                }
+                // ARS-120 item 4: collected here in visiting order, merged below (in the decode worker, or here as before)
+                jobs.push({ index, g: it.g, key0, cell: it.group === 'static', m: use, group: it.group,
+                    tint: tint ? [tint.r, tint.g, tint.b].map(v => Math.round(Math.min(1, v) * 65535)) as [number, number, number] : null });
             }
             else {
                 kept.add(it.g);
@@ -578,11 +572,45 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             }
             await rest();
         }
+        // ARS-120 item 4: the decode worker kept this stage: it copies, transforms and merges every part there (bakeCore.ts, same three.js code
+        // and order, byte-identical). Without a worker, if it cannot, or with ?p1=-workerbuild, the parts are made and merged here as before.
+        let fromWorker: BakedBatch[] | null = null;
+        if (feature('workerbuild') && keptByWorker(stage)) { doing = 'bake'; fromWorker = await bakeStageAsync(stage, jobs); slice = mark = performance.now(); }
+        else dropStage(stage);
+        if (fromWorker)
+            for (const b of fromWorker) {
+                const geo = new THREE.BufferGeometry();
+                b.names.forEach((n, i) => geo.setAttribute(n, new THREE.BufferAttribute(b.arrays[i], n === 'uv' ? 2 : 3, n === 'normal' || n === 'color')));
+                geo.setIndex(new THREE.BufferAttribute(b.index, 1));
+                batches.set(b.key, { m: b.m, group: b.group, parts: [], merged: geo });
+            }
+        else
+            for (const job of jobs) {
+                const rows = placements.get(job.index)!, source = made.get(job.g)!, nv = data.geoms[job.g].nv, tint = job.tint;
+                doing = `place ${materials[data.geoms[job.g].mat].name} n${rows.length / 12} ni${data.geoms[job.g].ni}`;
+                const at = (k: number) => { const r = rows.subarray(k * 12, k * 12 + 12); return place.set(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11], 0, 0, 0, 1); };
+                for (let k = 0; k < rows.length / 12; k++) {
+                    const o = rows.subarray(k * 12, k * 12 + 12);
+                    const key = job.cell ? `${job.key0}|${cellKey(o[3], o[7], 600)}` : job.key0;
+                    if (!batches.has(key))
+                        batches.set(key, { m: job.m, group: job.group, parts: [] });
+                    const part = source.clone();
+                    if (tint) {
+                        part.deleteAttribute('uv');
+                        part.setAttribute('color', new THREE.BufferAttribute(Uint16Array.from({ length: nv * 3 }, (_, i) => tint[i % 3]), 3, true));
+                    }
+                    batches.get(key)!.parts.push(part.applyMatrix4(at(k)));
+                    if ((k & 31) === 31) await rest();   // ARS-112: an object with many copies was one 70 ms piece on a phone
+                }
+                await rest();
+            }
         for (const [bkey, b] of batches) {
             doing = `merge ${materials[b.m].name} ${b.parts.length}`;
-            const merged = await mergeSliced(b.parts);
+            const merged = b.merged ?? await mergeSliced(b.parts);
             if (!merged)
                 throw new Error('car scene: could not merge geometry');
+            // diagnostics (?perf=digest=1): one digest over every merged batch, to show both paths give the same bytes
+            if (PERF_BUILD && perf.num('digest') === 1) bakeDigest = digestArrays(digestArrays(bakeDigest, [new TextEncoder().encode(bkey)]), [...Object.values(merged.attributes).map(a => (a as THREE.BufferAttribute).array), merged.index!.array]);
             b.parts.forEach(p => p.dispose());
             const mm = add(keep(merged), b.m, b.group, 0); mm.userData.vid = `b${stage}|${bkey}`;
             if (b.group === 'static') register(mm, limitFor(materials[b.m].name));
@@ -648,7 +676,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         list.forEach(([mesh, group]) => groups[group].add(mesh)); slow('add', t);
     };
     await build(first, 1);
-    for (const [stage, bytes] of laterStages) await build(await decodeStageAsync(data, stage, bytes), stage);
+    for (const [stage, bytes] of laterStages) await build(await decodeStageAsync(data, stage, bytes, feature('workerbuild')), stage);
     // far city: a list of boxes drawn as instances
     const unit = new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5);
     geometries.push(unit);
@@ -940,7 +968,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     await compileStandIns(scene, camera, null, 'compile scene');
     let tc = 0;
     const tCompiled = performance.now();
-    const timings = { fetchMs: Math.round(tFetched - t0), buildMs: Math.round(tBuilt - tFetched), compileMs: Math.round(tCompiled - tBuilt), firstViewMs: Math.round(tCompiled - t0), fullMs: 0 };
+    const timings = { fetchMs: Math.round(tFetched - t0), buildMs: Math.round(tBuilt - tFetched), compileMs: Math.round(tCompiled - tBuilt), firstViewMs: Math.round(tCompiled - t0), fullMs: 0,
+        get buildCpuMs() { return Object.fromEntries(Object.entries(buildCpu).map(([k, v]) => [k, Math.round(v)])); }, get bakeDigest() { return bakeDigest.toString(16); } };
     let lastFrame = 0, frozen = false;   // frozen: ARS-112 mirror capture in progress
     let stagesDone = false, warmedAll = () => {};
     const warmDone = new Promise<void>(r => { warmedAll = r; });
@@ -949,7 +978,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             await held();
             const bytes = await pack(`s${stage}.bin.gz`);
             signal.throwIfAborted();
-            await build(await decodeStageAsync(data, stage, bytes), stage);
+            await build(await decodeStageAsync(data, stage, bytes, feature('workerbuild')), stage);
             tc = performance.now(); apply(lastFrame); slow('apply', tc);
             await show(true);
             onStage?.(stage);
