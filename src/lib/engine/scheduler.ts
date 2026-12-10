@@ -1,4 +1,5 @@
 import gsap from 'gsap';
+import { quality } from '@/lib/perf/quality';
 
 /** The authoritative application frame scheduler (slice D, master plan §7/§17).
  *  One callback on gsap.ticker (the only application-owned requestAnimationFrame) runs every application task in a fixed order each frame:
@@ -9,7 +10,10 @@ import gsap from 'gsap';
  *    post     → work that needs this frame's camera result (HTML city labels), diagnostics
  *  Ambient animation time (cloud drift, arc pulses, dive clouds) comes from one clock that is clamped per frame (no jump after a hidden tab) and can be
  *  frozen for deterministic captures (ARSANN Studio, visual regression).
- *  `?scheduler=legacy` restores the previous independent loops for comparison (each component keeps its legacy path). */
+ *  `?scheduler=legacy` restores the previous independent loops for comparison (each component keeps its legacy path).
+ *  ARS-121 frame pacing: when the quality preset targets 30 fps, the render phase runs at most every ~33 ms (every second vsync on a 60 Hz
+ *  screen, every third at 90 Hz, every fourth at 120 Hz); input, progress (scroll, story, HTML text) and post still run on every vsync. A late
+ *  frame costs one longer interval, then the cadence settles again (no 16/50 ms alternation). At 60 fps nothing is skipped (as before). */
 export type Phase = 'input' | 'progress' | 'scene' | 'render' | 'post';
 const PHASES: Phase[] = ['input', 'progress', 'scene', 'render', 'post'];
 export type FrameInfo = { frame: number; /** seconds, monotonic (gsap ticker) */ time: number; /** seconds since previous frame, clamped to 0.05 */ dt: number; /** seconds of ambient animation time (freezable) */ ambient: number; /** ms, performance.now() at frame start */ wall: number };
@@ -24,14 +28,19 @@ function createScheduler() {
   let attached = false, frame = 0, ambient = 0, frozen: number | null = null, last: FrameInfo = { frame: 0, time: 0, dt: 0, ambient: 0, wall: 0 };
   const phaseMs: Record<Phase, number> = { input: 0, progress: 0, scene: 0, render: 0, post: 0 };
   const renderers = new Map<string, RendererStat>();
-  const counters = { frames: 0, framesWithRender: 0, hidden: 0, resumes: 0, wasHidden: false };
+  const counters = { frames: 0, framesWithRender: 0, hidden: 0, resumes: 0, wasHidden: false, paced: 0 };
+  let paceMs = -1, lastRenderWall = -1e9;   // -1: not read yet (quality() needs the window)
   const tick = (time: number, deltaMs: number) => {
     const wall = performance.now(); const dt = Math.min(0.05, Math.max(0, deltaMs / 1000));
     if (frozen === null) ambient += dt;
     frame++; counters.frames++; last = { frame, time, dt, ambient: frozen ?? ambient, wall };
     if (counters.wasHidden) { counters.wasHidden = false; counters.resumes++; }
     let rendered = false;
+    if (paceMs < 0) { const q = quality(); if (q.settled) paceMs = q.fps === 30 ? 1000 / 30 : 0; }
+    const renderDue = paceMs <= 0 || frozen !== null || wall - lastRenderWall >= paceMs - 4;
+    if (renderDue) lastRenderWall = wall; else counters.paced++;
     for (const p of PHASES) {
+      if (p === 'render' && !renderDue) continue;
       const t0 = performance.now();
       const list = tasks[p];
       for (let i = 0; i < list.length; i++) list[i].fn(last);
@@ -59,8 +68,8 @@ function createScheduler() {
     /** Renderers report each draw (or each skipped frame) so ownership and redundant work can be measured. */
     markRender(id: string) { const r = renderers.get(id) ?? { renders: 0, skipped: 0, duplicate: 0, lastFrame: -1 }; if (r.lastFrame === frame) r.duplicate++; r.renders++; r.lastFrame = frame; renderers.set(id, r); },
     markSkip(id: string) { const r = renderers.get(id) ?? { renders: 0, skipped: 0, duplicate: 0, lastFrame: -1 }; r.skipped++; renderers.set(id, r); },
-    stats() { return { frames: counters.frames, framesWithRender: counters.framesWithRender, hidden: counters.hidden, resumes: counters.resumes, renderers: Object.fromEntries(renderers), phaseMs: { ...phaseMs }, tasks: Object.fromEntries(PHASES.map(p => [p, tasks[p].map(t => t.id || '?')])), legacy: isLegacy() }; },
-    resetStats() { counters.frames = 0; counters.framesWithRender = 0; renderers.clear(); },
+    stats() { return { frames: counters.frames, framesWithRender: counters.framesWithRender, paced: counters.paced, targetFps: paceMs > 0 ? 30 : 60, hidden: counters.hidden, resumes: counters.resumes, renderers: Object.fromEntries(renderers), phaseMs: { ...phaseMs }, tasks: Object.fromEntries(PHASES.map(p => [p, tasks[p].map(t => t.id || '?')])), legacy: isLegacy() }; },
+    resetStats() { counters.frames = 0; counters.framesWithRender = 0; counters.paced = 0; renderers.clear(); },
   };
 }
 
