@@ -1173,6 +1173,8 @@ Detail: `docs/audit/2026-11-29-engine/golden/README.md`.
 
 ## 26. Changelog
 
+- **2026-12-11 (Phase 2 quality governor, ARS-121, branch `perf/2026-12-11-phase2-governor`, local):** presets, device profile, 30 fps pacing and diagnostics behind `?quality=`; default unchanged. Ultra/High pixel-identical to today on the Mac. vivo: Low makes the car views 14.6 → 19.0 fps with p95 123 → 64 ms; the 30 fps lock is not worth it there. Owner decisions on MSAA and the lock pending (§30.3). Integrity P2-M1 PASS.
+- **2026-12-11 (Phase 1 merged and live, ARS-120):** owner-approved merge `2cf0254` into `release/daily-scenes`, integrity M5 `fc277ec`, pushed to `main` on the owner's word; deploy verified, visibility table loading on the live site (§30.2).
 - **2026-12-11 (Phase 1 merge candidate, ARS-120, branch `candidate/2026-12-10-phase1`, local):** items 1 and 2 removed; items 3, 4 and the visibility table on, with the table served as `public/data/pvs-car.json` (derived from the car world exports, never from Blender; map in `docs/audit/2026-12-10-phase1/DERIVATIVES.md`). Car views pixel-identical to production behaviour (desktop and phone, AR and EN), Mac hand-off 48 → 60 fps, integrity M4 PASS. Awaiting the owner's hand-off check and merge approval (§30.2).
 - **2026-12-10 (Phase 1, ARS-120, branch `perf/2026-12-10-phase1`, local):** stall, hidden-rendering, hand-off and worker-build fixes plus a precomputed-visibility proof of concept (off). Each change is its own commit with an address-bar switch. Measured on the Mac; vivo runs pending. Persistent parking world investigated: already one level. Outcome in §30.2. Asset integrity 2376/2376 unchanged (M0–M2).
 - **2026-12-10 (Phase 0, ARS-119, branch `perf/2026-12-10-phase0`, local):** diagnostics panel, isolation switches and LAN phone workflow (inert in normal builds); measured on the M2 Pro and the vivo V23e. Report: `docs/audit/2026-12-10-phase0/PHASE0_REPORT.md`; outcome in §30.1. Blender files verified unchanged by Phase 0 (68 hashed; §30.1).
@@ -1360,17 +1362,16 @@ The Earth reaches a steady 60 fps on the vivo when nothing loads in the backgrou
 - **Two older differences:** `car_work` (6 Dec) and `Kingdom_Centre` (30 Nov) both predate this phase and were already recorded.
 - **Checksums:** `docs/audit/2026-12-10-phase0/blender_checksums_after_phase0.sha256`.
 
-### 30.2 Phase 1 outcome (2026-12-10, Mac and vivo measured)
+### 30.2 Phase 1 outcome (2026-12-10, Mac and vivo measured; merged and live 2026-12-11)
 
-Report: `docs/audit/2026-12-10-phase1/PHASE1_REPORT.md`. Architecture map: `ARCHITECTURE_MAP.md`. Rollback: `ROLLBACK.md`. Derived files: `DERIVATIVES.md`. Branch `perf/2026-12-10-phase1`, local, not merged.
+Report: `docs/audit/2026-12-10-phase1/PHASE1_REPORT.md`. Architecture map: `ARCHITECTURE_MAP.md`. Rollback: `ROLLBACK.md`. Derived files: `DERIVATIVES.md`. Branch `perf/2026-12-10-phase1`; the candidate was merged and is live (`fc277ec`).
 
-**Merge candidate (2026-12-11):** `candidate/2026-12-10-phase1`, local, not merged (report §8).
+**Merge candidate (2026-12-11):** `candidate/2026-12-10-phase1` (report §8), merged and live the same day (below).
 - Items 1 and 2 are removed (`b7a33e7`, `041314c`).
 - Items 3, 4 and 5 are on. Item 5's table is served as `public/data/pvs-car.json` (`058be35`).
 - Car views are pixel-identical to production behaviour, desktop and phone, AR and EN.
 - Mac hand-off: 48 → 60 fps.
 - Integrity M4: PASS; the table is the one new file.
-- Waiting on the owner's hand-off check and merge approval.
 
 Every change has a switch that works in any build: `?p1=off` turns all of them off, `?p1=-name` one of them.
 
@@ -1390,7 +1391,47 @@ Every change has a switch that works in any build: `?p1=off` turns all of them o
 
 **vivo method:** runs B to D2 were driven remotely from the Mac over Android wireless debugging (adb and the DevTools protocol, ARSANN tab only). They ran in ABBA order with the phone unplugged.
 
+**Merged and live (2026-12-11):** owner-approved merge `2cf0254` on `release/daily-scenes` (`--no-ff`), integrity M5 `fc277ec` PASS, pushed to `main`; `verify-deploy` MATCH `fc277ec`, and the live site logs `[pvs] on: 2346 pieces controlled`.
+
 **Next:**
-1. Owner: the hand-off idle-pause check on the page, then approval to merge `candidate/2026-12-10-phase1` into `main` (report §8.3).
+1. ~~Owner: the hand-off idle-pause check on the page, then approval to merge~~ (done, live `fc277ec`).
 2. Rule from now on: after any change to the car world (a re-export of `public/models/scene04`–`08`, a new chapter such as Scene 09 valet, or a film-length change), regenerate `public/data/pvs-car.json`. Until then the car draws everything, as before.
-3. Then the quality-governor phase: pixels and MSAA are the remaining car cost; the car views are still at 10–25 fps on the vivo with the table.
+3. Then the quality-governor phase: pixels and MSAA are the remaining car cost; the car views are still at 10–25 fps on the vivo with the table (§30.3).
+
+### 30.3 Phase 2 outcome: quality governor (2026-12-11, Mac and vivo measured, local)
+
+Report: `docs/audit/2026-12-11-phase2/PHASE2_REPORT.md`. Branch `perf/2026-12-11-phase2-governor` (from `fc277ec`), local, not merged. Nothing changes without the address bar: the default `?quality=legacy` computes today's values exactly.
+
+**Built:**
+- presets Ultra / High / Medium / Low for the car, desert and Earth renderers (`?quality=`);
+- a device profile (`?quality=auto`): a fence-timed GPU benchmark with blended passes, best of three, cached per device and screen for 7 days. Scores: Mac M2 Pro 0.15–0.18 (Ultra), vivo V23e 20–22 (Low);
+- a locked 30 fps (Low; `?qfps=` override);
+- an MSAA override for reviews (`?qaa=`);
+- drawn fps per renderer in the diagnostics.
+
+**Mac:** Ultra = today's desktop and High = today's phone, pixel-identical in every car and Earth view, AR and EN. The desert and the Earth hero differ only as much as today's code differs from itself across runs. Low draws exactly 30 fps while the page ticks at 60.
+
+**vivo, car views (mean of 6):**
+
+| Variant | fps | p95 |
+|---|---|---|
+| Today | 14.6 | 123 ms |
+| Low | 19.0 | 64 ms |
+| Low without the lock | 18.4 | 77 ms |
+| Medium | 18.2 | 85 ms |
+
+- Hand-off desert → car: 10 → 16–17 fps.
+- MSAA off gives most of the p95 gain, and it is the visible cost: stair-stepped edges in `screens/vivo_today_vs_low.jpg`.
+- The 30 fps lock never acts on the car (it stays under 30), and it halves the Earth (55 → 27) and the desert (38–40 → 25).
+- No preset reaches 30 in the car: its CPU draw submission is 22–46 ms per frame on the vivo, so the next lever there is draw calls, not pixels.
+
+**Owner decisions** (replace Phase 0 report §9 items 1–2):
+1. MSAA off on vivo-class phones (Low), or keep it (Medium).
+2. The 30 fps lock: the data says leave it off.
+3. Then whether `auto` becomes the default.
+
+**Next:**
+1. Owner decisions above, from the vivo side-by-side.
+2. Measure an iPhone and a mid-range Android to set the High and Medium thresholds (provisional: 1.2 and 3.5).
+3. Car CPU cost on weak phones: runtime merging or instancing of the exported car world (website side, no Blender), or the Lite tier (D3).
+4. DRS into a fixed-size target with an FSR 1-style upscale (plan §3) once a scene can hold its target.
