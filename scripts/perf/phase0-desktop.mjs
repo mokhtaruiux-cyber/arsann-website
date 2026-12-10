@@ -28,12 +28,13 @@ page.on('pageerror', e => errors.push('pageerror: ' + e.message)); page.on('cons
 const lang = flag('lang', 'en'); const base = `http://localhost:${port}/arsann-website/${lang}/`;
 const open = async (perf, hud = '1') => {
   const q = new URLSearchParams(); if (hud) q.set('hud', hud); if (perf) q.set('perf', perf); if (flag('p1')) q.set('p1', flag('p1'));   // ARS-120 Phase 1 switches
+  if (flag('quality')) q.set('quality', flag('quality')); if (flag('profile')) q.set('profile', flag('profile'));   // ARS-121 presets
   await page.goto(base + '?' + q, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction(() => !document.querySelector('.arsann-loader') && document.querySelector('.s01-canvas')?.dataset.ready === 'true', null, { timeout: 120000 });
   if (hud === '1') await page.waitForFunction(() => window.__perfBench, null, { timeout: 30000 });
   await page.waitForTimeout(2500);
 };
-const save = (name, data) => { const f = path.join(OUT, `phase0_${name}_${view}${flag('uncapped') ? '_uncapped' : ''}_${(cfg || 'baseline').replace(/[^a-z0-9.=-]+/gi, '_')}${flag('p1') ? '_p1' + String(flag('p1')).replace(/[^a-z0-9]+/gi, '_') : ''}${flag('tag') ? '_' + flag('tag') : ''}.json`); fs.writeFileSync(f, JSON.stringify(data, null, 1)); console.log('saved', path.relative(process.cwd(), f)); };
+const save = (name, data) => { const f = path.join(OUT, `phase0_${name}_${view}${flag('uncapped') ? '_uncapped' : ''}_${(cfg || 'baseline').replace(/[^a-z0-9.=-]+/gi, '_')}${flag('p1') ? '_p1' + String(flag('p1')).replace(/[^a-z0-9]+/gi, '_') : ''}${flag('quality') ? '_q' + flag('quality') : ''}${flag('tag') ? '_' + flag('tag') : ''}.json`); fs.writeFileSync(f, JSON.stringify(data, null, 1)); console.log('saved', path.relative(process.cwd(), f)); };
 const info = async () => page.evaluate(() => ({ device: window.__perfCollector.device(), snapshot: window.__perfCollector.snapshot() }));
 const T0 = Date.now();
 try {
@@ -84,6 +85,12 @@ try {
       views.push({ id, fps: m.fps, audit: a }); console.log(id, JSON.stringify(a.triangles), a.objects);
     }
     save('carworld', { ...(await info()), inventory: await page.evaluate(() => window.__perfVis.rendererInventory()), views, errors });
+  } else if (task === 'profile') {
+    // ARS-121: run the device profile (benchmark) in this browser; needs --quality auto (add --profile fresh to ignore the cache)
+    await open(cfg);
+    const p = await page.waitForFunction(() => window.__arsannProfile, null, { timeout: 30000 }).then(h => h.jsonValue());
+    console.log(`profile: tier ${p.tier}, score ${p.score} ms/MP/pass (${p.passes} passes, bench ${p.benchMs} ms), refresh ${p.refreshHz} Hz, ${p.renderer}`);
+    save('profile', { ...(await info()), profile: p, errors });
   } else if (task === 'pvs') {
     // ARS-120 item 5 (proof of concept): visible set of every half film frame (window.__perfVis.computePvs). Output: <out>/pvs/pvs-car.json,
     // derived data for test build copies only (served at /experimental/pvs-car.json; never in public/)
@@ -98,7 +105,7 @@ try {
   } else if (task === 'visual') {
     // Phase 0 visual baseline: every scene-local checkpoint with the ambient clock frozen at AMBIENT_REF (12 s), panel hidden. Not a golden
     // reference (those are approved separately and are not replaced); it is the record of what Phase 0 measured.
-    await open(cfg); const dir = path.join(OUT, 'visual', `${view}_${lang}${flag('p1') ? '_p1' + String(flag('p1')).replace(/[^a-z0-9]+/gi, '_') : ''}`); fs.mkdirSync(dir, { recursive: true });
+    await open(cfg); const dir = path.join(OUT, 'visual', `${view}_${lang}${flag('p1') ? '_p1' + String(flag('p1')).replace(/[^a-z0-9]+/gi, '_') : ''}${flag('quality') ? '_q' + flag('quality') : ''}`); fs.mkdirSync(dir, { recursive: true });
     const cps = await page.evaluate(() => window.__perfBench.CHECKPOINTS.map(c => c.id)); const shots = [];
     for (const id of cps) {
       await page.evaluate(async i => { window.__studio.freeze(12); const cp = window.__perfBench.CHECKPOINTS.find(c => c.id === i); return window.__perfBench.measure(cp, { settleMs: 2500, measureMs: 100, amp: 0 }); }, id);

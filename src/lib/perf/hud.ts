@@ -1,6 +1,7 @@
 import { collector, installCollector, rows, snapshot, stats, story } from './collector';
 import { bench } from './bench';
 import { perf } from './flags';
+import { qualitySummary } from './quality';
 import './visibility';   // ARS-120: window.__perfVis (car-world visibility audit), diagnostics builds only
 
 /** Phase 0 diagnostics panel (ARS-119, marker ARSANN_PERF_PHASE0). Plain DOM, refreshed 4× a second; it collapses to one status line while a
@@ -51,14 +52,14 @@ export function mountHud() {
   const window_ = (ms: number) => { const f = collector.frame(), now = performance.now(); const rs = rows(f - 900, f + 1); const first = rs.find(r => r.wall >= now - ms); return first ? first.frame : f; };
   const tick = () => {
     const P = collector.progress(), sp = story().spans, si = collector.sceneIndex(P), cp = bench.nearestCheckpoint(P);
-    $('head').textContent = `${sp[si]?.id ?? '?'} · P ${P.toFixed(4)}${cp ? ` · ${cp.id}` : ''} · ${perf.config || 'baseline'}${bench.status.running ? ' · ' + bench.status.text : ''}`;
+    $('head').textContent = `${sp[si]?.id ?? '?'} · P ${P.toFixed(4)}${cp ? ` · ${cp.id}` : ''} · ${perf.config || 'baseline'} · q ${(() => { const q = qualitySummary(); return `${q.mode}${q.source === 'profile' ? '(auto)' : ''} ${q.fps}`; })()}${bench.status.running ? ' · ' + bench.status.text : ''}`;
     if (!open) return;
     const f = collector.frame(); const s1 = stats(window_(1000), f + 1), s5 = stats(window_(5000), f + 1, performance.now() - 5000, performance.now());
     $('l1').textContent = `fps ${fmt(s1.fps)} (1 s) ${fmt(s5.fps)} (5 s) · frame p50 ${fmt(s5.frameMs.p50)} p95 ${fmt(s5.frameMs.p95)} p99 ${fmt(s5.frameMs.p99)} max ${fmt(s5.frameMs.max, 0)} ms · dropped ${fmt(s5.droppedPct)} % · >50 ms ${s5.longFrames.over50} · vsync ${fmt(collector.interval())} ms`;
     const snap = snapshot(); const m = snap.memory.slice(-1)[0];
     $('l2').textContent = `main thread p50 ${fmt(s5.appMainThreadMs.p50)} p95 ${fmt(s5.appMainThreadMs.p95)} ms · instrumentation ${fmt(s5.instrumentationMs.p50, 2)} ms · JS heap ${m?.heapMB ?? 'n/a'} MB · GPU est ${snap.gpuMemory.total} MB (estimate) · LoAF ${s5.longAnimationFrames.count} (${s5.longAnimationFrames.blockingMs} ms blocking, 5 s)`;
     $('rs').innerHTML = s5.renderers.map(r => { const gm = r.gpuMs as { p50?: number | null; source: string };
-      return `<div>${r.id}: ×${r.pixelRatio} ${r.drawingBuffer}${r.msaa ? ' msaa' : ''} · drawn ${r.framesDrawn}${r.framesDrawnHidden ? ` (<b style="color:#f88">${r.framesDrawnHidden} hidden</b>)` : ''} · calls ${fmt(r.drawCalls, 0)} · tris ${(r.triangles / 1e6).toFixed(2)}M · cpu ${fmt(r.cpuSubmitMs.p50, 2)} ms · gpu ${gm.source === 'timer-query' ? fmt(gm.p50, 2) + ' ms' : 'n/a (no timer query)'}</div>`; }).join('');
+      return `<div>${r.id}: ×${r.pixelRatio} ${r.drawingBuffer}${r.msaa ? ' msaa' : ''} · drawn ${r.framesDrawn}${r.drawFps ? ` (${fmt(r.drawFps)} fps)` : ''}${r.framesDrawnHidden ? ` (<b style="color:#f88">${r.framesDrawnHidden} hidden</b>)` : ''} · calls ${fmt(r.drawCalls, 0)} · tris ${(r.triangles / 1e6).toFixed(2)}M · cpu ${fmt(r.cpuSubmitMs.p50, 2)} ms · gpu ${gm.source === 'timer-query' ? fmt(gm.p50, 2) + ' ms' : 'n/a (no timer query)'}</div>`; }).join('');
     const T = window.__gpuTracker;
     $('l3').textContent = `contexts ${snap.contexts.adopted.length} live (${T?.contexts ?? '?'} created incl. probe, ${T?.lost ?? 0} lost) · programs linked ${T?.links.length ?? '?'} (5 s: ${s5.programsLinked ?? '?'}) · shader wait ${fmt(T?.waitMs, 0)} ms · ready ${Object.entries(snap.marks).map(([k, v]) => `${k} ${(v / 1000).toFixed(1)}s`).join(' ')}`;
     $('status').textContent = bench.status.text;
