@@ -20,6 +20,8 @@ import { Scene03BlenderCanvas } from './Scene03BlenderCanvas';
 import { readVariant } from '@/lib/recon/variant';
 import { lengths } from '@/lib/story/scenes';
 import { StudioMount } from '../studio/StudioMount';
+import { PerfMount } from '../perf/PerfMount';
+import { perf } from '@/lib/perf/flags';
 
 let webglOk: boolean | null = null;
 function hasWebGL() {
@@ -93,7 +95,7 @@ function Scene01Live({ lang, enabled, onFallback }: { lang: Lang; enabled: boole
     let idleId: number | undefined;
     const mount = () => setMount2(true);
     // Every link preloads the next scene; constrained links just start later so the Earth keeps the bandwidth first.
-    const timer = window.setTimeout(() => {
+    const timer = perf.off('preload') ? undefined : window.setTimeout(() => {
       if (window.requestIdleCallback) idleId = window.requestIdleCallback(mount, { timeout: 1500 });
       else mount();
     }, slow ? 8000 : 1200);
@@ -145,6 +147,7 @@ function Scene01Live({ lang, enabled, onFallback }: { lang: Lang; enabled: boole
       {holding && <div className="scene-hold" role="status">{lang === 'ar' ? 'جارٍ تجهيز المشهد التالي' : 'Preparing the next scene'}</div>}
     </ScrollController>
     <StudioMount />
+    <PerfMount />
     </>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 import { adaptiveDpr, isPhone } from '@/lib/engine/adaptiveDpr';
 import { readiness } from '@/lib/engine/readiness';
+import { adopt, perf, PERF_BUILD } from '@/lib/perf/flags';
 /** Scene 03 from the Blender v10 work copy (one GLB: horse, man, braided leather lead with snap clip, thobe, shemagh, dunes, strand tail/mane hair; live sand tracks from Scene03SandTracks).
  *  Default heritage scene (owner approved). ?scene03=old falls back to the previous Scene03HorseCanvas.
  *  Camera path = the preview-approved rail (descend from above, orbit horse + man, rein, ring at 100%). The walk loop plays in place. */
@@ -49,9 +50,9 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
   const host = useRef<HTMLDivElement>(null); const label = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = host.current; if (!el) return;
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    const renderer = new THREE.WebGLRenderer({ antialias: perf.on('aa'), powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.domElement.style.cssText = 'width:100%;height:100%;display:block'; el.appendChild(renderer.domElement);
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; adopt(renderer, 'desert'); renderer.domElement.style.cssText = 'width:100%;height:100%;display:block'; el.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
     const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 v;void main(){float h=clamp(v.y,0.,1.);vec3 top=vec3(.12,.30,.62),hz=vec3(.80,.86,.92);vec3 c=mix(hz,top,pow(h,.5));if(v.y<0.)c=hz*.95;gl_FragColor=vec4(c,1.);}' }));
     scene.add(sky); scene.background = new THREE.Color(0xc9d6e0); scene.fog = new THREE.Fog(0xd8d4c4, 60, 320);
@@ -106,7 +107,7 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
       camera.updateMatrixWorld(); gold?.update(p, performance.now() / 1000, camera, renderer.domElement.height);
       atmosphere.update(standalone ? 1 : dive, performance.now() / 1000, label.current, el.clientWidth, el.clientHeight);
       renderer.render(scene, camera);
-      deck?.draw(renderer, standalone ? 0 : diveCloudCover(dive), dive * 5, camera.aspect);
+      if (perf.on('clouds')) deck?.draw(renderer, standalone ? 0 : diveCloudCover(dive), dive * 5, camera.aspect);
     };
     const read = () => Math.min(1, Math.max(0, heritageProgressRef?.current ?? (standalone ? 0 : scene03Progress.ref.current)));
     // Pay the one-off GPU costs while the canvas is still hidden, so the first visible desert frame does not freeze the scroll:
@@ -154,7 +155,7 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
       hiddenFor = 0; if (released) { released = false; resize(); }
       mixer?.update(dt);
       // The walk cycle plays in place; each footfall presses a print that then travels back with the ground in the sand shader. The dunes themselves never move.
-      if (tracks && mixer) { tracks.update(mixer.time); desertWalk.time = mixer.time; } draw(read(), standalone ? 1 : Math.min(1, Math.max(0, diveProgressRef.current ?? 0))); sharp.frame(); }, 21, 'desert-blender');
+      if (tracks && mixer) { tracks.update(mixer.time); desertWalk.time = mixer.time; } draw(read(), standalone ? 1 : Math.min(1, Math.max(0, diveProgressRef.current ?? 0))); sharp.frame(); if (PERF_BUILD) scheduler.markRender('desert'); }, 21, 'desert-blender');
     return () => { dead = true; off(); ro.disconnect(); deck?.dispose(); plants?.dispose(); delete el.dataset.glbReady; if (!standalone) readiness.unmark('desert'); depthProxies.forEach(d => d.dispose()); renderer.dispose(); scene.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach(x => x?.dispose()); }); renderer.domElement.remove(); };
   }, [diveProgressRef, heritageProgressRef, standalone]);
   return <div style={{ position: 'absolute', inset: 0 }} aria-hidden="true">

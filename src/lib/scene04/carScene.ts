@@ -10,6 +10,7 @@ import { createSteam } from './steam';
 import { decodeStageAsync, type Decoded } from './unpack';
 import { STORY } from '@/lib/story/scenes';
 import { createTrails, type TrailPath } from './lightTrails';
+import { adopt, perf } from '@/lib/perf/flags';
 
 const breathe = () => new Promise<void>(r => setTimeout(r, 0));
 /** ARS-111: name any piece of the build that blocked the page for more than 30 ms (a `car:` performance measure, read by the audit harness). */
@@ -56,7 +57,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         steamPts.push(...(d.steam ?? []));
         for (const st of [1, 2, 3]) laterStages.push([st + base, await unzip(`s${st}.bin.gz`)]);
     }
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: perf.on('aa'), powerPreference: 'high-performance' });
     // sharp on high-density screens: ?cardpr=<n> overrides for measurement
     const dprFlag = Number(new URLSearchParams(location.search).get('cardpr')) || 0;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprFlag || (small ? 1.6 : 1.5)));
@@ -64,6 +65,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     renderer.toneMappingExposure = 1.05;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
+    adopt(renderer, 'car');
     const scene = new THREE.Scene();
     const bake = JSON.parse(await (await store.file('bake.json')).text());
     const loader = new THREE.TextureLoader();
@@ -127,7 +129,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     // ARS-076: junction mouths cut out of the boulevard's paving strips and kerbs (three.js world x/z ranges); filled by openJunction() below
     const CUT = { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, CUTS = { value: 0 };
     const CUTOUT = 'for (int i = 0; i < 16; i++) { if (i >= uCuts) break; vec4 r = uCut[i]; if (vP.x > r.x && vP.x < r.y && vP.z > r.z && vP.z < r.w) discard; }';
-    const detail = (m: any, { layers, tone, space = 'position', extra = '' }: any) => {
+    const detail = (m: any, { layers, tone, space = 'position', extra = '', cat = 'building' }: any) => {
+        if (perf.off(`detail.${cat}`)) return;   // Phase 0 switch (diagnostics builds only)
         const bumps = layers.map(([sc, h]: any) => `{ vec3 q = vP*vec3(${sc.map((v: number) => v.toFixed(2)).join(',')}); H += (vnoise(q)-0.5)*${h.toFixed(5)}*aa(q); }`).join('\n');
         m.onBeforeCompile = (sh: any) => {
             sh.uniforms.weaveMap = { value: weave }; sh.uniforms.uCut = CUT; sh.uniforms.uCuts = CUTS;
@@ -206,11 +209,11 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
                 m.metalness = 1.0;
                 m.roughness = 0.07;
                 // silver mirror glass: floor joints, pane-to-pane variation, gold on the faces turned to the low sun
-                detail(m, { layers: [], space: 'world', extra: 'diffuseColor.rgb *= 1.0 - max(0.36*jl(vP.y, 4.0, 0.22), 0.2*jl(vP.x, 1.6, 0.06)); diffuseColor.rgb *= 0.9 + 0.2*h31(floor(vec3(vP.x/1.6, vP.y/4.0, vP.z/1.6))); diffuseColor.rgb *= mix(vec3(1.0), vec3(1.45, 1.02, 0.55), smoothstep(-0.35, 0.85, dot(normalize(vN), vec3(-0.838, 0.0, -0.545))));' });
+                detail(m, { layers: [], space: 'world', cat: 'building', extra: 'diffuseColor.rgb *= 1.0 - max(0.36*jl(vP.y, 4.0, 0.22), 0.2*jl(vP.x, 1.6, 0.06)); diffuseColor.rgb *= 0.9 + 0.2*h31(floor(vec3(vP.x/1.6, vP.y/4.0, vP.z/1.6))); diffuseColor.rgb *= mix(vec3(1.0), vec3(1.45, 1.02, 0.55), smoothstep(-0.35, 0.85, dot(normalize(vN), vec3(-0.838, 0.0, -0.545))));' });
             }
         }
         else if (NAMED[d.name]) {
-            detail(m, { ...NAMED[d.name], space: 'world' });
+            detail(m, { ...NAMED[d.name], space: 'world', cat: 'building' });
         }
         else if (d.kind === 'screen') {
             m.color.setRGB(0.004, 0.005, 0.006);
@@ -227,7 +230,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             m.sheen = 0.25;
             m.sheenRoughness = 0.6;
             m.sheenColor.setRGB(0.5, 0.12, 0.06);
-            detail(m, { layers: [[[420, 420, 420], 0.0005]], tone: [60, 0.1] });
+            detail(m, { layers: [[[420, 420, 420], 0.0005]], tone: [60, 0.1], cat: 'cloth' });
         }
         else if (map) {
             m.map = map;
@@ -241,7 +244,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             m.sheen = 0.25;
             m.sheenRoughness = 0.5;
             m.sheenColor.setRGB(0.5, 0.45, 0.42);
-            detail(m, { layers: [[[9, 9, 4], 0.006], [[500, 500, 500], 0.0006]], extra: `
+            detail(m, { layers: [[[9, 9, 4], 0.006], [[500, 500, 500], 0.0006]], cat: 'cloth', extra: `
         { vec3 w = pow(abs(normalize(vN)), vec3(4.0)); w /= w.x+w.y+w.z; vec3 p = vP*22.0;
           diffuseColor.rgb *= texture2D(weaveMap,p.yz).rgb*w.x + texture2D(weaveMap,p.xz).rgb*w.y + texture2D(weaveMap,p.xy).rgb*w.z; }` });
         }
@@ -251,12 +254,12 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             m.sheen = 0.35;
             m.sheenRoughness = 0.4;
             m.sheenColor.setRGB(0.8, 0.77, 0.7);
-            detail(m, { layers: [[[9, 9, 4], 0.014], [[28, 28, 12], 0.0012], [[650, 650, 650], 0.0006]], tone: [5, 0.14] });
+            detail(m, { layers: [[[9, 9, 4], 0.014], [[28, 28, 12], 0.0012], [[650, 650, 650], 0.0006]], tone: [5, 0.14], cat: 'cloth' });
         }
         else if (!d.e.some((v: number) => v > 0) && d.a >= 0.99) {
             const g = GROUND.find(([re]) => re.test(d.name));
             if (g)
-                detail(m, { ...g[1], space: 'world' });
+                detail(m, { ...g[1], space: 'world', cat: 'road' });
         }
         if (d.a < 0.99) {
             m.transparent = true;
@@ -844,7 +847,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     let trailsLive = false, steamLive = false;
     // steam of the wash scene (ARS-109): drawn from the exported nozzle points, on/off from their vis tracks
     const steam = steamPts.length ? createSteam(steamPts.map(e => ({ ...e, vis: data.vis[e.name] ?? [] }))) : null;
-    if (steam) world.add(steam.group);
+    if (steam) { steam.group.userData.perf = 'steam'; world.add(steam.group); }
     const makeTrails = () => {
         const park = markers.get('CAR PARK');
         if (trails || !park || arcs.size < 4 || markers.size < 5) return;
@@ -856,7 +859,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             const arc = arcs.get(name);
             if (arc) paths.push({ id: 'arc ' + name, kind: 'arc', from: lo, to: end, apex: arc.box.max.z - 1, vis: arc.vis });
         }
-        trails = createTrails(paths);
+        trails = createTrails(paths); trails.group.userData.perf = 'trails';
         world.add(trails.group);
         // ARS-112: created inside a film frame, so their shaders would compile in that frame (~90 ms on a phone); compile them in parallel
         // and keep them out of the picture until then (render() hides them while `lateReady` is false)
@@ -939,7 +942,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         timings.fullMs = Math.round(performance.now() - t0);
         stagesDone = true;   // ARS-111: until now the warm-up must keep going (it used to stop for good if it caught up before stage 2 arrived)
         await breathe();
-        if (materials.some((m: any) => mirrorNames.test(m.name))) {
+        if (perf.on('reflect') && materials.some((m: any) => mirrorNames.test(m.name))) {
             // ARS-111: the capture used to stall the page 0.35 s (desktop) because it was the first draw in a cube render target: every
             // material compiled again (a render target has no tone mapping, so the programs differ) and the whole city uploaded in one task.
             // Now it waits until the warm-up has uploaded the city, and the render-target programs are compiled in parallel first.

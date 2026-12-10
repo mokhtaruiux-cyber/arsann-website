@@ -4,6 +4,7 @@ import { readiness } from '@/lib/engine/readiness';
 import { registry } from '@/lib/engine/registry';
 import { scheduler } from '@/lib/engine/scheduler';
 import { adaptiveDpr } from '@/lib/engine/adaptiveDpr';
+import { perf } from '@/lib/perf/flags';
 import { scene02Progress, scene03Progress, scene04Progress, storyProgress } from '@/lib/scene01/progress';
 import type { CarScene } from '@/lib/scene04/carScene';
 import { CAR_STILLS, carFiles, prefetchCar } from '@/lib/scene04/carFiles';
@@ -136,7 +137,7 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
     // ARS-103: nothing of the car film (12 MB download, gunzip + JSON parse + geometry build, GPU warm-up) may run while the Earth is on screen:
     // it caused the Earth's stutter (0.2-5 s main-thread tasks, audit 2026-12-08). Download once the desert dive starts, build during the horse walk;
     // the scroll gate still holds at the end of the walk (split3) until the car can draw.
-    const background = () => { if (scene02Progress.ref.current > 0) void prefetchCar(); };
+    const background = () => { if (perf.on('preload') && scene02Progress.ref.current > 0) void prefetchCar(); };
     const early = () => { background(); if (scene02Progress.ref.current > 0.6 || scene03Progress.ref.current > 0) void load(); };
     const onP4 = (p: number) => { q = p; dirty = true; if (p > 0) { void load(); void standIn(); } show(); };
     const offReady = readiness.subscribe(early);

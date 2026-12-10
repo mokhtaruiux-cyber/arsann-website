@@ -8,7 +8,8 @@ label=$1; dest=${2:-${TMPDIR:-/tmp}/arsann-builds}
 cd "$(dirname "$0")/../.."
 rm -rf out
 # STUDIO=1 compiles ARSANN Studio in (development inspector; never for benchmarks or production)
-EXPORT=1 NEXT_PUBLIC_BASE_PATH=/arsann-website NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_STUDIO=${STUDIO:-} npx next build > /dev/null
+# PERF=1 compiles the Phase 0 diagnostics panel and switches in (ARS-119; open with ?hud=1; never for production)
+EXPORT=1 NEXT_PUBLIC_BASE_PATH=/arsann-website NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_STUDIO=${STUDIO:-} NEXT_PUBLIC_PERF=${PERF:-} npx next build > /dev/null
 node scripts/prefix-css-urls.mjs out /arsann-website
 NEXT_PUBLIC_BASE_PATH=/arsann-website node scripts/write-build-info.mjs out
 mkdir -p "$dest"; rm -rf "$dest/$label"; mv out "$dest/$label"
