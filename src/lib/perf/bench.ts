@@ -77,6 +77,17 @@ export async function measure(cp: Checkpoint, { settleMs = 1500, measureMs = 400
   return { id: cp.id, label: cp.label, scene: cp.scene, renderer: cp.renderer, handoff: !!cp.handoff, P: +P0.toFixed(5), ready, waitMs, ...stats(a, b, ta, tb), heapMB: mem?.heapMB ?? null, gpuEstMB: mem?.gpuEstMB ?? null };
 }
 
+/** Visit every checkpoint once (jump, wait until its renderer draws) so that loading, shader compiles and GPU warm-ups are over before a
+ *  measurement: the switch matrix compares steady states. Load stalls are measured on their own (cold checkpoints, scroll passes). */
+export async function prime(ids: string[] = QUICK) {
+  const list = CHECKPOINTS.filter(c => ids.includes(c.id)); const t0 = performance.now();
+  for (let i = 0; i < list.length && !abort; i++) {
+    const P0 = storyP(list[i]); if (P0 === null) continue; say(`warming ${i + 1}/${list.length}: ${list[i].label}`);
+    drive(() => ({ P: P0, via: 'jump' })); await until(() => abort || rendererReady(list[i].renderer), 90_000); await sleep(600);
+  }
+  stopDrive(); await sleep(1500); return Math.round(performance.now() - t0);
+}
+
 export async function checkpoints(ids: string[] = QUICK, opts?: Parameters<typeof measure>[1]) {
   status.running = true; abort = false; const out = [];
   const list = CHECKPOINTS.filter(c => ids.includes(c.id));
@@ -135,7 +146,7 @@ export const MATRIX: Record<string, string[]> = {
   full: ['', 'res=0.5', 'res=0.75', 'dpr=1', 'noshadows', 'shadowsize=512', 'noaa', 'nodetail', 'nodetail.road', 'nodetail.building', 'nopost', 'noclouds', 'nosteam,notrails', 'nofog,noatmo', 'noreflect', 'noenv', 'inactive=skip', 'cull=all', ''],
 };
 const MATRIX_KEY = 'arsann-perf-matrix';
-type MatrixState = { kind: string; configs: string[]; i: number; cps: string[]; startedAt: string; results: { config: string; at: string; checkpoints: unknown[]; snapshot: unknown }[] };
+type MatrixState = { kind: string; configs: string[]; i: number; cps: string[]; startedAt: string; results: { config: string; at: string; primeMs: number; checkpoints: unknown[]; snapshot: unknown }[] };
 const readMatrix = (): MatrixState | null => { try { return JSON.parse(sessionStorage.getItem(MATRIX_KEY) ?? 'null'); } catch { return null; } };
 const urlFor = (cfg: string) => { const q = new URLSearchParams(location.search); q.set('hud', '1'); q.set('bench', 'matrix'); if (cfg) q.set('perf', cfg); else q.delete('perf'); return `${location.pathname}?${q}`; };
 
@@ -150,8 +161,9 @@ export async function resumeMatrix(): Promise<unknown | null> {
   status.running = true; abort = false;
   say(`matrix ${st.kind} ${st.i + 1}/${st.configs.length}: ${st.configs[st.i] || 'baseline'} — loading`);
   await until(() => abort || earthReady(), 120_000); await sleep(2500); if (abort) return null;
+  const primeMs = await prime(st.cps); if (abort) return null;
   const run = await checkpoints(st.cps);
-  st.results.push({ config: st.configs[st.i] || 'baseline', at: new Date().toISOString(), checkpoints: run.results, snapshot: snapshot() });
+  st.results.push({ config: st.configs[st.i] || 'baseline', at: new Date().toISOString(), primeMs, checkpoints: run.results, snapshot: snapshot() });
   st.i++;
   if (st.i < st.configs.length) { sessionStorage.setItem(MATRIX_KEY, JSON.stringify(st)); say(`matrix: next ${st.configs[st.i] || 'baseline'}`); await sleep(500); location.href = urlFor(st.configs[st.i]); return null; }
   sessionStorage.removeItem(MATRIX_KEY); status.running = false; say('matrix done');
@@ -198,4 +210,4 @@ export async function copy(text = summaryText()) {
   let ok = false; try { ok = document.execCommand('copy'); } catch { /* ignore */ } t.remove(); return ok;
 }
 
-export const bench = { CHECKPOINTS, QUICK, MATRIX, storyP, nearestCheckpoint, measure, checkpoints, pass, soak, startMatrix, resumeMatrix, stop, status, results, report, upload, download, copy, summaryText };
+export const bench = { CHECKPOINTS, QUICK, MATRIX, storyP, nearestCheckpoint, measure, prime, checkpoints, pass, soak, startMatrix, resumeMatrix, stop, status, results, report, upload, download, copy, summaryText };

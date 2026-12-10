@@ -198,7 +198,7 @@ export function installCollector() {
   scheduler.add('post', post, 10_000, 'perf-collector');
   readiness.subscribe(() => { for (const id of ['dive', 'desert', 'car'] as SceneId[]) if (readiness.has(id) && !marks[id]) marks[id] = Math.round(performance.now()); });
   try { const po = new PerformanceObserver(l => { for (const e of l.getEntries()) { const x = e as PerformanceEntry & { blockingDuration?: number; scripts?: { sourceURL?: string; invoker?: string; duration: number }[] };
-      loafs.push({ start: Math.round(e.startTime), dur: Math.round(e.duration), block: Math.round(x.blockingDuration ?? Math.max(0, e.duration - 50)), scripts: (x.scripts ?? []).sort((a, b) => b.duration - a.duration).slice(0, 2).map(s => `${Math.round(s.duration)}ms ${(s.invoker ?? '').slice(0, 60)} ${(s.sourceURL ?? '').split('/').pop()}`) });
+      loafs.push({ start: Math.round(e.startTime), dur: Math.round(e.duration), block: Math.round(x.blockingDuration ?? Math.max(0, e.duration - 50)), scripts: [...(x.scripts ?? [])].sort((a, b) => b.duration - a.duration).slice(0, 2).map(s => `${Math.round(s.duration)}ms ${(s.invoker ?? '').slice(0, 60)} ${(s.sourceURL ?? '').split('/').pop()}`) });
       if (loafs.length > 500) loafs.shift(); } });
     if (PerformanceObserver.supportedEntryTypes?.includes('long-animation-frame')) { po.observe({ type: 'long-animation-frame', buffered: true }); loafKind = 'long-animation-frame'; }
     else if (PerformanceObserver.supportedEntryTypes?.includes('longtask')) { po.observe({ type: 'longtask', buffered: true }); loafKind = 'longtask'; } } catch { /* unavailable */ }
