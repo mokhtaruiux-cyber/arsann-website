@@ -13,7 +13,7 @@ Related documents: `ARCHITECTURE.md` (inventory), `PHONE_BENCHMARK_STEPS.md` (pr
 ## 1. Summary
 
 1. **The Mac holds 60 fps everywhere except the desert → car hand-off** (47 fps; both renderers draw at once).
-2. **The vivo V23e runs the car scenes (4–8) at 4–13 fps.** The desert runs at 27–33 fps; the Earth at a 17 ms typical frame, interrupted by stalls.
+2. **The vivo V23e runs the car scenes (4–8) at 4–13 fps.** The desert runs at 27–34 fps. The Earth runs at a steady 60 fps when nothing loads in the background; it stutters only while the next scenes prepare.
 3. **The car scenes on the vivo have three costs that add up:**
    - **Pixels** (measured, relative): about 53–60 % of the frame. MSAA alone is about 49–56 %.
    - **Main-thread draw submission** (measured): about 25–35 ms per frame for 540–870 draw calls.
@@ -118,19 +118,28 @@ Mac phone-size view, quick matrix: every view takes 1–15 ms of GPU time, so re
 
 The page already lowers its own resolution on phones (`adaptiveDpr`). For the car scenes that drop happened, and frame times were still 64–120 ms.
 
+**Warm restart (Run 5, same views):**
+- **Earth, cities: 60 fps** (typical frame 16.7 ms, worst 20 ms), with no hidden draws and no shader links in the window. The 34 fps above was background preparation of the desert, not the Earth itself.
+- **Desert:** landing 34 fps, horse 32 fps.
+- **Car scenes: 6.5–11 fps**, as before. The overview's worst frame is 952 ms, with 39 shader links (mirror).
+
 ### 4.2 Loading and stalls (measured)
 
-| | Chrome, cold | Chrome, warm | Brave, cold |
-|---|---|---|---|
-| Globe on screen | 3.3 s | 3.7 s | 4.2 s |
-| Desert ready | 22.9 s | 11.8 s | 17.7 s |
-| Car ready | 44.7 s | 38.7 s | 45.4 s |
-| Car geometry build (main thread) | 10.3 s | 8.0 s | 5.4 s |
-| Blocking shader waits, total | 9.9 s | 7.8 s | 15.0 s |
-| Longest single shader wait | 2.7 s | 2.9 s | 0.6 s |
-| First mirror capture | 2.9 s | 3.1 s | 5.5 s |
+| | Chrome, cold | Chrome, warm | Chrome, warm restart (Run 5) | Brave, cold |
+|---|---|---|---|---|
+| Globe on screen | 3.3 s | 3.7 s | 3.0 s | 4.2 s |
+| Desert ready | 22.9 s | 11.8 s | 18.3 s | 17.7 s |
+| Car ready | 44.7 s | 38.7 s | 49.2 s | 45.4 s |
+| Car geometry build (main thread) | 10.3 s | 8.0 s | 6.2 s | 5.4 s |
+| Blocking shader waits, total | 9.9 s | 7.8 s | **4.5 s** | 15.0 s |
+| Longest single shader wait | 2.7 s | 2.9 s | 0.7 s | 0.6 s |
+| First mirror capture | 2.9 s | 3.1 s | **0.9 s** | 5.5 s |
 
 - **How to read "ready" times:** they are measured from page open while the checkpoint run jumps through the story. A reader who scrolls normally reaches these scenes later, so more of the loading is hidden.
+- **Warm restart (Run 5; tab closed and reopened, files from the HTTP cache):**
+  - shader waits fall to 4.5 s and the first mirror capture to 0.9 s;
+  - the geometry build is still 6.2 s;
+  - inferred: Chrome's on-disk shader cache serves part of the compiles on a repeat visit. A first-time visitor never benefits.
 - **The 3.2-second freeze in the car overview** (§4.1) is the first mirror capture compiling its shaders. Their timestamps coincide.
 - **Background shader compiling** (`KHR_parallel_shader_compile`): not available in either browser on this phone.
 - **GPU timer queries:** not available.
@@ -200,7 +209,6 @@ Raw file: `perf-results/device-runs/2026-12-10T16-42-40-150Z_ANGLE-ARM-Mali-G57-
 ### 4.6 Still to run on the vivo
 
 Pending until the owner runs them (steps in `PHONE_BENCHMARK_STEPS.md`):
-- warm restart;
 - Arabic checkpoints.
 
 ## 5. Visual baseline
