@@ -1173,6 +1173,7 @@ Detail: `docs/audit/2026-11-29-engine/golden/README.md`.
 
 ## 26. Changelog
 
+- **2026-12-10 (Phase 1, ARS-120, branch `perf/2026-12-10-phase1`, local):** stall, hidden-rendering, hand-off and worker-build fixes plus a precomputed-visibility proof of concept (off). Each change is its own commit with an address-bar switch. Measured on the Mac; vivo runs pending. Persistent parking world investigated: already one level. Outcome in §30.2. Asset integrity 2376/2376 unchanged (M0–M2).
 - **2026-12-10 (Phase 0, ARS-119, branch `perf/2026-12-10-phase0`, local):** diagnostics panel, isolation switches and LAN phone workflow (inert in normal builds); measured on the M2 Pro and the vivo V23e. Report: `docs/audit/2026-12-10-phase0/PHASE0_REPORT.md`; outcome in §30.1. Blender files verified unchanged by Phase 0 (68 hashed; §30.1).
 - **2026-12-05 (text sync, local):** every message checked against its shot in the browser (ARS-064). Earth and landing already matched (city labels with 'Across the Kingdom.', arcs with 'Every place, connected.', MADINAH with 'A journey begins.'). Horse: 'From horses to intelligent mobility.' now holds through the horse-head close-up (Figma 28:82) instead of leaving just before it; 'From movement to mobility intelligence.' starts after the camera turn. Car: '2026 — The same road.' rides the drive only, steps aside for the city overview, gold trails and garage gate (it never faded before), and returns as the car pulls into its bay with 'ARSANN — Saudi Arabia.' (Figma 28:134 pairing). Open defect: around 70–73 % of the horse scene the camera passes through the man's shemagh (camera path, needs owner OK).
 - **2026-12-05 (owner review, published):** Earth stutter traced in the browser to the full-screen CSS sun glow (`.s01-sun`, `mix-blend-mode: screen`): the browser blended the whole canvas once more every frame (88 → 104 fps warm at 1512×982 with it hidden). The glow now runs in the Earth's final pass with the same gradient and screen formula (ARS-056). Shorter story without retiming any scene (ARS-057): Earth 700 → 560vh with its end clouds at half the distance, landing 260 → 150vh (clouds break fast, MADINAH and its gold lines keep most of it, short descent into the horse scene, so it reads as one desert), horse 450 → 400vh, Lenis wheel multiplier 0.9 → 1 (its default); total 2110 → 1810vh. Sparse dry desert shrubs on the dune patch, three.js only, no Blender change (ARS-058). Letter-by-letter colour sweep on the scene headlines, word by word in Arabic (ARS-059). ARSANN mark favicon (ARS-060). Services plan §27. Same day, owner follow-ups: brand fonts and the poster were requested without the Pages base path and fell back to system faces (ARS-061); Arabic copy moved to the left safe zone, right-aligned (ARS-062); animated mouse scroll cue (ARS-063).
@@ -1357,3 +1358,27 @@ The Earth reaches a steady 60 fps on the vivo when nothing loads in the backgrou
 - **6 Dec city gate:** 14 of 14 unchanged.
 - **Two older differences:** `car_work` (6 Dec) and `Kingdom_Centre` (30 Nov) both predate this phase and were already recorded.
 - **Checksums:** `docs/audit/2026-12-10-phase0/blender_checksums_after_phase0.sha256`.
+
+### 30.2 Phase 1 outcome (2026-12-10, Mac measured; vivo pending)
+
+Report: `docs/audit/2026-12-10-phase1/PHASE1_REPORT.md`. Architecture map: `ARCHITECTURE_MAP.md`. Rollback: `ROLLBACK.md`. Branch `perf/2026-12-10-phase1`, local, not merged.
+
+Every change has a switch that works in any build: `?p1=off` turns all of them off, `?p1=-name` one of them.
+
+| # | Change | Switch | Mac result |
+|---|---|---|---|
+| 1 | Shader programs compiled one per task, flushed, on GPUs without background compiling | `serialcompile` | emulated: longest wait 91–115 → 67–73 ms, total waits +0.25 s; inactive on the real Mac path |
+| 2 | No car warm-up, build or mirror capture while the Earth is on screen | `earthgate` | at the Earth: 0 car frames and 0 links (was 55 and 37); worst frame 37.5 → 20.3 ms |
+| 3 | Desert holds its last frame during the car cross-fade | `handoff` | hand-off 47 → 60 fps, p95 ≈23 → 17.5 ms; idle motion pauses under the fade (owner check) |
+| 4 | Car merged batches built in the decode worker | `workerbuild` | byte-identical; main-thread placing 393 → 28 ms; first car view 1.49 → 1.09 s |
+| 5 | Precomputed visibility along the car film (proof of concept) | `pvs`, **off** | car views pixel-identical AR/EN; draw calls −23…−79 %, triangles −16…−62 %; derived table 41 KB gzipped, outside `public/` |
+
+**Persistent parking world:**
+- Scenes 04–08 are already one persistent level: one renderer, scene graph and camera; shared materials and programs; 0 links at chapter changes; 0 duplicated geometry.
+- No new container is proposed. The remaining waste is hidden geometry: 27–71 % of the drawn triangles per view. Item 5 targets that.
+
+**Integrity:** 2376 asset files (Blender, GLB/KTX2, `public/`, media) unchanged at M0, M1 and M2.
+
+**Next:**
+1. The vivo runs in `PHONE_STEPS_PHASE1.md`; they decide items 1 and 5.
+2. Owner decisions, report §7: the hand-off idle pause, item 1's default, the PVS derived file.

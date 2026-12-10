@@ -132,11 +132,11 @@ Keep the persistent level as it is. Add only what the evidence supports, each be
 
 | # | Change | Technique | Status |
 |---|---|---|---|
-| 1 | One shader program per task on devices without background compiling (car `show()`, stand-ins, mirrors, trails, fleet, desert prewarm, shadow-depth proxies) | progressive initialisation | implemented, measuring |
-| 2 | Car GPU warm-up and finishing paused while the Earth is on screen | selective activation | implemented |
-| 3 | Desert keeps its last frame during the 8 % car cross-fade | selective activation | implemented |
-| 4 | Batch building in the decode worker | off-main-thread preparation | pending measurement (build already sliced to ≤ 6 ms; Phase 0 saw only 1–3 pieces > 30 ms) |
-| 5 | Precomputed visibility (PVS) along the fixed film path, proof of concept behind `?p1=+pvs` | precomputed visibility along fixed camera paths, spatial visibility management | to build and measure |
+| 1 | One shader program per task on devices without background compiling (car `show()`, stand-ins, mirrors, trails, fleet, desert prewarm, shadow-depth proxies) | progressive initialisation | committed `7f78f05`; Mac: longest wait 91–115 → 67–73 ms, total waits a little higher; vivo decides (report §3.1) |
+| 2 | Car GPU warm-up and finishing paused while the Earth is on screen | selective activation | committed `d349ad2`; Mac: 0 car frames and 0 links at the Earth (was 55 and 37) |
+| 3 | Desert keeps its last frame during the 8 % car cross-fade | selective activation | committed `b5afcec`; Mac: hand-off 47 → 60 fps |
+| 4 | Batch building in the decode worker | off-main-thread preparation | committed `196f731`; byte-identical (digest); Mac main-thread placing 393 → 28 ms, first car view 1.49 → 1.09 s |
+| 5 | Precomputed visibility (PVS) along the fixed film path, proof of concept behind `?p1=+pvs` | precomputed visibility along fixed camera paths, spatial visibility management | committed `7d2e4dd`, off; Mac: car views pixel-identical (AR/EN), draw calls −23…−79 %, triangles −16…−62 %; vivo run D decides (report §4.1) |
 
 Not recommended now, with reasons:
 
@@ -164,7 +164,7 @@ Rules for future chapters (09–11):
 - keep each chapter's geometry data under the scene05 or scene08 size (≤ 150 KB compressed) unless the owner approves more;
 - add no per-chapter mirror capture or environment map.
 
-A PVS table adds about 320 bytes per film frame (one bit per object), so under 0.5 MB for the whole film before compression.
+A PVS table adds about 320 bytes per film frame (one bit per object), so under 0.5 MB for the whole film before compression. Measured: the run-length table for the whole film is 152 KB as JSON, 41 KB gzipped.
 
 ## 6. Proof-of-concept plan (item 5)
 

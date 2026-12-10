@@ -31,7 +31,7 @@ Phase 1 commits are atomic, one change each, on `perf/2026-12-10-phase1` (branch
 |---|---|---|
 | `d203b65` | asset integrity baseline + verification script (no runtime change) | keep |
 | `424f0c8` | car-world visibility audit (diagnostics builds only) | `git revert 424f0c8` |
-| `7f78f05` | item 1: one shader program per task where the GPU cannot compile in the background; the `?p1=` switches; `?perf=noparallelext` | `git revert 7f78f05` (revert items 2 and 4 first: they use its switches) |
+| `7f78f05` | item 1: one shader program per task where the GPU cannot compile in the background; the `?p1=` switches; `?perf=noparallelext` | `git revert 7f78f05` (items 2–5 read their switches from the file it adds: revert them first) |
 | `d349ad2` | item 2: no car GPU work while the Earth is on screen | `git revert d349ad2` |
 | `b5afcec` | item 3: the desert keeps its last frame during the car cross-fade | `git revert b5afcec` |
 | `196f731` | item 4: the car's merged batches built in the decode worker | `git revert 196f731` |
