@@ -9,6 +9,7 @@ import { scene02Progress, scene03Progress, scene04Progress, storyProgress } from
 import type { CarScene } from '@/lib/scene04/carScene';
 import { CAR_STILLS, carFiles, prefetchCar } from '@/lib/scene04/carFiles';
 import type { Lang } from '@/content/scene01';
+import { handoff } from '@/lib/engine/handoff';
 import { feature } from '@/lib/engine/features';
 
 /** Overview labels, drawn as page text over the 3D city (same look as the Earth's city labels). Arabic wording awaits owner review. */
@@ -74,6 +75,7 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
     // composites one canvas instead of three, and a car frame that is ever missing shows nothing instead of the horse scene underneath.
     const root = document.documentElement;
     const show = () => { vis = ss(0, HANDOFF, q); const on = (car || still.src) && vis > 0; el.style.opacity = String(on ? vis : 0); el.style.visibility = on ? 'visible' : 'hidden';
+      handoff.carFading = !!car && vis > 0;   // ARS-120: the desert keeps its last frame while the live car fades in over it
       const cover = on && vis >= 1 && (!!car || (still.style.display === 'block' && still.complete));
       if (cover !== ('carCover' in root.dataset)) { if (cover) root.dataset.carCover = ''; else delete root.dataset.carCover; } };
     /** car film 0 … frames-1; Scene 05 continues from the car's last frame through the frames appended after it */
@@ -147,7 +149,7 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
     const offReady = readiness.subscribe(early);
     const offLater = ['paid', 'hardware', 'ticketless', 'ev', 'valet', 'onstreet', 'wash'].map(id => storyProgress(id).subscribe(() => { dirty = true; })); const offPaid = () => offLater.forEach(o => o());
     const off1 = scene04Progress.subscribe(onP4), off2 = scene02Progress.subscribe(early), off3 = scene03Progress.subscribe(early); onP4(q); early();
-    return () => { abort.abort(); delete root.dataset.carCover; offReady(); readiness.unmark('car'); offRegistry(); offFrame(); offPaid(); off1(); off2(); off3(); ro.disconnect(); canvas.removeEventListener('webglcontextlost', lost); (car ?? built)?.dispose(); canvas.remove(); still.remove(); stills.forEach(u => URL.revokeObjectURL(u)); };
+    return () => { abort.abort(); handoff.carFading = false; delete root.dataset.carCover; offReady(); readiness.unmark('car'); offRegistry(); offFrame(); offPaid(); off1(); off2(); off3(); ro.disconnect(); canvas.removeEventListener('webglcontextlost', lost); (car ?? built)?.dispose(); canvas.remove(); still.remove(); stills.forEach(u => URL.revokeObjectURL(u)); };
   }, [onError]);
   return (
     <div ref={box} className="s04-car" aria-hidden="true" style={{ opacity: 0, visibility: 'hidden' }}>
