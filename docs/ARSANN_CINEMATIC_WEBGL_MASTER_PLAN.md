@@ -1318,7 +1318,7 @@ Report: `docs/audit/2026-12-10-phase0/PHASE0_REPORT.md`. Architecture inventory:
 | Held at a view | 34 fps | 33 fps | 27 fps | 4–13 fps | — |
 | Real scrolling | 47 fps | 18 fps | 26 fps | 10–13 fps | 18 fps |
 
-The vivo held a steady 11 fps for 5 minutes on the city overview, with no heat slowdown. The §30 estimate of 6–16 fps for the car was right.
+The Earth reaches a steady 60 fps on the vivo when nothing loads in the background (warm restart); its 34 fps came from preparing the next scenes. The vivo held a steady 11 fps for 5 minutes on the city overview, with no heat slowdown. The §30 estimate of 6–16 fps for the car was right.
 
 **Why (vivo):**
 - **Car scenes:**
@@ -1328,7 +1328,7 @@ The vivo held a steady 11 fps for 5 minutes on the city overview, with no heat s
   - mirror captures −23…−37 % in mirror views; shadows −13…−26 %.
 - **Desert:** fill-bound; at a very low resolution it reaches 60 fps.
 - **Stalls:**
-  - shader compiles: 7.8–15 s of blocking waits per visit; this phone has no background compiling;
+  - shader compiles: 7.8–15 s of blocking waits on a first visit, 4.5 s on a repeat visit; this phone has no background compiling;
   - the first mirror capture: 2.9–5.5 s;
   - hidden warm-ups of the next scene;
   - the desert → car hand-off drawing both renderers (7 fps, worst frame 1.08 s).
@@ -1343,7 +1343,7 @@ The vivo held a steady 11 fps for 5 minutes on the city overview, with no heat s
 
    Lite mode and renderer consolidation stay deferred.
 3. **No USB step:** the vivo ran over the LAN with the panel (`?hud=1`). D6 (USB debugging) is no longer needed.
-4. **Not measured yet:** an iPhone and a mid-range Android (planned in §30 Phase 0). The vivo warm restart and Arabic checkpoints are still pending.
+4. **Not measured yet:** an iPhone and a mid-range Android (planned in §30 Phase 0). Arabic checkpoints on the vivo are still pending (optional).
 
 **Owner decisions:** report §9.
 - MSAA on weak GPUs;
