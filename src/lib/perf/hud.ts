@@ -21,18 +21,22 @@ export function mountHud() {
   const $ = (k: string) => root.querySelector(`[data-${k}]`) as HTMLElement;
   let open = true; const body = $('body'); const out = $('out');
   const show = (t: string) => { out.textContent = t; };
-  const run = async (f: () => Promise<unknown>) => { if (bench.status.running) return; setOpen(false); try { const r = await f(); bench.results.push(r); show(bench.summaryText({ results: [r] })); await autoSend(); } catch (e) { show(String(e)); } setOpen(true); };
-  const autoSend = async () => { try { const r = await bench.upload(); show(out.textContent + `\n→ saved on the Mac: ${r.file}`); } catch { show(out.textContent + '\n(not sent: no LAN upload here — use Copy or Download)'); } };
+  // every run saves into one file on the Mac after each step and again at the end (or on an error), so a run cut short still arrives
+  const run = async (kind: string, f: () => Promise<unknown>) => { if (bench.status.running) return; setOpen(false); bench.beginLive(kind);
+    try { const r = await f(); bench.results.push(r); show(bench.summaryText({ results: [r] })); } catch (e) { bench.logError(e); bench.status.running = false; show('error: ' + String(e)); }
+    await autoSend(bench.live.id); setOpen(true); };
+  const autoSend = async (id?: string) => { try { const r = await bench.upload(bench.report(), id); show(out.textContent + `\n→ saved on the Mac: ${r.file}`); } catch { show(out.textContent + '\n(not sent: no LAN upload here — use Copy or Download)'); } };
+  addEventListener('error', e => bench.logError(e.error ?? e.message)); addEventListener('unhandledrejection', e => bench.logError(e.reason));
   const setOpen = (v: boolean) => { open = v; body.style.display = v ? '' : 'none'; ($('h').querySelector('[data-act=toggle]') as HTMLElement).textContent = v ? '–' : '+'; };
   root.addEventListener('click', e => {
     const a = (e.target as HTMLElement).closest('button')?.getAttribute('data-act'); if (!a) return; e.stopPropagation();
     if (a === 'toggle') setOpen(!open);
-    else if (a === 'cp') void run(() => bench.checkpoints());
-    else if (a === 'cpall') void run(() => bench.checkpoints(bench.CHECKPOINTS.map(c => c.id)));
-    else if (a === 'pn') void run(() => bench.pass('normal'));
-    else if (a === 'pf') void run(() => bench.pass('fast'));
-    else if (a === 'pr') void run(() => bench.pass('reverse'));
-    else if (a === 'soak') void run(() => bench.soak(5));
+    else if (a === 'cp') void run('cp', () => bench.checkpoints());
+    else if (a === 'cpall') void run('cpall', () => bench.checkpoints(bench.CHECKPOINTS.map(c => c.id)));
+    else if (a === 'pn') void run('pass-normal', () => bench.pass('normal'));
+    else if (a === 'pf') void run('pass-fast', () => bench.pass('fast'));
+    else if (a === 'pr') void run('pass-reverse', () => bench.pass('reverse'));
+    else if (a === 'soak') void run('soak', () => bench.soak(5));
     else if (a === 'mq') bench.startMatrix('quick');
     else if (a === 'mf') bench.startMatrix('full');
     else if (a === 'stop') bench.stop();

@@ -14,7 +14,8 @@ function upload(req, res, url) {
     try {
       const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));   // must be JSON; nothing else is written
       const name = (url.searchParams.get('name') ?? 'device').replace(/[^a-z0-9-]+/gi, '-').slice(0, 40);
-      const file = `${new Date().toISOString().replace(/[:.]/g, '-')}_${name}.json`;
+      const id = url.searchParams.get('id') ?? '';   // a run that saves as it goes overwrites its own file
+      const file = /^[a-z0-9-_]{6,90}$/i.test(id) ? `${id}.json` : `${new Date().toISOString().replace(/[:.]/g, '-')}_${name}.json`;
       fs.mkdirSync(UPLOAD, { recursive: true }); fs.writeFileSync(path.join(UPLOAD, file), JSON.stringify(body, null, 1));
       console.log(`perf result saved: ${path.join(UPLOAD, file)}`);
       res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ file }));
