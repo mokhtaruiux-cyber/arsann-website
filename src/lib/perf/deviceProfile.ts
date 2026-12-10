@@ -1,7 +1,8 @@
-import { PROFILE_KEY, setProfileTier, type Tier } from '@/lib/perf/quality';
+import { PROFILE_KEY, setProfileTier, type Mode } from '@/lib/perf/quality';
 import { PERF_BUILD } from '@/lib/perf/flags';
 
-/** ARS-121 Phase 2: device profile for ?quality=auto (plan report §3.1).
+/** ARS-121 Phase 2: device profile for ?quality=auto, the default (plan report §3.1). Phones and tablets only: desktops keep today's rules
+ *  and never run it (lib/perf/quality.ts).
  *
  *  - Signals: the GPU renderer string, MAX_TEXTURE_SIZE, MAX_SAMPLES, cores, device memory, screen size × DPR, display refresh rate.
  *  - Benchmark (~0.3–1 s, offscreen, its own tiny WebGL2 context, released after): a full-screen shader shaped like ours (value noise,
@@ -13,20 +14,17 @@ import { PERF_BUILD } from '@/lib/perf/flags';
  *  Nothing is sent anywhere. */
 export type DeviceProfile = {
   key: string; renderer: string; maxTex: number; maxSamples: number; cores: number | null; memoryGB: number | null; screen: string; dpr: number;
-  coarse: boolean; refreshHz: number | null; score: number | null; passes: number; benchMs: number; tier: Tier; at: string;
+  coarse: boolean; refreshHz: number | null; score: number | null; passes: number; benchMs: number; tier: Mode; at: string;
 };
 
-/** Thresholds on the benchmark score (ms per megapixel per pass). Measured: Mac M2 Pro 0.15–0.17, vivo V23e 20–22 (Phase 2 report §4).
- *  Ultra keeps a 3× margin over the Mac so a busy desktop is not demoted; High and Medium are provisional until an iPhone and a
- *  mid-range Android are measured. */
-export const TIER_LIMITS = { ultra: 0.5, high: 1.2, medium: 3.5 };
+/** Policy on the benchmark score (ms per megapixel per pass; lower is faster). Measured: Mac M2 Pro 0.15–0.18, vivo V23e 20–22 (Phase 2
+ *  report §4). A phone or tablet keeps today's rules unless it is measurably weak: Medium from 6 (3× faster than the vivo still keeps today's
+ *  look), Low from 60 (3× slower than the vivo). Both limits are provisional until an iPhone and a mid-range Android are measured. */
+export const AUTO_LIMITS = { medium: 6, low: 60 };
 
-export function pickTier(p: Pick<DeviceProfile, 'score' | 'coarse' | 'renderer' | 'maxTex'>): Tier {
-  if (p.maxTex < 8192 && p.score === null) return 'low';
-  const s = p.score ?? (p.coarse ? 5 : 0.2);   // no benchmark (WebGL2 or fences missing): coarse devices Low, others Ultra
-  let t: Tier = s <= TIER_LIMITS.ultra ? 'ultra' : s <= TIER_LIMITS.high ? 'high' : s <= TIER_LIMITS.medium ? 'medium' : 'low';
-  if (p.coarse && t === 'ultra') t = 'high';   // phones and tablets never take the desktop preset (today's phone values are High)
-  return t;
+export function pickTier(p: Pick<DeviceProfile, 'score' | 'coarse' | 'renderer' | 'maxTex'>): Mode {
+  if (!p.coarse || p.score === null) return 'legacy';   // desktops, and devices the benchmark cannot time: today's rules
+  return p.score >= AUTO_LIMITS.low ? 'low' : p.score >= AUTO_LIMITS.medium ? 'medium' : 'legacy';
 }
 
 const VS = '#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}';
@@ -95,7 +93,7 @@ export function profileDevice(fresh = false): Promise<DeviceProfile> {
     const [b, refreshHz] = await Promise.all([benchmark(), measureRefresh()]);
     const nav = navigator as Navigator & { deviceMemory?: number };
     const p: DeviceProfile = { key: `${b.renderer}|${screenStr}`, renderer: b.renderer, maxTex: b.maxTex, maxSamples: b.maxSamples, cores: nav.hardwareConcurrency ?? null,
-      memoryGB: nav.deviceMemory ?? null, screen: screenStr, dpr, coarse, refreshHz, score: b.score, passes: b.passes, benchMs: b.ms, tier: 'low', at: new Date().toISOString() };
+      memoryGB: nav.deviceMemory ?? null, screen: screenStr, dpr, coarse, refreshHz, score: b.score, passes: b.passes, benchMs: b.ms, tier: 'legacy', at: new Date().toISOString() };
     p.tier = pickTier(p);
     try { localStorage.setItem(PROFILE_KEY, JSON.stringify(p)); } catch { /* private mode: profile again next visit */ }
     setProfileTier(p.tier);

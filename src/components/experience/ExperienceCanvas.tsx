@@ -6,7 +6,7 @@ import { pickTier, type Tier } from '@/lib/recon/config';
 import { dprRange, readRenderFlags } from '@/lib/renderFlags';
 import { scheduler } from '@/lib/engine/scheduler';
 import { adopt, perf, perfDpr } from '@/lib/perf/flags';
-import { quality, requestedMode } from '@/lib/perf/quality';
+import { coarse, quality, requestedMode } from '@/lib/perf/quality';
 import { Composer, EarthScene, Probe, type ReconProps } from './EarthScene';
 import { EarthStars } from './EarthStars';
 
@@ -41,7 +41,7 @@ function SchedulerBridge({ paused }: { paused?: boolean }) {
  *  Picks the quality tier from device capability (GPU limits, pointer, memory, link speed) and reports WebGL context loss. */
 export function ExperienceCanvas(props: ReconProps) {
   // ARS-121: ?quality=auto profiles the device (cached after the first visit; ?profile=fresh measures again)
-  useEffect(() => { if (requestedMode() === 'auto') void import('@/lib/perf/deviceProfile').then(m => m.profileDevice()); }, []);
+  useEffect(() => { if (requestedMode() === 'auto' && coarse()) void import('@/lib/perf/deviceProfile').then(m => m.profileDevice()); }, []);   // ARS-121: phones and tablets only
   const [tier, setTier] = useState<Tier | null>(null); const [fmt, setFmt] = useState<string | null>(null); const qualityRef = useRef('loading'); const [flags] = useState(readRenderFlags); const [legacyLoop] = useState(() => scheduler.legacy);
   // ARS-121: a quality preset sets the Earth's pixel ratio and composer MSAA; ?quality=legacy keeps the texture tier's rule (1.5 / 2, 0 / 2 samples)
   const [earthQ] = useState(() => quality().mode === 'legacy' ? null : quality().earth);
