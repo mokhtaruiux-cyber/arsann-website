@@ -1,7 +1,7 @@
 // Phase 0 desktop runner (ARS-119): drives the diagnostics panel's benchmark API (window.__perfBench) in Chrome on this Mac.
 // Needs a diagnostics build: PERF=1 scripts/perf/build.sh <label>
 //
-// node scripts/perf/phase0-desktop.mjs <buildDir> <task> [--view desk|desk1x|phone] [--perf "noshadows,res=0.5"] [--uncapped] [--headed] [--out DIR]
+// node scripts/perf/phase0-desktop.mjs <buildDir> <task> [--view desk|desk1x|phone|phonel] [--perf "noshadows,res=0.5"] [--uncapped] [--headed] [--out DIR]
 //   task: smoke | checkpoints | all-checkpoints | pass-normal | pass-fast | pass-reverse | soak:<minutes> | matrix:quick | matrix:full | overhead
 //         | visual (needs STUDIO=1 PERF=1 build: frozen ambient clock, one PNG per checkpoint; --lang en|ar)
 //   --uncapped  vsync and the frame-rate limit off: frame time then shows the real cost instead of being held at the display rate
@@ -14,7 +14,8 @@ const args = process.argv.slice(2); const flag = (n, d = null) => { const i = ar
 const [buildDir, task = 'smoke'] = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--') && !['--uncapped', '--headed'].includes(args[i - 1])));
 const view = flag('view', 'desk'); const cfg = flag('perf', ''); const OUT = path.resolve(flag('out', 'perf-results/desktop')); fs.mkdirSync(OUT, { recursive: true });
 const VIEWS = { desk: { viewport: { width: 1512, height: 982 }, deviceScaleFactor: 2 }, desk1x: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
-  phone: { viewport: { width: 393, height: 851 }, deviceScaleFactor: 2.75, isMobile: true, hasTouch: true } };
+  phone: { viewport: { width: 393, height: 851 }, deviceScaleFactor: 2.75, isMobile: true, hasTouch: true },
+  phonel: { viewport: { width: 851, height: 393 }, deviceScaleFactor: 2.75, isMobile: true, hasTouch: true } };   // ARS-121: phone in landscape
 const here = path.dirname(new URL(import.meta.url).pathname);
 const port = await new Promise(r => { const s = net.createServer(); s.listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
 const server = spawn('node', [path.join(here, 'serve.mjs'), path.resolve(buildDir), String(port)], { env: { ...process.env, PERF_UPLOAD_DIR: path.join(OUT, 'uploads') }, stdio: 'ignore' });
@@ -28,13 +29,13 @@ page.on('pageerror', e => errors.push('pageerror: ' + e.message)); page.on('cons
 const lang = flag('lang', 'en'); const base = `http://localhost:${port}/arsann-website/${lang}/`;
 const open = async (perf, hud = '1') => {
   const q = new URLSearchParams(); if (hud) q.set('hud', hud); if (perf) q.set('perf', perf); if (flag('p1')) q.set('p1', flag('p1'));   // ARS-120 Phase 1 switches
-  if (flag('quality')) q.set('quality', flag('quality')); if (flag('profile')) q.set('profile', flag('profile'));   // ARS-121 presets
+  if (flag('quality')) q.set('quality', flag('quality')); if (flag('profile')) q.set('profile', flag('profile')); if (flag('qaa')) q.set('qaa', flag('qaa'));   // ARS-121 presets
   await page.goto(base + '?' + q, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction(() => !document.querySelector('.arsann-loader') && document.querySelector('.s01-canvas')?.dataset.ready === 'true', null, { timeout: 120000 });
   if (hud === '1') await page.waitForFunction(() => window.__perfBench, null, { timeout: 30000 });
   await page.waitForTimeout(2500);
 };
-const save = (name, data) => { const f = path.join(OUT, `phase0_${name}_${view}${flag('uncapped') ? '_uncapped' : ''}_${(cfg || 'baseline').replace(/[^a-z0-9.=-]+/gi, '_')}${flag('p1') ? '_p1' + String(flag('p1')).replace(/[^a-z0-9]+/gi, '_') : ''}${flag('quality') ? '_q' + flag('quality') : ''}${flag('tag') ? '_' + flag('tag') : ''}.json`); fs.writeFileSync(f, JSON.stringify(data, null, 1)); console.log('saved', path.relative(process.cwd(), f)); };
+const save = (name, data) => { const f = path.join(OUT, `phase0_${name}_${view}${flag('uncapped') ? '_uncapped' : ''}_${(cfg || 'baseline').replace(/[^a-z0-9.=-]+/gi, '_')}${flag('p1') ? '_p1' + String(flag('p1')).replace(/[^a-z0-9]+/gi, '_') : ''}${flag('quality') ? '_q' + flag('quality') : ''}${flag('qaa') ? '_aa' + flag('qaa') : ''}${flag('tag') ? '_' + flag('tag') : ''}.json`); fs.writeFileSync(f, JSON.stringify(data, null, 1)); console.log('saved', path.relative(process.cwd(), f)); };
 const info = async () => page.evaluate(() => ({ device: window.__perfCollector.device(), snapshot: window.__perfCollector.snapshot() }));
 const T0 = Date.now();
 try {
@@ -105,7 +106,7 @@ try {
   } else if (task === 'visual') {
     // Phase 0 visual baseline: every scene-local checkpoint with the ambient clock frozen at AMBIENT_REF (12 s), panel hidden. Not a golden
     // reference (those are approved separately and are not replaced); it is the record of what Phase 0 measured.
-    await open(cfg); const dir = path.join(OUT, 'visual', `${view}_${lang}${flag('p1') ? '_p1' + String(flag('p1')).replace(/[^a-z0-9]+/gi, '_') : ''}${flag('quality') ? '_q' + flag('quality') : ''}`); fs.mkdirSync(dir, { recursive: true });
+    await open(cfg); const dir = path.join(OUT, 'visual', `${view}_${lang}${flag('p1') ? '_p1' + String(flag('p1')).replace(/[^a-z0-9]+/gi, '_') : ''}${flag('quality') ? '_q' + flag('quality') : ''}${flag('qaa') ? '_aa' + flag('qaa') : ''}`); fs.mkdirSync(dir, { recursive: true });
     const cps = await page.evaluate(() => window.__perfBench.CHECKPOINTS.map(c => c.id)); const shots = [];
     for (const id of cps) {
       await page.evaluate(async i => { window.__studio.freeze(12); const cp = window.__perfBench.CHECKPOINTS.find(c => c.id === i); return window.__perfBench.measure(cp, { settleMs: 2500, measureMs: 100, amp: 0 }); }, id);
