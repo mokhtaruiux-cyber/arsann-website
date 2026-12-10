@@ -22,6 +22,7 @@ import { altitude, farDunes, horizonSand } from './Scene03FarDunes';
 import { createDesertPlants } from './Scene03DesertPlants';
 import { handoff } from '@/lib/engine/handoff';
 import { feature } from '@/lib/engine/features';
+import { quality } from '@/lib/perf/quality';
 
 type Key = { p: number; T: THREE.Vector3; az: number; el: number; R: number; fov: number };
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -52,15 +53,16 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
   const host = useRef<HTMLDivElement>(null); const label = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = host.current; if (!el) return;
-    const renderer = new THREE.WebGLRenderer({ antialias: perf.on('aa'), powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; renderer.outputColorSpace = THREE.SRGBColorSpace;
+    const q = quality().desert;   // ARS-121: pixel ratio, MSAA and shadow size from the quality preset (?quality=legacy: as before)
+    const renderer = new THREE.WebGLRenderer({ antialias: q.msaa, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(q.dpr); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; adopt(renderer, 'desert'); renderer.domElement.style.cssText = 'width:100%;height:100%;display:block'; el.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
     const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 v;void main(){float h=clamp(v.y,0.,1.);vec3 top=vec3(.12,.30,.62),hz=vec3(.80,.86,.92);vec3 c=mix(hz,top,pow(h,.5));if(v.y<0.)c=hz*.95;gl_FragColor=vec4(c,1.);}' }));
     scene.add(sky); scene.background = new THREE.Color(0xc9d6e0); scene.fog = new THREE.Fog(0xd8d4c4, 60, 320);
     const far = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000), new THREE.MeshStandardMaterial({ color: 0xc4a06c, roughness: 1, metalness: 0 })); far.rotation.x = -Math.PI / 2; far.position.y = -.35; far.receiveShadow = false; scene.add(far);   // horizon sand under the 140 m dune patch
     scene.add(new THREE.HemisphereLight(0xcfe3ff, 0xb98f55, 1.1));
-    const sun = new THREE.DirectionalLight(0xfff1d6, 3.2); sun.position.set(-8, 9, 6); sun.castShadow = true; const shadowSize = Math.min(window.matchMedia('(pointer: coarse)').matches ? 2048 : 3072, renderer.capabilities.maxTextureSize); sun.shadow.mapSize.set(shadowSize, shadowSize);
+    const sun = new THREE.DirectionalLight(0xfff1d6, 3.2); sun.position.set(-8, 9, 6); sun.castShadow = true; const shadowSize = Math.min(q.shadow, renderer.capabilities.maxTextureSize); sun.shadow.mapSize.set(shadowSize, shadowSize);
     Object.assign(sun.shadow.camera, { left: -4.2, right: 4.2, top: 4.2, bottom: -4.2, near: 1, far: 40 }); sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.007; sun.target.position.copy(C); scene.add(sun, sun.target);
     const camera = new THREE.PerspectiveCamera(35, 1, .03, 1000);
     scene.add(camera); const atmosphere = makeDesertDiveAtmosphere(scene, camera);   // the dive's clouds, arcs and MADINAH marker live over this same desert
@@ -152,7 +154,7 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
     // Geometry, textures and compiled shaders stay, so coming back needs no reload: the buffers are made again in the first frame that shows the desert.
     const phone = isPhone(); let hiddenFor = 0;
     const release = () => { released = true; renderer.setSize(1, 1, false); sun.shadow.map?.dispose(); sun.shadow.map = null; };
-    const sharp = adaptiveDpr(d => { renderer.setPixelRatio(d); resize(); }, renderer.getPixelRatio());
+    const sharp = adaptiveDpr(d => { renderer.setPixelRatio(d); resize(); }, renderer.getPixelRatio(), q.floor);
     const off = scheduler.add('render', () => { const dt = Math.min(clock.getDelta(), .1);
       if (!ready || (!standalone && unseen())) { if (ready && phone && !released && ++hiddenFor > 30) release(); return; }
       hiddenFor = 0; if (released) { released = false; resize(); }

@@ -12,6 +12,7 @@ import { STORY } from '@/lib/story/scenes';
 import { createTrails, type TrailPath } from './lightTrails';
 import { adopt, perf, PERF_BUILD } from '@/lib/perf/flags';
 import { feature } from '@/lib/engine/features';
+import { quality } from '@/lib/perf/quality';
 import { cellKey, digestArrays, type BakeJob, type BakedBatch } from './bakeCore';
 
 const breathe = () => new Promise<void>(r => setTimeout(r, 0));
@@ -59,10 +60,11 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         steamPts.push(...(d.steam ?? []));
         for (const st of [1, 2, 3]) laterStages.push([st + base, await unzip(`s${st}.bin.gz`)]);
     }
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: perf.on('aa'), powerPreference: 'high-performance' });
+    const q = quality().car;   // ARS-121: pixel ratio, MSAA and shadow size come from the quality preset (?quality=legacy: as before)
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: q.msaa, powerPreference: 'high-performance' });
     // sharp on high-density screens: ?cardpr=<n> overrides for measurement
     const dprFlag = Number(new URLSearchParams(location.search).get('cardpr')) || 0;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprFlag || (small ? 1.6 : 1.5)));
+    renderer.setPixelRatio(dprFlag ? Math.min(window.devicePixelRatio || 1, dprFlag) : q.dpr);
     renderer.toneMapping = THREE.AgXToneMapping;
     renderer.toneMappingExposure = 1.05;
     renderer.shadowMap.enabled = true;
@@ -732,7 +734,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const sun = new THREE.DirectionalLight(new THREE.Color().setRGB(1.0, 0.55, 0.24), 7.5);
     const sunDir = new THREE.Vector3(...(data.sun.dir as [number, number, number])).applyMatrix4(Z_UP).normalize();
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.mapSize.set(q.shadow, q.shadow);
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.03;
     Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 60 });
