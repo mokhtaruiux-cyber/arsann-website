@@ -58,7 +58,10 @@ try {
     // the matrix reloads the page once per configuration; its last page uploads the report to the server
     const up = path.join(OUT, 'uploads'); const before = new Set(fs.existsSync(up) ? fs.readdirSync(up) : []);
     const deadline = Date.now() + n * 240000;
-    while (Date.now() < deadline) { await new Promise(r => setTimeout(r, 5000)); const now = fs.existsSync(up) ? fs.readdirSync(up).filter(f => !before.has(f)) : []; if (now.length) { const f = path.join(up, now[0]); await new Promise(r => setTimeout(r, 500)); save(task.replace(':', '-'), { ...JSON.parse(fs.readFileSync(f, 'utf8')), errors }); break; } }
+    // progress saves (matrixInProgress, one file overwritten per configuration) also land there: wait for the final report
+    const final = f => { try { const d = JSON.parse(fs.readFileSync(f, 'utf8')); return (d.results ?? []).some(r => String(r.kind).startsWith('matrix')) ? d : null; } catch { return null; } };
+    while (Date.now() < deadline) { await new Promise(r => setTimeout(r, 5000)); const now = fs.existsSync(up) ? fs.readdirSync(up).filter(f => !before.has(f)) : [];
+      const done = now.map(f => final(path.join(up, f))).find(Boolean); if (done) { save(task.replace(':', '-'), { ...done, errors }); break; } }
   } else if (task === 'visual') {
     // Phase 0 visual baseline: every scene-local checkpoint with the ambient clock frozen at AMBIENT_REF (12 s), panel hidden. Not a golden
     // reference (those are approved separately and are not replaced); it is the record of what Phase 0 measured.

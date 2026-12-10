@@ -37,6 +37,10 @@ const loafs: { start: number; dur: number; block: number; scripts: string[] }[] 
 const marks: Record<string, number> = {};
 const memSeries: { t: number; heapMB: number | null; gpuEstMB: number; textures: number; geometries: number; programs: number }[] = [];
 const boot = { evidence: {} as Record<string, unknown> };
+// a phone pauses a page whose screen is off or whose app is in the background: such time is recorded so a measurement over it is flagged
+const hiddenSpans: [number, number][] = []; let hiddenSince: number | null = null;
+export function pageHiddenMs(t0: number, t1: number) { let ms = 0; const spans = hiddenSince === null ? hiddenSpans : [...hiddenSpans, [hiddenSince, performance.now()] as [number, number]];
+  for (const [a, b] of spans) ms += Math.max(0, Math.min(b, t1) - Math.max(a, t0)); return Math.round(ms); }
 
 const compact = () => matchMedia('(max-width: 820px), (pointer: coarse)').matches;
 export const story = () => lengths(compact());
@@ -158,6 +162,7 @@ export function stats(from: number, to: number, t0?: number, t1?: number, keep?:
     instrumentationMs: { p50: r1(q(rs.map(r => r.instr), 0.5)), p95: r1(q(rs.map(r => r.instr), 0.95)), source: 'self-timed' },
     renderers: per,
     longAnimationFrames: { source: loafKind, count: lf.length, blockingMs: Math.round(lf.reduce((a, l) => a + l.block, 0)), worst: lf.sort((a, b) => b.dur - a.dur).slice(0, 3) },
+    pageHiddenMs: t0 !== undefined && t1 !== undefined ? pageHiddenMs(t0, t1) : null,
     programsLinked: links,
   };
 }
@@ -195,6 +200,8 @@ let installed = false;
 export function installCollector() {
   if (installed || typeof window === 'undefined') return collector; installed = true;
   onAdopt(adoptRenderer);
+  if (document.hidden) hiddenSince = performance.now();
+  document.addEventListener('visibilitychange', () => { if (document.hidden) hiddenSince ??= performance.now(); else if (hiddenSince !== null) { hiddenSpans.push([hiddenSince, performance.now()]); hiddenSince = null; } });
   scheduler.add('post', post, 10_000, 'perf-collector');
   readiness.subscribe(() => { for (const id of ['dive', 'desert', 'car'] as SceneId[]) if (readiness.has(id) && !marks[id]) marks[id] = Math.round(performance.now()); });
   try { const po = new PerformanceObserver(l => { for (const e of l.getEntries()) { const x = e as PerformanceEntry & { blockingDuration?: number; scripts?: { sourceURL?: string; invoker?: string; duration: number }[] };

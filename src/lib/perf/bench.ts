@@ -81,7 +81,9 @@ export async function measure(cp: Checkpoint, { settleMs = 1500, measureMs = 400
   const a = collector.frame(), ta = performance.now(); await sleep(measureMs); const b = collector.frame(), tb = performance.now();
   stopDrive(); await sleep(350);   // timer-query results arrive a few frames late
   const mem = snapshot().memory.slice(-1)[0];
-  return { id: cp.id, label: cp.label, scene: cp.scene, renderer: cp.renderer, handoff: !!cp.handoff, P: +P0.toFixed(5), ready, waitMs, ...stats(a, b, ta, tb), heapMB: mem?.heapMB ?? null, gpuEstMB: mem?.gpuEstMB ?? null };
+  const s = stats(a, b, ta, tb);
+  const valid = s.frames > 0 && !s.pageHiddenMs;   // false: the page was paused (screen off, app switched) or produced no frame
+  return { id: cp.id, label: cp.label, scene: cp.scene, renderer: cp.renderer, handoff: !!cp.handoff, P: +P0.toFixed(5), ready, waitMs, valid, ...s, heapMB: mem?.heapMB ?? null, gpuEstMB: mem?.gpuEstMB ?? null };
 }
 
 /** Visit every checkpoint once (jump, wait until its renderer draws) so that loading, shader compiles and GPU warm-ups are over before a
@@ -180,13 +182,16 @@ export async function resumeMatrix(): Promise<unknown | null> {
   return { kind: `matrix-${st.kind}`, startedAt: st.startedAt, finishedAt: new Date().toISOString(), comparison: compare(st.results), runs: st.results };
 }
 
-type CpStats = { id: string; frameMs?: { mean: number | null; p95: number | null }; fps?: number | null; renderers?: { id: string; gpuMs: { p50?: number | null } }[]; renderer?: string };
+type CpStats = { id: string; valid?: boolean; frames?: number; frameMs?: { mean: number | null; p95: number | null }; fps?: number | null; renderers?: { id: string; gpuMs: { p50?: number | null } }[]; renderer?: string };
 /** Each configuration against the first baseline, per checkpoint: change in mean frame time and in GPU time of the checkpoint's renderer.
  *  The last baseline against the first shows drift (heat, caches) over the whole matrix. */
 function compare(runs: MatrixState['results']) {
-  const base = runs[0]?.checkpoints as CpStats[] | undefined; if (!base) return [];
+  if (!runs.length) return [];
+  const ok = (c?: CpStats) => !!c && c.valid !== false && (c.frames ?? 1) > 0;
+  // reference per checkpoint: the first baseline run where that checkpoint was measured properly (else the later, closing baseline)
+  const ref = (id: string) => runs.filter(r => r.config === 'baseline').map(r => (r.checkpoints as CpStats[]).find(x => x.id === id)).find(ok);
   return runs.map((r, k) => ({ config: r.config, index: k, checkpoints: (r.checkpoints as CpStats[]).map(c => {
-    const b = base.find(x => x.id === c.id); const g = (s?: CpStats) => s?.renderers?.find(x => x.id === s.renderer)?.gpuMs?.p50 ?? null;
+    const b = ref(c.id); if (!ok(c)) return { id: c.id, invalid: true, fps: null, frameMean: null, frameP95: null, deltaFrameMs: null, deltaFramePct: null, gpuP50: null, deltaGpuMs: null }; const g = (s?: CpStats) => s?.renderers?.find(x => x.id === s.renderer)?.gpuMs?.p50 ?? null;
     const dm = c.frameMs?.mean != null && b?.frameMs?.mean != null ? +(c.frameMs.mean - b.frameMs.mean).toFixed(2) : null;
     const gb = g(b), gc = g(c);
     return { id: c.id, fps: c.fps ?? null, frameMean: c.frameMs?.mean ?? null, frameP95: c.frameMs?.p95 ?? null, deltaFrameMs: dm, deltaFramePct: dm != null && b?.frameMs?.mean ? +(100 * dm / b.frameMs.mean).toFixed(1) : null,
@@ -209,8 +214,8 @@ export function download(body: unknown = report()) {
 /** Short text summary for pasting into chat (the clipboard API needs https; plain http on the LAN falls back to a selected textarea). */
 export function summaryText(body: { results?: unknown[] } = report()) {
   const d = device(); const lines = [`ARSANN perf · ${d.gpu} · ${d.viewport} @${d.dpr} · refresh ${d.refreshIntervalMs} ms · config ${perf.config || 'baseline'}`];
-  for (const r of (body.results ?? []) as { kind?: string; results?: (CpStats & { label?: string; frameMs?: { p50: number | null; p95: number | null; mean: number | null }; droppedPct?: number })[]; comparison?: { config: string; checkpoints: { id: string; fps: number | null; deltaFramePct: number | null }[] }[] }[]) {
-    if (r.results) for (const c of r.results) lines.push(`${c.id.padEnd(22)} fps ${c.fps ?? '-'}  p50 ${c.frameMs?.p50 ?? '-'}  p95 ${c.frameMs?.p95 ?? '-'} ms  gpu ${c.renderers?.find(x => x.id === c.renderer)?.gpuMs?.p50 ?? 'n/a'}  drop ${c.droppedPct ?? '-'}%`);
+  for (const r of (body.results ?? []) as { kind?: string; results?: (CpStats & { valid?: boolean; label?: string; frameMs?: { p50: number | null; p95: number | null; mean: number | null }; droppedPct?: number })[]; comparison?: { config: string; checkpoints: { id: string; fps: number | null; deltaFramePct: number | null }[] }[] }[]) {
+    if (r.results) for (const c of r.results) lines.push(`${c.id.padEnd(22)}${c.valid === false ? ' (PAUSED: not valid)' : ''} fps ${c.fps ?? '-'}  p50 ${c.frameMs?.p50 ?? '-'}  p95 ${c.frameMs?.p95 ?? '-'} ms  gpu ${c.renderers?.find(x => x.id === c.renderer)?.gpuMs?.p50 ?? 'n/a'}  drop ${c.droppedPct ?? '-'}%`);
     if (r.comparison) for (const k of r.comparison) lines.push(`${(k.config || 'baseline').padEnd(34)} ${k.checkpoints.map(c => `${c.id.split('-').pop()}:${c.deltaFramePct ?? 0}%`).join(' ')}`);
   }
   return lines.join('\n');

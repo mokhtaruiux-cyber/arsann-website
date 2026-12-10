@@ -9,14 +9,14 @@ function checkpoints(list) {
   console.log('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
   for (const c of list) {
     if (c.skipped) { console.log(`| ${c.id} | skipped: ${c.skipped} |`); continue; }
-    const r = own(c);
-    console.log(`| ${c.id} | ${f2(c.fps)} | ${f2(c.frameMs?.p50)} | ${f2(c.frameMs?.p95)} | ${f2(c.frameMs?.p99)} | ${f2(c.frameMs?.max)} | ${f2(c.droppedPct)} | ${f2(c.longFrames?.over50)} | ${f2(c.appMainThreadMs?.p95)} | ${f2(r.cpuSubmitMs?.p95)} | ${r.gpuMs?.source === 'timer-query' ? f2(r.gpuMs.p50) : 'n/a'} | ${f2(r.drawCalls)} | ${f2((r.triangles ?? 0) / 1e6)} | ${r.drawingBuffer ?? '–'} @${r.pixelRatio ?? '–'} | ${hidden(c)} | ${f2(c.longAnimationFrames?.blockingMs)} | ${f2(c.programsLinked)} |`);
+    const r = own(c); const flag = c.valid === false || c.pageHiddenMs ? ` ⚠ paused ${c.pageHiddenMs ?? ''} ms` : c.frames === 0 ? ' ⚠ no frames' : '';
+    console.log(`| ${c.id}${flag} | ${f2(c.fps)} | ${f2(c.frameMs?.p50)} | ${f2(c.frameMs?.p95)} | ${f2(c.frameMs?.p99)} | ${f2(c.frameMs?.max)} | ${f2(c.droppedPct)} | ${f2(c.longFrames?.over50)} | ${f2(c.appMainThreadMs?.p95)} | ${f2(r.cpuSubmitMs?.p95)} | ${r.gpuMs?.source === 'timer-query' ? f2(r.gpuMs.p50) : 'n/a'} | ${f2(r.drawCalls)} | ${f2((r.triangles ?? 0) / 1e6)} | ${r.drawingBuffer ?? '–'} @${r.pixelRatio ?? '–'} | ${hidden(c)} | ${f2(c.longAnimationFrames?.blockingMs)} | ${f2(c.programsLinked)} |`);
   }
 }
 function matrix(m) {
   const ids = m.runs[0].checkpoints.map(c => c.id);
   console.log(`| config (frame mean ms, Δ% vs first baseline) | ${ids.join(' | ')} |`); console.log(`|---|${ids.map(() => '---').join('|')}|`);
-  for (const k of m.comparison) console.log(`| ${k.config || 'baseline'} | ${ids.map(id => { const c = k.checkpoints.find(x => x.id === id); return c ? `${f2(c.frameMean)} (${c.deltaFramePct == null ? '–' : (c.deltaFramePct > 0 ? '+' : '') + c.deltaFramePct}%)` : '–'; }).join(' | ')} |`);
+  for (const k of m.comparison) console.log(`| ${k.config || 'baseline'} | ${ids.map(id => { const c = k.checkpoints.find(x => x.id === id); return !c || c.invalid ? '⚠' : `${f2(c.frameMean)} (${c.deltaFramePct == null ? '–' : (c.deltaFramePct > 0 ? '+' : '') + c.deltaFramePct}%)`; }).join(' | ')} |`);
   console.log(); console.log(`| config (draw-submit cpu p95 ms of the checkpoint renderer) | ${ids.join(' | ')} |`); console.log(`|---|${ids.map(() => '---').join('|')}|`);
   for (const r of m.runs) console.log(`| ${r.config || 'baseline'} | ${ids.map(id => { const c = r.checkpoints.find(x => x.id === id); return c ? f2(own(c).cpuSubmitMs?.p95) : '–'; }).join(' | ')} |`);
 }
