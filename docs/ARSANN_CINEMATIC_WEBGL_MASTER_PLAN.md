@@ -477,6 +477,8 @@ Example of why: the B5 warm-up removed 11 of 14 visible-time links, but the visi
 
 ## 13. Adaptive quality
 
+**Superseded on 2026-12-10 by §30 (device-adaptive rendering plan).** The text below is kept only for the record.
+
 Unchanged from v1.0: capability + micro-benchmark + runtime governor (2 s windows, step down if p90 > 1.15 × budget twice, step up after 10 s below 0.7 × budget, 8 s cooldown, never during a transition, DPR first).
 
 The tier must not depend on network speed or user agent. Today it does (ARS-006): a headless "3g" estimate gives the low tier, Safari always gets high, phones always get low.
@@ -1269,3 +1271,35 @@ node scripts/verify-deploy.mjs
 A fix made later on the working branch reaches the release branch by cherry-pick (`git cherry-pick <sha>`). Scenes 12–17 (batches C and D) follow the same path once they are built and approved.
 
 **What the day-1 bundle still contains.** The JavaScript bundle still holds the copy (headings, labels) of scenes 6–11. Nothing on the page shows it, but it can be read in the source. Stripping it would mean re-adding code every day, so it stays unless the owner wants it out.
+
+## 30. Device-adaptive rendering: game-style quality and frame rate (2026-12-10, proposal, nothing built)
+
+Full text: `docs/reports/DEVICE_ADAPTIVE_RENDERING_PLAN_2026-12-10.md`. It replaces §13 and starts fresh. When it lands, the earlier ad-hoc paths are removed: `adaptiveDpr.ts`, tier picking in `recon/config.ts` and `renderFlags.ts`, and the per-scene phone branches.
+
+**Problem.** The scenes are smooth on the M2 Pro but lag on a vivo V23e (Mali-G57 MC2, about 1/13 to 1/31 of the Mac's GPU in GFXBench). The phone draws about a quarter of the Mac's pixels with that fraction of the GPU. If the car scene is limited by the GPU, that gives an estimated 6–16 fps there. Phase 0 measures the real figure.
+
+**Design (as in games):**
+- a device profile measured during the loader: GPU signals, a self-hosted `@pmndrs/detect-gpu` prior, and a 0.7 s fence-timed benchmark, cached per device;
+- quality presets Ultra / High / Medium / Low / Lite, with a target of 60 fps or a locked 30 fps chosen per device;
+- dynamic resolution into one fixed-size target, using a viewport sub-rectangle (no reallocation), with one final pass that upscales and sharpens (FSR 1-style);
+- a sustained governor that changes presets only under the story's covers;
+- cheaper pixels with the same look: baked surface detail instead of per-pixel noise, shadows from moving actors only, KTX2 everywhere, precomputed visibility per film segment, half-resolution particles;
+- later, one WebGL context, and a Lite tier that scrubs the site's own Ultra rendering, pre-recorded.
+
+HTML text and labels are never scaled.
+
+**Phases.** Each phase is measured before and after (§16) and has its own branch.
+
+| Phase | Issue | Work | Size |
+|---|---|---|---|
+| 0 | ARS-119 | Measure on the vivo, an iPhone and a mid-range Android: HUD and feature switches | 1–2 days |
+| 1 | ARS-120 | Governor core | ≈4 days |
+| 2 | ARS-121 onwards | Cheaper pixels | 5–7 days |
+| 3 | — | One context and streaming | ≈4 days |
+| 4 | — | Lite tier, if approved | 3–4 days |
+
+**Acceptance on the vivo:** every scene holds its target frame rate with p95 ≤ 1.2× the budget, and 5 full scroll cycles pass without context loss. On the Mac (Ultra), golden frames stay within the noise floor.
+
+**Owner decisions D1–D7** (report §8): tier table, 30 fps floor, Lite tier, visible quality switch, anonymous beacon, Phase 0 device session, Blender-team queue.
+
+No Blender file is touched. Blender-side items (far-city LODs, hair cards, actor AO) are queued for the Blender team (§9.0).
