@@ -1610,3 +1610,18 @@ Document: `docs/audit/2026-12-11-rc1/RELEASE_CANDIDATE.md`.
   - each scene is its own reversible commit (`live: false` or a revert);
   - Blender files and approved GLBs stay read-only;
   - new golden references are added next to the approved ones, never replacing them.
+
+## 32. ARS-125: loading, readiness and the vivo V30 Lite report (2026-12-11, investigation, local)
+
+Report: `docs/audit/2026-12-11-loading/LOADING_REPORT.md`. Harness and the V30 Lite workflow: `docs/audit/2026-12-11-loading/harness/README.md`. (§31, the scene milestone, lives on `feature/remaining-scenes-engine-integration`.)
+
+- **Trigger:** on a vivo V30 Lite the owner saw "Preparing the next scene" appear and disappear repeatedly between the Earth and the desert landing, and the city stuttered.
+- **Finding (traced on production `fdb71aa`, phone emulation):** the message is gate oscillation, not reloading. The gate re-read the scroll position each frame; the controller's snap-back put the story exactly at the gate, so the message went off after every swipe and its 15 s timer restarted. Each scene file was downloaded once, no context was lost, nothing was rebuilt. The scene behind the gate was not ready because downloads were tied to mounting (desert model) or to the dive (car world); the link was idle for 9–11 s while the reader was on the Earth.
+- **Corrections** on `investigate/2026-12-11-loading-streaming` (cut from `fdb71aa`), one commit each, new switch group `?p4=` (`?p4=off` = production behaviour):
+  - `gatewait` (`fde3afb`): the wait at a gate is a state; the message shows after 350 ms and stays until the scene is ready, the reader goes back a third of a screen, or the waits add up to 15 s.
+  - `lookahead` (`63134ed`): once the Earth is ready, a network-only queue downloads the next scenes' files in story order into the scene store; nothing is decoded or built early (ARS-103 unchanged); in-flight downloads are shared; the car's build asks for the later scenes' files at once.
+  - `pvsearly` (`0463aa0`): the visibility table applies when all stages are built, not after the mirror captures.
+- **Measured:** messages per visit 4/15/17 → 1/3/2 (slow read / back-and-forth / 4G fast), 0 at 4G reading pace; desert ready 7.2 s sooner on a slow link; car ready before the reader reaches the gate at 4G; repeated requests → 0; table on before the city at reading pace; Earth frames unchanged. `car-identity` 8/8 identical on desktop and phone views (`p4` on vs off). Integrity: 2,382/2,382 assets and 68/68 Blender files unchanged.
+- **Compatible with Scenes 09–11:** checked on the local test branch `test/2026-12-11-loading-on-scenes` (scene branch + the three commits + the uncommitted full-world table): no gate message, no repeated request, table on before the car world (report §9). The full-world table's own residuals (table on vs off: phone 11/12 identical; desktop 6/12, ≤ 31 px, step ≤ 42/255) are slightly above the Scene 09 bound and go to the ARS-124 table step.
+- **Open, needs the device** (`phone-diag.mjs` with the owner's phone paired): the V30 Lite's display rate (120 Hz pacing), its benchmark score and tier, and its city frame times with the corrections. Proposed but not implemented: a 60 fps render cap on phones above ~75 Hz, a second signal for the tier if the benchmark misjudges it, and an earlier car build for fast readers once the files are cached.
+- **Status:** local only; not merged into the scene branch, `main` or deployed. Owner approval needed before the corrections are incorporated into `feature/remaining-scenes-engine-integration`.
