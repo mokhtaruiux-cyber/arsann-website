@@ -24,7 +24,7 @@
 - **Visibility table:** `[pvs] on: 2346 pieces controlled` once the car world loads.
 
 **Comparison addresses for the review** (no rebuild needed; these switches work in this build):
-- `?p3=-onepalette`: phones without the one-palette change (§4).
+- `?p3=-onepalette`: phones without the one-palette change (§4; kept on by the owner).
 - `?p3=off`: Phase 2 behaviour.
 - `?quality=legacy`: production quality rules on a phone (0.85 → today's pixel ratio steps, MSAA in the car).
 
@@ -40,7 +40,7 @@ Each has its own switch; the rollback guides list them all (§6).
 | 2 | `?quality=auto` (default) | desktops and non-weak phones keep today's rules; weak phones (benchmark 6–60) get Medium: desert MSAA and car FXAA at a fixed 0.85 pixel ratio; very weak (≥ 60) Low; 30 fps lock off | **weak phones only:** softer image (0.85 instead of today's 1.0–1.6 steps), FXAA in the car; approved policy of 2026-12-11 |
 | 3 | `freeze`, `pvsmemo` (W5) | static pieces keep their matrices; visibility list kept while the film stays in the same samples | none |
 | 3 | `shadowidle`, `shadowwalk` (W1) | shadow map redrawn only when something moves; the street skipped by the shadow pass | none |
-| 3 | `onepalette` (W3a) | one palette material per group (phones only) | **phones only, ≤ 0.49 % of a frame (§4)** |
+| 3 | `onepalette` (W3a) | one palette material per group (phones only) | **phones only, ≤ 0.49 % of a frame; kept by the owner (§4)** |
 | 3 | `trailmerge` (W6) | each gold light trail one draw | none |
 | 3 | `instmerge` (W2) | street cells as one instanced draw per geometry and material; mirror faces cull with their own frustum | none |
 | 3 | `ktenv`, `shadowdepth`, `desertwarm` (W7) | fewer shader waits at the landing and the hand-off | none |
@@ -117,7 +117,7 @@ vivo, normal pass (90 s calm read). Fps is the page's frame rate within each cha
 
 ## 4. The `onepalette` decision (phones only)
 
-**Status in RC1: on, pending the owner's visual review.** It is part of the accepted Phase 3 results, and it is the only change in Phases 2–3 that is not pixel-identical, apart from the approved Phase 2 resolution policy.
+**Decided: kept on** (owner, 2026-12-11). It was the only change in Phases 2–3 that is not pixel-identical, apart from the approved Phase 2 resolution policy. The approved phone look now includes it.
 
 - **Scope:** every touch device. Desktop Ultra never uses it.
 - **Gain (vivo, normal pass ABBA):**
@@ -129,9 +129,9 @@ vivo, normal pass (90 s calm read). Fps is the page's frame rate within each cha
   - a few distance-limited pieces, such as one palm's leaves, are drawn a little further out than before.
 
   It adds pieces and never removes any. The largest difference is 0.49 % of a frame, phone landscape (Phase 3 report §6.3).
-- **How to judge it:** on the phone, open the same story position with and without `?p3=-onepalette`, for example the city windows and the street in the car chapters.
-- **If kept:** nothing to do.
-- **If rejected:** set `onepalette: false` in `src/lib/engine/features.ts` (one line, no code removed). Phones are then pixel-identical to Phase 2, and the car chapters lose about 2 fps.
+- **Code:** no change; `onepalette: true` in `src/lib/engine/features.ts` was already the default.
+- **To compare later:** `?p3=-onepalette` on a phone.
+- **To revert later:** set `onepalette: false` (one line, no code removed). Phones are then pixel-identical to Phase 2, and the car chapters lose about 2 fps.
 
 ## 5. Known limitations
 

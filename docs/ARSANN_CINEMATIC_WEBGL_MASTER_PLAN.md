@@ -1506,7 +1506,7 @@ Report: `docs/audit/2026-12-11-phase3/PHASE3_REPORT.md`. Rollback: `docs/audit/2
 |---|---|---|
 | W5 | `freeze`, `pvsmemo` | with W1 `shadowidle`: car frame 35.3 → 31.7 ms mean; matrices 6.0 → 3.9 ms; walk + sort 11.4 → 9.5 ms |
 | W1 | `shadowidle`, `shadowwalk` | shadow pass 2.0–2.7 ms → 0 in parked chapters; overview 42.5 → 34.5 ms |
-| W3a | `onepalette` (phone presets) | car frame 28.5 → 26.3 ms; normal pass: car chapter 19.1 → 21.3 fps, frames over 50 ms 372 → 243; **not pixel-identical on phones** (owner decision) |
+| W3a | `onepalette` (phone presets) | car frame 28.5 → 26.3 ms; normal pass: car chapter 19.1 → 21.3 fps, frames over 50 ms 372 → 243; **not pixel-identical on phones**; kept by the owner, 2026-12-11 |
 | W6 | `trailmerge` | overview draws 418 → 362 |
 | W2 | `instmerge` | street draws −21 to −136 per chapter (overview 498 → 362); frame time unchanged within noise. Mirror captures (`6c1e8bf`, Mac): 5,781 → 3,337 draws at equal triangles; before the fix they drew 24 % more triangles |
 | W7 | `ktenv`, `shadowdepth`, `desertwarm` | desert landing: program first uses 17 → 0; hand-off: wait at first use 2.0–3.0 s → 1.0–1.1 s |
@@ -1567,5 +1567,5 @@ Document: `docs/audit/2026-12-11-rc1/RELEASE_CANDIDATE.md`.
 - **Performance** (RC §3): every step was measured against its predecessor in the same session.
   - **Final same-session check against the Phase 2 candidate:** whole story 29.7 → 31.2 fps; main-thread blocking 2.6 → 0.4–1.0 s.
   - **End to end against Phase 0 (indicative, across sessions):** whole story about 18 → 31 fps, car chapters about 10 → 20–29 fps, worst frame 1,078 → 374–574 ms.
-- **Open owner decision:** `onepalette` (phones only, ≤ 0.49 % of a frame) is on in RC1 and is judged at the review with `?p3=-onepalette`. Turning it off is one line.
+- **`onepalette` decided: kept on** (owner, 2026-12-11; phones only, ≤ 0.49 % of a frame). No code change; `?p3=-onepalette` still compares, and turning it off is one line.
 - **Integrity at RC1:** 2,376 of 2,376 protected files and 68 of 68 Blender files unchanged; since production, the only changed file under `public/` is the derived `pvs-car.json`.

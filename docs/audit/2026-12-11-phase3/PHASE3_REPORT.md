@@ -562,7 +562,7 @@ At the head of the branch, each switch was turned off on its own (`+cellcull` an
 
 ## 9. Owner decisions
 
-1. **`onepalette` on phone presets.**
+1. **`onepalette` on phone presets. Decided 2026-12-11: kept** (release candidate RC1, `../2026-12-11-rc1/RELEASE_CANDIDATE.md` §4).
    - **Keep:** the vivo gains about 2 ms per car frame, about 2 fps in the car chapters of a normal pass and a third fewer frames over 50 ms (§3.3). But the phone frames differ slightly from Phase 2 (window frames; some distance-limited pieces such as palm leaves are drawn a little further out).
    - **Switch off:** set its default to `false` (one line). Phone frames are then pixel-identical to Phase 2.
 2. **The merged visibility table (6 desktop pixels).** Keep: it only adds pieces that the Phase 1 table had left out. The alternative is a per-variant table (two files, or one file with separate ranges).
