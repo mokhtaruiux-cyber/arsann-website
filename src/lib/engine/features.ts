@@ -27,6 +27,8 @@ const PHASE3 = {
   ktenv: true,
   /** W7: the car's shadow-pass programs compile with the rest of its shaders instead of linking in the first car frame (the hand-off) */
   shadowdepth: true,
+  /** W7: the desert's pre-warm compiles and uses the programs its first frames need (shadow type, transmission pass, meshes out of view) */
+  desertwarm: true,
   /** W6: each gold light trail of the city overview is one draw instead of one per strand (5-10) */
   trailmerge: true,
   /** W5: the visibility table keeps the list of pieces to leave out while the film stays within the same table samples */

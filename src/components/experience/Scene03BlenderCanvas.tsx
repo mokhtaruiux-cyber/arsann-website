@@ -57,7 +57,10 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
     const q = quality().desert;   // ARS-121: pixel ratio, MSAA and shadow size from the quality preset (?quality=legacy: as before)
     const renderer = new THREE.WebGLRenderer({ antialias: q.msaa, powerPreference: 'high-performance' });
     renderer.setPixelRatio(q.dpr); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; adopt(renderer, 'desert'); const fxaa = q.fxaa ? createFxaa(renderer) : null; void fxaa?.compile(); renderer.domElement.style.cssText = 'width:100%;height:100%;display:block'; el.appendChild(renderer.domElement);
+    // ARS-122 W7 (?p3=-desertwarm: off): PCF, not PCFSoftShadowMap: three r187 no longer has the soft type and switched to PCF at the first
+    // shadow pass, after the warm-up had compiled every program for the other shadow type (the same picture: PCF is what was drawn)
+    const WARM_W7 = feature('desertwarm');
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = WARM_W7 ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; adopt(renderer, 'desert'); const fxaa = q.fxaa ? createFxaa(renderer) : null; void fxaa?.compile(); renderer.domElement.style.cssText = 'width:100%;height:100%;display:block'; el.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
     const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 v;void main(){float h=clamp(v.y,0.,1.);vec3 top=vec3(.12,.30,.62),hz=vec3(.80,.86,.92);vec3 c=mix(hz,top,pow(h,.5));if(v.y<0.)c=hz*.95;gl_FragColor=vec4(c,1.);}' }));
     scene.add(sky); scene.background = new THREE.Color(0xc9d6e0); scene.fog = new THREE.Fog(0xd8d4c4, 60, 320);
@@ -133,8 +136,19 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
       await done; rt.dispose();
     };
     const prewarm = async () => {
+      let linear: THREE.WebGLRenderTarget | null = null;   // ARS-122 W7: a 1x1 target, for the transmission pass's programs
       try {
         await renderer.compileAsync(scene, camera);
+        // ARS-122 W7: while a transmissive material is on screen (the horse's corneas), three first draws every opaque object again into
+        // a linear target without tone mapping: other programs, which the one-mesh-per-frame draws below never need. A phone without
+        // KHR_parallel_shader_compile linked all of them in the first full frame (vivo: 1.3 s at the landing). Compile them here as well,
+        // and use each once in the one-mesh-per-frame draws below (the first use of a program waits for its link: there it is long done).
+        const glass: THREE.Object3D[] = []; scene.traverseVisible(o => { const m = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial | undefined; if (m && !Array.isArray(m) && m.transmission > 0) glass.push(o); });
+        if (WARM_W7 && glass.length) {
+          linear = new THREE.WebGLRenderTarget(1, 1); const prev = renderer.getRenderTarget(); glass.forEach(o => { o.visible = false; });
+          renderer.setRenderTarget(linear); const done = renderer.compileAsync(scene, camera); renderer.setRenderTarget(prev); glass.forEach(o => { o.visible = true; });
+          await done;
+        }
         await compileShadowDepth();
         const textures = new Set<THREE.Texture>();
         scene.traverse(o => { const m = o as THREE.Mesh; if (!m.material) return; for (const mat of Array.isArray(m.material) ? m.material : [m.material]) for (const v of Object.values(mat)) if (v instanceof THREE.Texture) textures.add(v); });
@@ -143,8 +157,14 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
         // One mesh per frame, so geometry uploads and first-use program work never add up in a single frame.
         const meshes: THREE.Object3D[] = []; scene.traverse(o => { if ((o as THREE.Mesh).isMesh && o.visible) meshes.push(o); });
         meshes.forEach(m => { m.visible = false; });
-        try { for (const m of meshes) { await nextFrame(); if (dead) return; m.visible = true; draw(0, 1); m.visible = false; } }
-        finally { meshes.forEach(m => { m.visible = true; }); }
+        // (ARS-122 W7: with frustum culling off, as the car's warm-up does: a mesh outside the view from the start of the walk was skipped
+        // here and its program then waited for its link in the landing's first frame)
+        const culled = meshes.map(m => m.frustumCulled);
+        try { for (const m of meshes) { await nextFrame(); if (dead) return; m.visible = true; if (WARM_W7) m.frustumCulled = false; draw(0, 1);
+          if (linear && !glass.includes(m)) { const prev = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
+            try { renderer.setRenderTarget(linear); renderer.render(scene, camera); } finally { renderer.setRenderTarget(prev); renderer.shadowMap.autoUpdate = au; } }
+          m.visible = false; } }
+        finally { meshes.forEach((m, i) => { m.visible = true; m.frustumCulled = culled[i]; }); linear?.dispose(); linear = null; }
       } catch { /* warming is an optimisation: the scene still draws without it */ }
     };
     // ARS-071: skip the frame when nobody can see the desert. The hide flag is set on the scene wrapper (.s02-canvas), not on el's own parent,
