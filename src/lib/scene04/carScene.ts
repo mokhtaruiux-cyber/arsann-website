@@ -74,6 +74,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     // ARS-122 W5 (?p3=-freeze: off): a piece that never moves keeps the matrix it was placed with (three.js rebuilt 2,500 of them per frame:
     // 1.5-7 ms on the vivo). Its world matrix still follows its parent (the car's groups are moved by setting their own matrix).
     const FREEZE = feature('freeze');
+    let castersChanged = () => {};   // ARS-122 W1: new meshes joined the scene (set further down when the shadow map is drawn on demand)
     /** call when the piece joins its final parent: updateMatrix() also marks its world matrix for one recompute under that parent */
     const settle = <T extends THREE.Object3D>(o: T) => { if (FREEZE) { o.updateMatrix(); o.matrixAutoUpdate = false; } return o; };
     const fxaa = q.fxaa ? createFxaa(renderer) : null; void fxaa?.compile();   // ARS-121: FXAA instead of MSAA when the preset asks (lib/engine/fxaa.ts)
@@ -684,7 +685,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             scene.remove(hold);
         }
         t = performance.now();
-        list.forEach(([mesh, group]) => groups[group].add(settle(mesh))); slow('add', t);
+        list.forEach(([mesh, group]) => groups[group].add(settle(mesh))); castersChanged(); slow('add', t);
     };
     await build(first, 1);
     for (const [stage, bytes] of laterStages) await build(await decodeStageAsync(data, stage, bytes, feature('workerbuild')), stage);
@@ -936,11 +937,12 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         fleet = { near: instance('traffic'), far: instance('trafficFar') };
         const holder = new THREE.Group(); [...fleet.near, ...fleet.far].forEach(im => holder.add(im));   // ARS-112: compile first, as for the trails
         void renderer.compileAsync(holder, camera, scene).then(() => { lateReady.fleet = true; });
-        [...fleet.near, ...fleet.far].forEach(im => world.add(settle(im)));
+        [...fleet.near, ...fleet.far].forEach(im => world.add(settle(im))); castersChanged();
     };
     /** Drive the boulevard traffic for this moment: constant speed per lane, wrapping at the boulevard's ends (the far end is behind
      *  the opening camera, the near end at Kingdom Centre's canopy); the near copy within TRAFFIC.near metres of the camera, the far copy beyond.
      *  A car that would touch ours (only where our car turns across its lane) is left out for that moment. Positions in Blender space. */
+    const trafficShadow: number[] = [];   // ARS-122 W1: car, copy (near/far) and position of each traffic car within reach of the sun's shadow box
     const drive = (frame: number, time: number) => {
         makeFleet();
         if (!fleet || !TRAFFIC) return false;
@@ -948,12 +950,16 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         for (const im of [...fleet.near, ...fleet.far]) im.visible = on;
         if (!on) return false;
         const [y0, y1] = TRAFFIC.span, L = y1 - y0, cx = camera.position.x, cy = -camera.position.z, cz = camera.position.y;
+        trafficShadow.length = 0;
         TRAFFIC.cars.forEach(([x, y, z, dir], k) => {
             const v = TRAFFIC.speed[dir > 0 ? 0 : 1], yy = ((((y - y0 + dir * v * time) % L) + L) % L) + y0;
             const clear = Math.hypot(x - carPos.x, yy + carPos.z) > 6, near = Math.hypot(x - cx, yy - cy, z - cz) < TRAFFIC.near;
             tm.makeRotationZ(dir > 0 ? Math.PI : 0).setPosition(x, yy, z);
             for (const im of fleet!.near) im.setMatrixAt(k, clear && near ? tm : ZERO);
             for (const im of fleet!.far) im.setMatrixAt(k, clear && !near ? tm : ZERO);
+            // the shadow box is 18 x 18 m around our car and reaches 30 m towards the sun and 30 m away from it (sun.shadow.camera):
+            // a car centred further than 40 m from ours cannot touch it
+            if (clear && Math.hypot(x - carPos.x, yy + carPos.z, z - carPos.y) < 40) trafficShadow.push(k * 2 + (near ? 1 : 0), yy);
         });
         for (const im of [...fleet.near, ...fleet.far]) im.instanceMatrix.needsUpdate = true;
         return true;
@@ -1081,6 +1087,29 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         }
         return false;
     };
+    // ARS-122 W1 (?p3=-shadowidle: off). Only our car, its wheels, the barrier and the traffic cast shadows (the street's are baked), and the
+    // map does not depend on the viewing camera. So it is drawn again only when the sun or a caster moved, appeared or disappeared, not in
+    // every frame (vivo: 2.2-3.7 ms each): checked just before every draw of the scene (after the matrices, before the shadow pass).
+    // The warm-up never redraws it (its camera sees one layer only); the mirror captures do when their frame or the hidden car differs.
+    if (feature('shadowidle')) {
+        renderer.shadowMap.autoUpdate = false;
+        let casters: THREE.Object3D[] | null = null;
+        const snap: number[] = [];
+        castersChanged = () => { casters = null; };
+        const shown = (o: THREE.Object3D | null) => { for (; o; o = o.parent) if (!o.visible) return 0; return 1; };
+        scene.onBeforeRender = (_r, _s, cam) => {
+            if (cam === warmCam) return;
+            if (!casters) { const list: THREE.Object3D[] = []; scene.traverse(o => { if ((o as THREE.Mesh).castShadow) list.push(o); }); casters = list; snap.length = 0; }
+            let k = 0, moved = false;
+            const put = (v: number) => { if (snap[k] !== v) { snap[k] = v; moved = true; } k++; };
+            for (const e of sun.matrixWorld.elements) put(e);
+            for (const e of sun.target.matrixWorld.elements) put(e);
+            for (const o of casters) { put(shown(o)); for (const e of o.matrixWorld.elements) put(e); if (o.userData.vid !== 'fleet') put((o as THREE.InstancedMesh).instanceMatrix?.version ?? 0); }
+            put(trafficShadow.length); for (const v of trafficShadow) put(v);   // traffic: only the cars that can reach the shadow box
+            if (snap.length !== k) { snap.length = k; moved = true; }
+            if (moved) renderer.shadowMap.needsUpdate = true;
+        };
+    }
     const dispose = () => {
         scene.traverse(o => { if (o instanceof THREE.InstancedMesh)
             o.dispose(); });
