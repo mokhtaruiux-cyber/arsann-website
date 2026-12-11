@@ -1,5 +1,5 @@
 'use client';
-import { GATE_TIMEOUT_MS, readiness } from '@/lib/engine/readiness';
+import { GATE_LEAVE_VH, GATE_SHOW_MS, GATE_TIMEOUT_MS, readiness, type SceneId } from '@/lib/engine/readiness';
 import { Component, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ArsannLoader } from './ArsannLoader';
 import { ExperienceCanvas } from './ExperienceCanvas';   // static import: three.js + the canvas ride in the first parallel JS download instead of a second, later request (the canvas only ever renders on the client: `enabled` is false on the server)
@@ -22,6 +22,7 @@ import { lengths } from '@/lib/story/scenes';
 import { StudioMount } from '../studio/StudioMount';
 import { PerfMount } from '../perf/PerfMount';
 import { perf } from '@/lib/perf/flags';
+import { feature } from '@/lib/engine/features';
 
 let webglOk: boolean | null = null;
 function hasWebGL() {
@@ -105,17 +106,40 @@ function Scene01Live({ lang, enabled, onFallback }: { lang: Lang; enabled: boole
     return () => { clearTimeout(timer); if (idleId !== undefined) window.cancelIdleCallback(idleId); off(); };
   }, [ready, enabled, loading]);
   // Scroll gate: the story holds at a hand-off until the next scene can draw, and never longer than GATE_TIMEOUT_MS.
+  // ARS-125 (?p4=-gatewait: the previous rule): a wait is a state, not a reading of the scroll position. The scroll controller puts an
+  // over-scroll back to the gate, so "past the gate" was true only while a finger moved: the message went off after every swipe and came
+  // back with the next one, and its timeout restarted each time (live, vivo V30 Lite; trace: 4 messages in 12 s at one unready gate).
+  // Now a wait starts when the reader reaches the gate of a scene that cannot draw yet, and ends only when that scene is ready, when the
+  // reader goes clearly back, or when the waits at this gate add up to GATE_TIMEOUT_MS (the gate then stays open for that scene). The
+  // message shows once a wait has lasted GATE_SHOW_MS, so a scene that arrives within that time never flashes it.
   const [holding, setHolding] = useState(false); const heldSince = useRef(0); const split = L.split, split3 = L.split3;
+  const wait = useRef<{ id: SceneId | null; since: number; waited: number; open: Set<SceneId> }>({ id: null, since: 0, waited: 0, open: new Set() });
+  const leave = GATE_LEAVE_VH / L.total;   // "clearly back": this much of a screen before the gate, as a fraction of the story
   const gate = useCallback((wanted: number) => {
-    let limit = 1;
-    if (!readiness.has(blender ? 'desert' : 'dive')) limit = split * 0.995;   // under Scene 01's cloud cover
-    else if (!readiness.has('car')) limit = split3;
-    if (wanted <= limit) { heldSince.current = 0; setHolding(false); return 1; }
-    setMount2(true);
-    heldSince.current ||= performance.now();
-    if (performance.now() - heldSince.current > GATE_TIMEOUT_MS) { setHolding(false); return 1; }
-    setHolding(true); return limit;
-  }, [blender, split, split3]);
+    const desert: SceneId = blender ? 'desert' : 'dive';
+    if (!feature('gatewait')) {
+      let limit = 1;
+      if (!readiness.has(desert)) limit = split * 0.995;   // under Scene 01's cloud cover
+      else if (!readiness.has('car')) limit = split3;
+      if (wanted <= limit) { heldSince.current = 0; setHolding(false); return 1; }
+      setMount2(true);
+      heldSince.current ||= performance.now();
+      if (performance.now() - heldSince.current > GATE_TIMEOUT_MS) { setHolding(false); return 1; }
+      setHolding(true); return limit;
+    }
+    const w = wait.current, now = performance.now();
+    // the same gates as before: the desert under Scene 01's cloud cover, then the car at the end of the horse walk
+    const need: [SceneId, number] | null = !readiness.has(desert) ? [desert, split * 0.995] : !readiness.has('car') ? ['car', split3] : null;
+    if (!need || w.open.has(need[0])) { w.id = null; w.since = 0; w.waited = 0; setHolding(false); return 1; }
+    const [id, limit] = need;
+    if (w.id !== id) { w.id = id; w.since = 0; w.waited = 0; }
+    if (wanted > limit) { setMount2(true); if (!w.since) w.since = now; }   // at the gate (or pushing past it): waiting
+    else if (w.since && limit - wanted > leave) { w.waited += now - w.since; w.since = 0; }   // clearly back: no longer waiting here
+    const waited = w.waited + (w.since ? now - w.since : 0);
+    if (waited > GATE_TIMEOUT_MS) { w.open.add(id); w.since = 0; setHolding(false); return 1; }
+    setHolding(!!w.since && waited >= GATE_SHOW_MS);
+    return wanted > limit ? limit : 1;
+  }, [blender, split, split3, leave]);
   useEffect(() => {
     if (!enabled) return; const ss_ = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     const root = document.documentElement; root.dataset.sky = 'space';

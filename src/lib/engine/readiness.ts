@@ -7,5 +7,9 @@ export const readiness = {
   has(id: SceneId) { return done.has(id); },
   subscribe(l: () => void) { listeners.add(l); return () => { listeners.delete(l); }; },
 };
-/** Longest the story may be held for a scene that does not arrive. After that the visitor goes through. */
+/** Longest the story may be held for a scene that does not arrive (ARS-125: the waits at one gate added up). After that the visitor goes through. */
 export const GATE_TIMEOUT_MS = 15_000;
+/** ARS-125: the gate's message shows once a wait at a gate has lasted this long (a scene that arrives sooner never flashes it). */
+export const GATE_SHOW_MS = 350;
+/** ARS-125: a reader this far before a gate (in vh of scroll, a third of a screen) has gone back: the wait there ends (its time still counts). */
+export const GATE_LEAVE_VH = 33;

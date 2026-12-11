@@ -3,6 +3,7 @@
  *    ?p1=off                     all Phase 1 changes off (the Phase 0 behaviour)
  *    ?p1=-handoff,-workerbuild   single changes off
  *    ?p3=off, ?p3=-freeze        the same for the Phase 3 draw-call milestone (docs/reports/DRAWCALL_MILESTONE_PLAN_2026-12-11.md)
+ *    ?p4=off, ?p4=-lookahead     the same for the ARS-125 loading corrections (docs/audit/2026-12-11-loading)
  *  Defaults are the values below. Items 1 (one shader program per task) and 2 (car preparation paused at the Earth) were removed after
  *  the vivo runs; a diagnostics build with ?perf=noparallelext (lib/perf/flags.ts) still compiles shaders on a Mac the way that phone does. */
 const DEFAULTS = {
@@ -56,14 +57,20 @@ const PHASE3 = {
    *  Nothing is heard while suspended, and the first running frame sets every target from that moment, as before. */
   audiogate: true,
 };
-const GROUPS = { p1: Object.keys(DEFAULTS), p3: Object.keys(PHASE3) } as const;
-export type Feature = keyof typeof DEFAULTS | keyof typeof PHASE3;
+/** ARS-125 (?p4=off, ?p4=-lookahead …): loading and readiness corrections after the vivo V30 Lite report (docs/audit/2026-12-11-loading). */
+const PHASE4 = {
+  /** the scroll gate's wait is a state: its message no longer goes off after every swipe at a scene that is not ready, and its timeout
+   *  counts the time actually waited there (off: the previous rule, which read the scroll position every frame) */
+  gatewait: true,
+};
+const GROUPS = { p1: Object.keys(DEFAULTS), p3: Object.keys(PHASE3), p4: Object.keys(PHASE4) } as const;
+export type Feature = keyof typeof DEFAULTS | keyof typeof PHASE3 | keyof typeof PHASE4;
 
 let parsed: Record<Feature, boolean> | null = null;
 const asked = new Set<Feature>();
 function read(): Record<Feature, boolean> {
   if (parsed) return parsed;
-  const out: Record<Feature, boolean> = { ...DEFAULTS, ...PHASE3 };
+  const out: Record<Feature, boolean> = { ...DEFAULTS, ...PHASE3, ...PHASE4 };
   if (typeof window !== 'undefined') {
     const params = new URLSearchParams(window.location.search);
     for (const [name, keys] of Object.entries(GROUPS) as [keyof typeof GROUPS, readonly string[]][]) {
