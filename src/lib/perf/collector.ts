@@ -183,7 +183,7 @@ export function device() {
     cores: navigator.hardwareConcurrency ?? null, deviceMemoryGB: nav.deviceMemory ?? null, connection: nav.connection ? { type: nav.connection.effectiveType, downlink: nav.connection.downlink, saveData: nav.connection.saveData } : null,
     screen: `${screen.width}x${screen.height}`, viewport: `${innerWidth}x${innerHeight}`, dpr: devicePixelRatio, refreshIntervalMs: r1(interval), compactLayout: compact(),
     lang: document.documentElement.lang, reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
-    phase1: features(),   // ARS-120: which Phase 1 changes were on (?p1=)
+    phase1: features(),   // ARS-120 / ARS-122: which Phase 1 and Phase 3 changes were on (?p1=, ?p3=)
     quality: qualitySummary(),   // ARS-121: the quality preset in use (?quality=)
   };
 }

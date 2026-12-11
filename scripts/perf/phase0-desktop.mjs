@@ -28,7 +28,7 @@ const page = await ctx.newPage(); const errors = [];
 page.on('pageerror', e => errors.push('pageerror: ' + e.message)); page.on('console', m => { if (['error', 'warning'].includes(m.type())) errors.push(m.type() + ': ' + m.text().slice(0, 240)); });
 const lang = flag('lang', 'en'); const base = `http://localhost:${port}/arsann-website/${lang}/`;
 const open = async (perf, hud = '1') => {
-  const q = new URLSearchParams(); if (hud) q.set('hud', hud); if (perf) q.set('perf', perf); if (flag('p1')) q.set('p1', flag('p1'));   // ARS-120 Phase 1 switches
+  const q = new URLSearchParams(); if (hud) q.set('hud', hud); if (perf) q.set('perf', perf); if (flag('p1')) q.set('p1', flag('p1')); if (flag('p3')) q.set('p3', flag('p3'));   // ARS-120 Phase 1 / ARS-122 Phase 3 switches
   if (flag('quality')) q.set('quality', flag('quality')); if (flag('profile')) q.set('profile', flag('profile')); if (flag('qaa')) q.set('qaa', flag('qaa'));   // ARS-121 presets
   await page.goto(base + '?' + q, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction(() => !document.querySelector('.arsann-loader') && document.querySelector('.s01-canvas')?.dataset.ready === 'true', null, { timeout: 120000 });
