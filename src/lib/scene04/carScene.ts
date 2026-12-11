@@ -71,6 +71,11 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     adopt(renderer, 'car');
+    // ARS-122 W5 (?p3=-freeze: off): a piece that never moves keeps the matrix it was placed with (three.js rebuilt 2,500 of them per frame:
+    // 1.5-7 ms on the vivo). Its world matrix still follows its parent (the car's groups are moved by setting their own matrix).
+    const FREEZE = feature('freeze');
+    /** call when the piece joins its final parent: updateMatrix() also marks its world matrix for one recompute under that parent */
+    const settle = <T extends THREE.Object3D>(o: T) => { if (FREEZE) { o.updateMatrix(); o.matrixAutoUpdate = false; } return o; };
     const fxaa = q.fxaa ? createFxaa(renderer) : null; void fxaa?.compile();   // ARS-121: FXAA instead of MSAA when the preset asks (lib/engine/fxaa.ts)
     const scene = new THREE.Scene();
     const bake = JSON.parse(await (await store.file('bake.json')).text());
@@ -113,6 +118,19 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     world.matrixAutoUpdate = false;
     world.matrix.copy(Z_UP);
     scene.add(world);
+    // ARS-122 W5: frozen pieces (settle()) are not even visited by three.js: below `world` (whose own matrix never changes after the first frame) only children that
+    // move, hold children, or were just placed are updated; a forced or first update still goes through everything as before.
+    // The scene itself must stop recomposing its (identity) matrix: three.js then marks it changed and recomputes every world matrix below it in every frame.
+    world.matrixWorldNeedsUpdate = true;
+    if (FREEZE) {
+        scene.matrixAutoUpdate = false;
+        const walk = THREE.Object3D.prototype.updateMatrixWorld;
+        world.updateMatrixWorld = function (this: THREE.Object3D, force?: boolean) {
+            if (force || this.matrixWorldNeedsUpdate) return walk.call(this, force);
+            const list = this.children;
+            for (let i = 0, n = list.length; i < n; i++) { const c = list[i]; if (c.matrixAutoUpdate || c.matrixWorldNeedsUpdate || c.children.length) c.updateMatrixWorld(false); }
+        };
+    }
     const textures: THREE.Texture[] = [];
     const texture = async (name: string) => {
         const t = await image(name, true);
@@ -666,7 +684,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             scene.remove(hold);
         }
         t = performance.now();
-        list.forEach(([mesh, group]) => groups[group].add(mesh)); slow('add', t);
+        list.forEach(([mesh, group]) => groups[group].add(settle(mesh))); slow('add', t);
     };
     await build(first, 1);
     for (const [stage, bytes] of laterStages) await build(await decodeStageAsync(data, stage, bytes, feature('workerbuild')), stage);
@@ -686,7 +704,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             const mesh = new THREE.InstancedMesh(unit, materials[m], ids.length); mesh.userData.vid = `f${m}.${ci}`; mesh.userData.group = 'static';
             ids.forEach((id, i) => { const [x, y, hx, hy, h] = list[id]; mesh.setMatrixAt(i, box.makeScale(hx * 2, hy * 2, h).setPosition(x, y, 0)); });
             mesh.computeBoundingSphere();
-            world.add(mesh);
+            world.add(settle(mesh));
         }
     }
     // light date palms
@@ -724,7 +742,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         const make = (geo: THREE.BufferGeometry, mat: THREE.Material) => {
             const mesh = new THREE.InstancedMesh(geo, mat, ids.length);
             ids.forEach((id, i) => { const p = data.palms[id]; mesh.setMatrixAt(i, new THREE.Matrix4().makeRotationZ(id * 2.4).scale(new THREE.Vector3(p[3], p[3], p[3])).setPosition(p[0], p[1], p[2])); });
-            mesh.computeBoundingSphere(); world.add(mesh);
+            mesh.computeBoundingSphere(); world.add(settle(mesh));
             return mesh;
         };
         const near = [make(trunkGeo, palmMats[0]), make(crownGeo, palmMats[1])], farOnes = [make(trunkFar, palmMats[0]), make(crownFar, palmMats[1])];
@@ -918,7 +936,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         fleet = { near: instance('traffic'), far: instance('trafficFar') };
         const holder = new THREE.Group(); [...fleet.near, ...fleet.far].forEach(im => holder.add(im));   // ARS-112: compile first, as for the trails
         void renderer.compileAsync(holder, camera, scene).then(() => { lateReady.fleet = true; });
-        [...fleet.near, ...fleet.far].forEach(im => world.add(im));
+        [...fleet.near, ...fleet.far].forEach(im => world.add(settle(im)));
     };
     /** Drive the boulevard traffic for this moment: constant speed per lane, wrapping at the boulevard's ends (the far end is behind
      *  the opening camera, the near end at Kingdom Centre's canopy); the near copy within TRAFFIC.near metres of the camera, the far copy beyond.
