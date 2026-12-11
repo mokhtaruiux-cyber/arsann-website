@@ -15,7 +15,7 @@ const recorder = fs.readFileSync(new URL('./recorder.js', import.meta.url), 'utf
 const [ADB, ...ADB_ARGS] = (process.env.ADB || 'adb -P 5038').split(' ').filter(Boolean);   // e.g. ADB="adb -P 5038" (or a wrapper script)
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const wake = () => { try { execFileSync(ADB, [...ADB_ARGS, 'shell', 'input', 'keyevent', 'KEYCODE_WAKEUP'], { timeout: 8000 }); } catch { /* no adb: the owner keeps the screen on */ } };
-const tabs = (await (await fetch('http://localhost:9333/json/list')).json()).filter(t => t.type === 'page' && /\/arsann-website\//.test(t.url));
+const tabs = (await (await fetch('http://localhost:9333/json/list')).json()).filter(t => t.type === 'page' && t.url.startsWith(new URL(url).origin + '/arsann-website/en/'));   // only the ARSANN tab of the page being measured (same origin and path): the phone's other tabs are never touched
 if (!tabs.length) throw new Error('no ARSANN tab open on the phone');
 const ws = new WebSocket(tabs[0].webSocketDebuggerUrl); await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
 let id = 0; const pending = new Map();

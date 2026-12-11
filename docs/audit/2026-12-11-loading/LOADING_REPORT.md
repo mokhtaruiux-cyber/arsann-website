@@ -204,3 +204,33 @@ They are slightly above the bound documented for the Scene 09 table (22 px, step
   - the gate behaviour and the city frame times on production.
 
   A second run on the corrected build (served from this Mac through `adb reverse`) gives the before/after on the same phone.
+
+## 11. The real vivo V30 Lite (2026-12-11, paired over USB; read-only reads plus one reading pass per run)
+
+**Device (read in the page and from adb):**
+- model V2342, Android 16, Chrome 158;
+- GPU Adreno 610 (ANGLE), 8 cores, 8 GB, WebGL2 with 4× MSAA, no `KHR_parallel_shader_compile`;
+- display **60 Hz** (the 120 Hz hypothesis in §5b is ruled out);
+- tier chosen by the site: **Medium** (benchmark 14–25 ms/MP/pass, the same class as the V23e), so §5c is also ruled out;
+- battery 20 % and charging, power saving off, thermal status normal (CPU about 60 °C, GPU about 50 °C), CPU clocks not throttled.
+
+**Runs** (reading pace, through the start of the city, the owner's own phone and Wi-Fi):
+
+| Run | Car ready | Table on | Gate message | City frames |
+|---|---|---|---|---|
+| Production `fdb71aa`, repeat visit | 33.4 s | 65.2 s | 0 | median 300 ms, 2.9 fps |
+| Corrected, first visit | 30.1 s | 42.4 s | 0 | median 267 ms, 2.9 fps |
+| Corrected, repeat visit | 29.8 s | 42.1 s | 0 | median 250 ms, 3.4 fps |
+| Corrected with `?p4=off` | 31.3 s | 61.0 s | 0 | median 267–350 ms, 2.5–3.6 fps |
+| Corrected, `?quality=low` | – | 44.1 s | 0 | median 283 ms, 2.7 fps |
+
+**What this shows:**
+- **The corrections work on the device:** the table turns on 19–23 s sooner, and a first visit on a cold cache is no slower than a repeat visit of production.
+- **The gate message did not appear in any run.** The reading pace was slower than the car's download, so the gates were never hit. The repeated message is covered by the emulated traces (§1, §7).
+- **The city is 3 fps on this phone whatever the table does.** The Earth runs at about 43 fps and the desert walk at about 13 fps, with one 2.2 s freeze when the car scene becomes ready.
+- **It is not pixel-bound:** the Low preset (fewer pixels) changes nothing.
+- **It is not throttling:** the phone is cool and unthrottled.
+- **So it is CPU-side:** about 2,000 pieces to submit and draw each frame, on an Adreno 610 and a slower CPU than the V23e's. It needs the CPU profile of the car world on this device (the Phase 3 W0 procedure) before any change.
+
+**Not changed:** the engine. No further tuning was started (owner's rule: no broad optimization campaign).
+**Raw runs:** `perf-results/v30lite/*.json` (local, not committed).
