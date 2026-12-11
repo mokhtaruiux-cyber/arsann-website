@@ -1556,3 +1556,16 @@ Report: `docs/audit/2026-12-11-phase3/PHASE3_REPORT.md`. Rollback: `docs/audit/2
 - the mirror capture's last face (cube mipmaps) takes 319 ms; changing it needs owner OK;
 - a 1 s frame at P ≈ 0.21 from GSAP's scroll read after a DOM change, plus GC;
 - W3 texture arrays, W4 visibility per item, W8 GPU-side culling.
+
+### 30.6 Release candidate RC1 and the end of the optimisation milestone (2026-12-11, local)
+
+Document: `docs/audit/2026-12-11-rc1/RELEASE_CANDIDATE.md`.
+
+- **Owner decision 2026-12-11:** Phase 3 accepted, milestone closed; no further optimisation or benchmarking before the owner's visual review of the whole experience on desktop and phone.
+- **Candidate:** `candidate/2026-12-11-rc1` = production `fc277ec` + Phase 2 (`e6fc4c8`) + Phase 3 with W9 (`a9e9376`) + the RC document. Local; not pushed, merged or deployed.
+- **Review build:** `lan-rc1`, a normal export with no diagnostics, served on port 3200 (launch entry `lan-rc1`). The desktop keeps today's rules (Ultra).
+- **Performance** (RC §3): every step was measured against its predecessor in the same session.
+  - **Final same-session check against the Phase 2 candidate:** whole story 29.7 → 31.2 fps; main-thread blocking 2.6 → 0.4–1.0 s.
+  - **End to end against Phase 0 (indicative, across sessions):** whole story about 18 → 31 fps, car chapters about 10 → 20–29 fps, worst frame 1,078 → 374–574 ms.
+- **Open owner decision:** `onepalette` (phones only, ≤ 0.49 % of a frame) is on in RC1 and is judged at the review with `?p3=-onepalette`. Turning it off is one line.
+- **Integrity at RC1:** 2,376 of 2,376 protected files and 68 of 68 Blender files unchanged; since production, the only changed file under `public/` is the derived `pvs-car.json`.
