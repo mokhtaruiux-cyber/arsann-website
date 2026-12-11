@@ -42,9 +42,13 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     data.points = [] as { name: string; p: number[]; from: number; near: number }[];
     const steamPts: { name: string; kind: 'jet' | 'vent'; p: number[]; d: number[]; reach: number }[] = [...(data.steam ?? [])];   // ARS-109
     const segments: { id: string; from: number; to: number }[] = [];   // film frames of each later scene
-    for (const L of LATER_SCENES) {
-        if (!STORY.find(s => s.id === L.id)?.live) continue;
-        const files = await carFiles(L.dir), unzip = async (n: string) => gunzip(await files.file(n));
+    // ARS-125 (?p4=-lookahead: one file after another, as before): every live later scene's files are asked for at once (shared with the
+    // look-ahead's downloads, or read from the store); they are still unpacked and merged one scene after another, in the same order
+    const laterLive = LATER_SCENES.filter(L => STORY.find(s => s.id === L.id)?.live);
+    const asked = feature('lookahead') ? new Map(laterLive.map(L => [L.dir, carFiles(L.dir).then(f => { const got = new Map(['scene.json.gz', 's1.bin.gz', 's2.bin.gz', 's3.bin.gz'].map(n => [n, f.file(n)])); got.forEach(g => g.catch(() => {})); return got; })])) : null;
+    asked?.forEach(a => a.catch(() => {}));
+    for (const L of laterLive) {
+        const files = await carFiles(L.dir), early = await asked?.get(L.dir), unzip = async (n: string) => gunzip(await (early?.get(n) ?? files.file(n)));
         const d: any = JSON.parse(new TextDecoder().decode(await unzip('scene.json.gz')));
         await breathe();
         const nMat = data.materials.length, nGeom = data.geoms.length, base = 10 * (laterStages.length / 3 + 1), from = data.frames.length;

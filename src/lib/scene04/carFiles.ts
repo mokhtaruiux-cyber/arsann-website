@@ -2,6 +2,8 @@
  *  pulled in just to fetch files. */
 import { asset } from '@/lib/asset';
 import { sceneFile, sceneManifest } from '@/lib/engine/sceneStore';
+import { feature } from '@/lib/engine/features';
+import { STORY } from '@/lib/story/scenes';
 
 const DIR = '/models/scene04/';
 /** Still pictures of the film (frame numbers), shown while the live scene is on its way. */
@@ -25,7 +27,16 @@ export async function prefetchCar() {
   try {
     const { manifest, file } = await carFiles();
     const rank = (n: string) => n.startsWith('still/') ? 0 : n.startsWith('s2') ? 2 : n.startsWith('s3') ? 3 : 1;
-    for (const name of Object.keys(manifest.files).sort((a, b) => rank(a) - rank(b))) await file(name);
+    const names = Object.keys(manifest.files).sort((a, b) => rank(a) - rank(b));
+    if (!feature('lookahead')) { for (const name of names) await file(name); return; }
+    // ARS-125: the later scenes' files before the car's last two stages: the car's first view reads every live later scene (carScene.ts)
+    for (const name of names.filter(n => rank(n) <= 1)) await file(name);
+    for (const L of LATER_SCENES) {
+      if (!STORY.find(s => s.id === L.id)?.live) continue;
+      const later = await carFiles(L.dir);
+      for (const name of Object.keys(later.manifest.files)) await later.file(name);
+    }
+    for (const name of names.filter(n => rank(n) > 1)) await file(name);
   } catch (err) {
     started = false;
     console.warn('[scene04] background download stopped; the scene will fetch what is missing', err);

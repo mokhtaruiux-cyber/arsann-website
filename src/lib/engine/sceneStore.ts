@@ -1,3 +1,4 @@
+import { feature } from '@/lib/engine/features';
 /** Scene files are kept in the browser (Cache Storage), so a scene is downloaded once and can be fetched in the background
  *  before the visitor reaches it. Each file URL carries the scene's version; a new version replaces the old copies.
  *  Where the browser offers no storage (private modes, plain http), files are simply downloaded. */
@@ -7,8 +8,17 @@ type Job = { file: Promise<Blob>; got: number; listeners: Set<(bytes: number) =>
 
 const open = async () => { try { return 'caches' in globalThis ? await caches.open(STORE) : null; } catch { return null; } };
 
-/** The list of a scene's files. Always asked from the network first; the stored copy serves when it cannot be reached. */
-export async function sceneManifest(url: string): Promise<{ version: string; files: Record<string, number> }> {
+type Manifest = { version: string; files: Record<string, number> };
+const manifests = new Map<string, Promise<Manifest>>();
+/** The list of a scene's files. Always asked from the network first; the stored copy serves when it cannot be reached.
+ *  ARS-125 (?p4=-lookahead: as before): asked once per page; later callers share that answer (it was asked again by each caller). */
+export function sceneManifest(url: string): Promise<Manifest> {
+  if (!feature('lookahead')) return fetchManifest(url);
+  let m = manifests.get(url);
+  if (!m) { m = fetchManifest(url); manifests.set(url, m); m.catch(() => manifests.delete(url)); }
+  return m;
+}
+async function fetchManifest(url: string): Promise<Manifest> {
   const cache = await open();
   try {
     const r = await fetch(url, { cache: 'no-cache' });

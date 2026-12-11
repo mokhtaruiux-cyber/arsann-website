@@ -23,6 +23,7 @@ import { StudioMount } from '../studio/StudioMount';
 import { PerfMount } from '../perf/PerfMount';
 import { perf } from '@/lib/perf/flags';
 import { feature } from '@/lib/engine/features';
+import { lookahead } from '@/lib/engine/lookahead';
 
 let webglOk: boolean | null = null;
 function hasWebGL() {
@@ -91,6 +92,7 @@ function Scene01Live({ lang, enabled, onFallback }: { lang: Lang; enabled: boole
   const blender = useSyncExternalStore(noSub, readBlenderFlag, () => true); // default since owner approval; ?scene03=old restores the previous canvas // Scenes 02 and 03 share one desert renderer.
   useEffect(() => {
     if (!ready || !enabled || loading) return;
+    if (perf.on('preload')) lookahead();   // ARS-125: the next scenes' files start downloading now (network only; lib/engine/lookahead.ts)
     const c = (navigator as Navigator & { connection?: { downlink?: number; effectiveType?: string; saveData?: boolean } }).connection;
     const slow = c?.saveData || ['slow-2g', '2g', '3g'].includes(c?.effectiveType ?? '') || (c?.downlink ?? 10) < 3;
     let idleId: number | undefined;

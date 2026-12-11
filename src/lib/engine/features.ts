@@ -62,6 +62,10 @@ const PHASE4 = {
   /** the scroll gate's wait is a state: its message no longer goes off after every swipe at a scene that is not ready, and its timeout
    *  counts the time actually waited there (off: the previous rule, which read the scroll position every frame) */
   gatewait: true,
+  /** network-only look-ahead: once the loader has closed, the next scenes' files download in story order, one at a time, into the
+   *  browser's caches (the desert's model, then the car world's first-view files, the later scenes, the car's last stages). Nothing is
+   *  decoded, built or drawn early: each scene still prepares when its own rules say so, from files that are already here */
+  lookahead: true,
 };
 const GROUPS = { p1: Object.keys(DEFAULTS), p3: Object.keys(PHASE3), p4: Object.keys(PHASE4) } as const;
 export type Feature = keyof typeof DEFAULTS | keyof typeof PHASE3 | keyof typeof PHASE4;

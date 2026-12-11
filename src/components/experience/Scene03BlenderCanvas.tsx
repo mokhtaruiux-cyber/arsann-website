@@ -24,6 +24,8 @@ import { createDesertPlants } from './Scene03DesertPlants';
 import { handoff } from '@/lib/engine/handoff';
 import { feature } from '@/lib/engine/features';
 import { quality } from '@/lib/perf/quality';
+import { desertModelUrl } from '@/lib/engine/lookahead';
+import { sceneFile } from '@/lib/engine/sceneStore';
 
 type Key = { p: number; T: THREE.Vector3; az: number; el: number; R: number; fov: number };
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -72,7 +74,12 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
     scene.add(camera); const atmosphere = makeDesertDiveAtmosphere(scene, camera);   // the dive's clouds, arcs and MADINAH marker live over this same desert
     let mixer: THREE.AnimationMixer | null = null, deck: CloudDeck | null = null, ground: THREE.Object3D | null = null, gold: ReturnType<typeof createGoldLink> = null, tracks: ReturnType<typeof createSandTracks> | null = null, plants: ReturnType<typeof createDesertPlants> | null = null, ready = false, dead = false; const clock = new THREE.Clock();
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    const fetchModel = async () => { for (let attempt = 0; ; attempt++) { try { return await loader.loadAsync(asset('/models/scene03/heritage-blender.glb') + '?v=20261205a'); } catch (e) { if (dead || attempt >= 2) throw e; await new Promise(r => setTimeout(r, 800 * (attempt + 1))); } } };
+    // ARS-125 (?p4=-lookahead: the loader downloads it, as before): the model comes through the scene store, where the look-ahead may
+    // already have put it (or is still downloading it: this then shares that download); the same bytes, parsed the same way
+    const fetchModel = async () => { for (let attempt = 0; ; attempt++) { try {
+      if (!feature('lookahead')) return await loader.loadAsync(asset('/models/scene03/heritage-blender.glb') + '?v=20261205a');
+      const url = desertModelUrl(); return await loader.parseAsync(await (await sceneFile(url)).arrayBuffer(), THREE.LoaderUtils.extractUrlBase(url));
+    } catch (e) { if (dead || attempt >= 2) throw e; await new Promise(r => setTimeout(r, 800 * (attempt + 1))); } } };
     const atlas = loadPuffAtlas().catch(() => null);   // the dive's clouds: the same sprites the Earth ends on
     Promise.all([fetchModel(), atlas]).then(([g, puffs]) => {
       if (dead) return;
