@@ -1011,7 +1011,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             const arc = arcs.get(name);
             if (arc) paths.push({ id: 'arc ' + name, kind: 'arc', from: lo, to: end, apex: arc.box.max.z - 1, vis: arc.vis });
         }
-        trails = createTrails(paths); trails.group.userData.perf = 'trails';
+        trails = createTrails(paths, { merge: feature('trailmerge') }); trails.group.userData.perf = 'trails';
         world.add(trails.group);
         // ARS-112: created inside a film frame, so their shaders would compile in that frame (~90 ms on a phone); compile them in parallel
         // and keep them out of the picture until then (render() hides them while `lateReady` is false)
