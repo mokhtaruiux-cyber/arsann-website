@@ -35,10 +35,15 @@ const PRESETS: Record<Tier, Omit<Quality, 'mode' | 'source' | 'settled'>> = {
   ultra:  { fps: 60, car: { dpr: 1.5,  msaa: true,  fxaa: false, floor: 1,    shadow: 1024 }, desert: { dpr: 1.5,  msaa: true,  fxaa: false, floor: 1,    shadow: 3072 }, earth: { dprMax: 2,    samples: 2 } },
   // High = today's phone values (iPhone 13+, recent flagships); every phone today gets the Earth's low texture tier: 1.5, no MSAA
   high:   { fps: 60, car: { dpr: 1.6,  msaa: true,  fxaa: false, floor: 1,    shadow: 1024 }, desert: { dpr: 1.5,  msaa: true,  fxaa: false, floor: 1,    shadow: 2048 }, earth: { dprMax: 1.5,  samples: 0 } },
-  // Medium: the provisional default for vivo-class phones (owner, 2026-12-11), measured per renderer (Phase 2 report §5)
-  medium: { fps: 60, car: { dpr: 1.25, msaa: true,  fxaa: false, floor: 0.85, shadow: 1024 }, desert: { dpr: 1.25, msaa: true,  fxaa: false, floor: 0.85, shadow: 2048 }, earth: { dprMax: 1.5,  samples: 0 } },
-  // Low: the alternative performance tier; no MSAA, pixel ratio about 1. The 30 fps lock is off (it halved the Earth and desert on the vivo)
-  low:    { fps: 60, car: { dpr: 1,    msaa: false, fxaa: false, floor: 0.75, shadow: 1024 }, desert: { dpr: 1,    msaa: false, fxaa: false, floor: 0.75, shadow: 2048 }, earth: { dprMax: 1.25, samples: 0 } },
+  // Medium: the provisional default for vivo-class phones (owner, 2026-12-11). Set per renderer from the vivo runs (Phase 2 report §5):
+  //  - car world: FXAA instead of MSAA (faster there, edges still smoothed); the desert keeps MSAA (it costs the desert nothing measurable);
+  //    the Earth keeps today's phone values;
+  //  - car and desert hold one pixel ratio for the whole sequence (dpr = floor): on the vivo every preset settled at its floor anyway, after
+  //    visible steps down in the middle of the hand-off and the drive. Only weak profiled phones get Medium, so nothing sharper is lost.
+  medium: { fps: 60, car: { dpr: 0.85, msaa: false, fxaa: true,  floor: 0.85, shadow: 1024 }, desert: { dpr: 0.85, msaa: true,  fxaa: false, floor: 0.85, shadow: 2048 }, earth: { dprMax: 1.5,  samples: 0 } },
+  // Low: the alternative performance tier. FXAA (measured free at Low on the vivo) instead of no anti-aliasing; fixed pixel ratio 0.75.
+  // The 30 fps lock is off (it halved the Earth and desert on the vivo); ?qfps=30 keeps it testable
+  low:    { fps: 60, car: { dpr: 0.75, msaa: false, fxaa: true,  floor: 0.75, shadow: 1024 }, desert: { dpr: 0.75, msaa: false, fxaa: true,  floor: 0.75, shadow: 2048 }, earth: { dprMax: 1.25, samples: 0 } },
 };
 
 export const coarse = () => typeof window !== 'undefined' && matchMedia('(pointer: coarse)').matches;
