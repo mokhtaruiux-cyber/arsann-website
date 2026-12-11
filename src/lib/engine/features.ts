@@ -66,6 +66,9 @@ const PHASE4 = {
    *  browser's caches (the desert's model, then the car world's first-view files, the later scenes, the car's last stages). Nothing is
    *  decoded, built or drawn early: each scene still prepares when its own rules say so, from files that are already here */
   lookahead: true,
+  /** the car's visibility table applies as soon as every stage is built (the full piece list exists then), not after the mirror captures:
+   *  a first visit no longer draws the whole city through the warm-up and the captures, which never use the table anyway */
+  pvsearly: true,
 };
 const GROUPS = { p1: Object.keys(DEFAULTS), p3: Object.keys(PHASE3), p4: Object.keys(PHASE4) } as const;
 export type Feature = keyof typeof DEFAULTS | keyof typeof PHASE3 | keyof typeof PHASE4;

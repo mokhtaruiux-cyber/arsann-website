@@ -137,8 +137,12 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
         void standIn().then(() => { if (!car && built && still.style.display === 'block' && still.src) readiness.mark('car'); });
         made.complete.catch(err => { if (!abort.signal.aborted) console.warn('[scene04] some car scene detail did not load', err); });
         // ARS-120 item 5 (?p1=-pvs: off): visibility table along the film, applied after every stage and the mirror captures; a stale table is ignored
-        if (feature('pvs')) void made.complete.then(async () => { const { loadPvs } = await import('@/lib/scene04/pvs'); const p = await loadPvs(made.scene, made.total);
-          if (p && !abort.signal.aborted) { made.setCull(p); dirty = true; } }).catch(() => { /* without the table the scene draws everything, as before */ });
+        // ARS-125 (?p4=-pvsearly: after the mirror captures, as before): as soon as every stage is built. The warm-up and the mirror captures
+        // never use the table (it acts only inside the film's own render), so they are unchanged; a first visit stops drawing the whole city
+        // through them. If the piece list does not match yet, the table is tried again once everything is complete.
+        if (feature('pvs')) { const apply = async () => { const { loadPvs } = await import('@/lib/scene04/pvs'); const p = await loadPvs(made.scene, made.total);
+            if (p && !abort.signal.aborted) { made.setCull(p); dirty = true; } return !!p; };
+          void (feature('pvsearly') ? made.stages.then(apply).then(on => on || made.complete.then(apply)) : made.complete.then(apply)).catch(() => { /* without the table the scene draws everything, as before */ }); }
       } catch (err) { if (!abort.signal.aborted) { console.error('[scene04] live car scene failed, using the image sequence', err); onError(); } }
     };
     // ARS-103: nothing of the car film (12 MB download, gunzip + JSON parse + geometry build, GPU warm-up) may run while the Earth is on screen:

@@ -1149,7 +1149,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const timings = { fetchMs: Math.round(tFetched - t0), buildMs: Math.round(tBuilt - tFetched), compileMs: Math.round(tCompiled - tBuilt), firstViewMs: Math.round(tCompiled - t0), fullMs: 0,
         get buildCpuMs() { return Object.fromEntries(Object.entries(buildCpu).map(([k, v]) => [k, Math.round(v)])); }, get bakeDigest() { return bakeDigest.toString(16); } };
     let lastFrame = 0, frozen = false;   // frozen: ARS-112 mirror capture in progress
-    let stagesDone = false, warmedAll = () => {};
+    let stagesDone = false, warmedAll = () => {}, stagesBuilt = () => {};
+    const stages = new Promise<void>(r => { stagesBuilt = r; });
     const warmDone = new Promise<void>(r => { warmedAll = r; });
     const complete = (async () => {
         for (const stage of [2, 3]) {
@@ -1161,7 +1162,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             onStage?.(stage);
         }
         timings.fullMs = Math.round(performance.now() - t0);
-        stagesDone = true;   // ARS-111: until now the warm-up must keep going (it used to stop for good if it caught up before stage 2 arrived)
+        stagesDone = true; stagesBuilt();   // ARS-125: every piece exists now (the visibility table can apply)   // ARS-111: until now the warm-up must keep going (it used to stop for good if it caught up before stage 2 arrived)
         await breathe();
         if (perf.on('reflect') && materials.some((m: any) => mirrorNames.test(m.name))) {
             // ARS-111: the capture used to stall the page 0.35 s (desktop) because it was the first draw in a cube render target: every
@@ -1310,7 +1311,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         fxaa?.dispose(); renderer.dispose();
         renderer.forceContextLoss();
     };
-    return { renderer, scene, camera, render, animating, resize, labels, dispose, warmStep, caughtUp: () => caught, frames: carFrames, total: data.frames.length, segments, timings, complete, lastFrame: () => lastFrame,
+    return { renderer, scene, camera, render, animating, resize, labels, dispose, warmStep, caughtUp: () => caught, frames: carFrames, total: data.frames.length, segments, timings, complete, stages, lastFrame: () => lastFrame,
         /** ARS-120 item 5: visibility table along the film (lib/scene04/pvs.ts); null = off */
         setCull: (c: typeof cull) => { cull = c; }, culled: () => culled };
 }
