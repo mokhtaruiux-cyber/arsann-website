@@ -32,3 +32,16 @@
 
 - Blender cross-check (P3-M2): `shasum -a 256 -c ~/ARSANN/_backups/2026-12-10-phase0/blender_checksums_after_phase0.sha256`: 68 of 68 OK. Tracked blob `export/scene01_export_copy.blend` = `cb07717d` in HEAD (`6c1e8bf`) and in the working tree; no `*.blend*` file modified in git status.
 - The six new files are the same six as at P3-M1: `public/data/pvs-car.json` (sha256 `cc29cdd760e6e381…`, as in DERIVATIVES.md) and five Phase 2 report screenshots. No GLB, texture or Blender file was opened for writing in Phase 3.
+### 2026-12-11T16:28:46.404Z · P3-M3 (cross-fade root cause + W9 audiogate, HEAD f7cd691 + working tree) · PASS
+- re-hashed 2382 files in 3.5 s against asset_integrity_baseline.tsv (2376 files)
+- unchanged 2376, changed 0, missing 0, same content with a new timestamp 0, new files 6
+  - new [media] website/docs/audit/2026-12-11-phase2/screens/mac_phone_aa_today_msaa_none_fxaa.jpg (written 2026-12-10T23:57:24.201Z)
+  - new [media] website/docs/audit/2026-12-11-phase2/screens/mac_phone_today_medium_low_car.jpg (written 2026-12-10T23:23:50.533Z)
+  - new [media] website/docs/audit/2026-12-11-phase2/screens/mac_phone_today_medium_low_desert_earth.jpg (written 2026-12-10T23:23:50.570Z)
+  - new [media] website/docs/audit/2026-12-11-phase2/screens/vivo_final_today_vs_candidate.jpg (written 2026-12-11T00:56:03.977Z)
+  - new [media] website/docs/audit/2026-12-11-phase2/screens/vivo_today_vs_low.jpg (written 2026-12-10T23:23:50.489Z)
+  - new [public] website/public/data/pvs-car.json (written 2026-12-11T02:54:29.016Z)
+
+
+- Blender cross-check (P3-M3): `shasum -a 256 -c ~/ARSANN/_backups/2026-12-10-phase0/blender_checksums_after_phase0.sha256`: 68 of 68 OK. Tracked blob `export/scene01_export_copy.blend` = `cb07717d` in HEAD (`f7cd691`) and in the working tree; no `*.blend*` file in git status.
+- The six new files are the same six as at P3-M2. W9 (`audiogate`) changes two sound source files and the switch table only; no asset was opened for writing.

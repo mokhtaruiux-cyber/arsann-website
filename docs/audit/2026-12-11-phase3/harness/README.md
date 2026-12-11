@@ -17,6 +17,8 @@ These scripts produced the measurements in [PHASE3_REPORT.md](../PHASE3_REPORT.m
 | `phone-pass.mjs` | one bench run through the HUD buttons: `cp` (checkpoints quick), `pn` (normal pass), `pf`, `pr`; writes the bench result JSON |
 | `phone-links.mjs` | when each WebGL program is linked and first used, and every frame gap over 100 ms, while scrolling like the normal pass from 0 to `to` |
 | `phone-carlinks.mjs` | the same, then holds at the hand-off until the car's mirrors are captured |
+| `phone-trace.mjs <url> <out prefix>` | one normal pass with a Chrome trace of all processes around the desert → car boundary (window start, boundary and end marked), plus the CPU clocks and the core of Chrome's page and GPU main threads sampled from `/proc` (read only) |
+| `audiogate-phone.mjs <site base>` | `setTargetAtTime` calls in 5 s on a page whose audio context is suspended (no tap), `audiogate` on and off |
 | `handoff-bisect.sh` | the desert → car hand-off window per `?p3=` setting (normal passes in mirrored order; `BASE`, `OUT`, legs as `<leg>:<p3>`) |
 | `phone-prof.mjs <url> <out.json> [from] [to]` | a JavaScript CPU profile and the long animation frames while scrolling like the normal pass, recorded between story positions `from` and `to` |
 
@@ -31,6 +33,7 @@ These scripts produced the measurements in [PHASE3_REPORT.md](../PHASE3_REPORT.m
 | `hoframe.mjs <url> <P> [p3 ...]` | the car's draws and triangles in the film frame at story position P (and P ± 0.004), after the mirror captures, per `?p3=` setting |
 | `capfaces.mjs <url> [p3 ...]` | draws and triangles of each of the 12 mirror-capture faces |
 | `capident.mjs <url> [p3 ...]` | a checksum of each capture face's raw pixels (`DESK=1`: desktop view), to show two settings capture the same mirrors |
+| `audiogate-mac.mjs <site base>` | `setTargetAtTime` calls per second and the last targets, `audiogate` on and off, audio context running |
 
 Pixel identity per switch uses `scripts/perf/car-identity.mjs`; the golden frames use `scripts/perf/golden.mjs` (`--lang en|ar`, views `desk`, `desk1x`, `phone`, `phoneL`).
 
@@ -38,6 +41,8 @@ Pixel identity per switch uses `scripts/perf/car-identity.mjs`; the golden frame
 
 | Script | Input |
 |---|---|
+| `trcores.py <prefix>` | a `phone-trace.mjs` result: each frame's callback wall and CPU time next to the core its thread was on; window medians on fast and slow cores |
+| `legtab.py <prefix> <legs...>` | `phone-pass.mjs` normal passes: fps per chapter, frames over 50 ms, main thread, hand-off window |
 | `handoff-sum.py <folder> <legs...>` | `handoff-bisect.sh` outputs: the hand-off window per leg; flags paused legs |
 | `abba.py A1 B1 B2 A2` | four `w0phone.mjs` outputs: per-chapter means and the per-leg car frame |
 | `consab.py A1 B1 B2 A2` | four `phone-pass.mjs` outputs (`cp,pn`): the consolidated ABBA |

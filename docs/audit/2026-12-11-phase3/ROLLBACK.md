@@ -21,6 +21,7 @@ Every change has its own switch, read once per page load in `src/lib/engine/feat
 | `?p3=-desertwarm` | W7: the desert pre-warm compiles and uses the programs its first frames need, arcs and cloud deck included | `72623f6`, `affd816` |
 | `?p3=-instmerge` | W2: the street's instanced cells draw as one instanced draw per geometry and material (each camera, mirror faces included, culls with its own frustum) | `08d7295`, `6c1e8bf` |
 | `?p3=+rtwarm` | W7: the car's warm-up also uses each material's render-target program (and the sky's) before the mirror captures. **Off by default** since `d27f82d`: it made the vivo wait longer at the hand-off (Phase 3 report §4.2); `+` turns it on for tests | `18c2538`, `d27f82d` |
+| `?p3=-audiogate` | W9: the sound loops set volumes and filter frequencies only while the audio context runs | `63f5f3b` |
 
 Switches combine, for example `?p3=-instmerge,-onepalette`. A `+` typed in the address bar arrives as a space; the parser treats ` name` as `+name`.
 
@@ -54,6 +55,7 @@ The Phase 3 commits, oldest first, each with its switch:
 | `18c2538` | W7 rtwarm | one conflict in `features.ts` (its own switch line): revert `d27f82d` first |
 | `d27f82d` | W7 rtwarm default off | applies cleanly, typechecks (turns `rtwarm` back on) |
 | `6c1e8bf` | W2: mirror faces cull merged stand-ins | applies cleanly, typechecks (the faces take every shown stand-in again: same pixels, 24 % more triangles in the captures) |
+| `63f5f3b` | W9 audiogate | the newest code commit: reverts cleanly (touches `features.ts`, `carLayer.ts`, `Scene03Sound.tsx` only) |
 
 How this was checked (at `6c1e8bf`): each commit was reverted alone onto the branch head with `git merge-tree` (git's object store only: the working tree, index and branches were not touched), then extracted and typechecked. The branch head itself gives the same two environment errors (Next.js route types that only exist after a build), so those count as a pass.
 

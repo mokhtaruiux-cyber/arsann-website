@@ -38,7 +38,11 @@ Against the Phase 2 candidate (vivo, A B B A, §5):
   - **Landing:** the ~0.5 s GPU-bound first frame remains. Its 17 shader waits are gone (§4.1).
   - **Hand-off dwell:** worst frame 1.0–1.5 s → 0.7–1.05 s. The sky's render-target program (0.45 s) remains (§4.2).
 
-**One regression.** In the ~1.5 s desert → car cross-fade, the frame rate is usually lower: 17.7 fps mean over 10 default runs (8 slow, 2 fast) against 24.7 fps with Phase 2 behaviour. The worst frame there is not worse (190–265 ms against 260–285 ms). The bisect (§5.3) found no single faulty switch: the window falls into one of two states by timing, and `freeze`, `shadowwalk` and `pvsmemo` together make the slow state more likely. They stay on, because they carry measured car-frame savings.
+**No regression at the cross-fade; the cause was found (§5.4).** The ~1.5 s desert → car cross-fade runs at 15–30 fps depending on which kind of CPU core Android gives Chrome's page thread: the same frame costs ~15 ms on the vivo's two fast cores and ~36 ms on its six slow ones. Traces on the vivo show this in both phases. Before the boundary, a frame costs the same with Phase 3 as with Phase 2 behaviour (14–15 ms fast, 35–37 ms slow); from the boundary on, Phase 3 is cheaper. No switch is involved, so none was changed or deferred.
+
+**One more fix from that profile, W9 `audiogate` (`63f5f3b`, §5.5).** Until the visitor's first tap, the sound loops queued ~15 audio events per frame that the browser never drops, each call slower than the last (8.4 ms per frame after 3,000 frames on the vivo). They now wait for the sound to run. vivo ABBA: whole story 30.9 → 32.1 fps, car chapter 21.1 → 22.4 fps; nothing audible changes.
+
+**Final consolidated check** (§5.5, build of `63f5f3b` against the Phase 2 candidate, vivo, A B B A): whole story 29.7 → 31.2 fps, frames over 50 ms 483 → 354, car-world draws −20 to −36 % per chapter.
 
 **Two decisions on the items.**
 - **Kept after vivo measurement:** W2 (no cost; mirror captures fixed in `6c1e8bf`) and `onepalette` (+2 fps in the car chapters; owner decision on its look, §9).
@@ -70,6 +74,7 @@ Each change is one commit with its own switch (`?p3=-name` turns it off; [ROLLBA
 | W7 | `desertwarm` | `72623f6`, `affd816` | the desert pre-warm compiles and uses every program its first frames need (shadow type, transmission pass, meshes out of view, the dive's arcs, the cloud deck) | programs first used at the landing 17 → 0 (their wait 237–281 ms → 0); desert programs 82 → 59 (§4.1) |
 | W2 | `instmerge` | `08d7295`, `6c1e8bf` | the street's instanced cells draw as one instanced draw per geometry, material and stage | draws −21 to −136 per street chapter (overview 498 → 362); car frame unchanged within noise; mirror captures 5,781 → 3,337 draws at equal triangles (Mac) (§3.1) |
 | W7 | `rtwarm` | `18c2538`, **off** since `d27f82d` | the car's warm-up also uses each material's render-target program, and the sky's, before the mirror captures | dropped: Mac 28 → 0 programs first used inside a capture, but the vivo waited longer (first-use waits 0.9–1.2 → 2.3 s, worst frame 0.7–1.05 → 1.8–1.9 s; §4.2) |
+| W9 | `audiogate` | `63f5f3b` | the sound loops set volumes and filter frequencies only while the audio context runs (until the first tap it is suspended and the browser keeps every queued event) | vivo, suspended page: 1,860 → 0 calls in 5 s; normal pass ABBA: whole story 30.9 → 32.1 fps, car chapter 21.1 → 22.4 fps (§5.5). Nothing audible changes |
 
 Not done in this phase: W3 texture arrays, W4 visibility per item, W8 GPU-side culling (§8).
 
@@ -408,6 +413,79 @@ The worst frame in the window is lower with Phase 3: 214–224 ms against 260–
 
 **The Earth checkpoint** (checkpoints quick, run right after the harness has built the car): 48.6 / 46.7 fps with Phase 3 against 59.7 / 56.3 fps with everything off (O B B O; Earth render 2.5 against 1.7–1.8 ms per frame). In the normal pass the Earth is the same or better with Phase 3 (46.3 / 46.3 against 44.3 / 44.4 fps). The checkpoint difference is measured and unexplained; it does not show while scrolling.
 
+### 5.4 Root cause of the cross-fade: which CPU core Android gives the page
+
+**Method** (vivo, 16:40–17:58): normal passes of the `6c1e8bf` build with a Chrome trace of all processes around the boundary (`harness/phone-trace.mjs`), the window's start, boundary and end marked in the trace, and the core that Chrome's page main thread and GPU main thread were on sampled about every 90 ms from `/proc` (read only). `harness/trcores.py` lines up each frame with its core.
+
+**The vivo's CPU:** six Cortex-A55 cores (0–5) and two Cortex-A76 cores (6–7). Android moves Chrome's page thread between them on its own.
+
+| Pass | Window fps (bench) | Window frames on a fast core | on a slow core |
+|---|---|---|---|
+| Phase 3, D6 | 29.6 | 32 | 0 |
+| Phase 3, D5 | 19.0 | 8 | 13 |
+| Phase 3, D7 | 15.4 | 2 | 15 |
+| Phase 2 behaviour (`?p3=off`), O2 | 21.7 | 20 | 4 |
+| Phase 2 behaviour (`?p3=off`), O1 | 15.6 | 2 | 15 |
+
+Frame-callback CPU time per frame (thread time, so waiting is excluded):
+
+| | before the boundary, fast core | before the boundary, slow core | from the boundary, fast core | from the boundary, slow core |
+|---|---|---|---|---|
+| Phase 3 | 14.8–15.3 ms | 35.0–35.6 ms | 18.3–25.4 ms | 45.3–46.4 ms |
+| Phase 2 behaviour | 14.2 ms | 36.6–36.9 ms | 28.4–56.8 ms | 56.2 ms |
+
+**What this establishes.**
+- **The two states are the two kinds of core.** The desert submits the same 99 draw calls and 0.84 M triangles per frame in both states. The ~2.4× cost difference is the A55/A76 difference.
+- **Phase 2 behaviour is slow too when it lands on the slow cores** (O1, 15.6 fps). The earlier "Phase 2 fast in 4 of 4" was too few runs to separate from where Android happened to put the thread.
+- **Phase 3 does not add work before the boundary,** and it removes work from the boundary on.
+- **Nothing on the page triggers the move.** The thread moved at −1.7, −1.5, −0.9 or −0.4 s, or not at all, and the GPU process's raster and WebGL load had the same shape in fast and slow passes. In D7 the page thread left fast core 6 when the GPU process's main thread was placed there. A web page cannot choose its core.
+- **Why the bisect seemed to point at switches:** early in each session, frames ran on the slow cores more often. The bisect's later runs were in a fast period.
+
+**Decision.** No transition-aware deferral of a Phase 3 optimization: none of them runs before the boundary, and from the boundary on they make the cross-fade cheaper. What a page can do is make each frame cheaper on any core; W9 below is the one item the profile found.
+
+### 5.5 W9 `audiogate`, and the final consolidated check
+
+**Found by** a JavaScript CPU profile of the cross-fade (`phone-prof` with the car pre-built): 106 ms of self time in `setTargetAtTime`, about as much as the car's shader-link wait.
+
+**Cause.** The sound engine starts when the page is ready. Until the visitor's first tap (a swipe never counts), its AudioContext is suspended and its clock stays at 0. Chrome then keeps every queued `setTargetAtTime` event, and each new call scans the queue. The desert and car sound loops made ~15 calls per frame from page load.
+
+| Events queued per parameter (vivo, suspended context, 16 parameters) | 0 | 500 | 1,000 | 2,000 | 3,000 |
+|---|---|---|---|---|---|
+| cost per frame | 0.08 ms | 0.58 ms | 2.0 ms | 5.3 ms | 8.4 ms |
+
+**Change** (`63f5f3b`, `?p3=-audiogate` turns it off): the loops set volumes and filter frequencies only while the context runs.
+- **Nothing audible changes.** Nothing plays while the context is suspended, and the first running frame sets every target from that moment, as before. The passing-car sound could not start while suspended anyway (its timer starts at the context clock + 2 s).
+- **Checks:**
+  - vivo, suspended page (no tap): 1,860 calls in 5 s with the switch off, 0 with it on;
+  - Mac, context running: the same ~900 calls per second and the same targets with the switch on or off (`harness/audiogate-mac.mjs`).
+
+**vivo ABBA** (normal pass, a build of the code committed as `63f5f3b`, A = `-audiogate`, 18:09–18:18):
+
+| Measure | A1 / A2 | B1 / B2 (defaults) |
+|---|---|---|
+| whole story | 31.1 / 30.8 fps | **32.1 / 32.1 fps** |
+| car chapter | 21.8 / 20.4 fps | **22.6 / 22.2 fps** |
+| horse walk | 30.7 / 28.6 fps | **32.0 / 31.2 fps** |
+| EV | 30.8 / 33.2 fps | **34.5 / 34.8 fps** |
+
+The bench's main-thread figure does not include these loops (they run in their own animation-frame callbacks); the frame rates do. A visitor who reads longer without tapping gains more.
+
+**Final consolidated check** (vivo, Medium, normal pass, P2a P3a P3b P2b, 18:18–18:27; Phase 2 candidate code `b339806` = `e6fc4c8` against the build of `63f5f3b`):
+
+| Measure | Phase 2 (P2a / P2b) | Phase 3 final (P3a / P3b) |
+|---|---|---|
+| whole story | 29.5 / 29.9 fps | **30.5 / 32.0 fps** |
+| frames over 50 ms | 497 / 469 | **395 / 312** |
+| frame time p95 | 66.3 / 64.6 ms | 66.0 / 59.1 ms |
+| car-world draws: car, paid, hardware, ticketless, EV | 410, 263, 238, 237, 152 | **296, 168, 160, 182, 122** |
+| car renderer CPU: car, paid, hardware | 22.2–22.6, 16.3–18.0, 17.0–17.5 ms | **19.8–21.6, 11.2–12.7, 11.8–12.8 ms** |
+| paid / hardware / ticketless | 22.7–25.4 / 24.5–25.0 / 26.8–27.4 fps | **26.6–29.1 / 27.2–27.8 / 29.2–29.8 fps** |
+| car chapter | 20.7 / 20.4 fps | 20.3 / 22.6 fps |
+| desert → car window | 17.4 / 24.4 fps | 14.7 / 20.2 fps (core placement, §5.4) |
+| scroll sync | 0 ms | 0 ms |
+
+Both builds ran faster today than in the §5 run (Phase 2 whole story 23.5 → 29.7 fps). On this phone, results from different sessions are not comparable; only the interleaved legs of one run are (§7).
+
 ## 6. Visual verification
 
 ### 6.1 Method
@@ -470,6 +548,7 @@ At the head of the branch, each switch was turned off on its own (`+cellcull` an
 - **Mac timing:** headless Chrome rounds `performance.now()` to 0.1 ms. Mac numbers are means over 400–800 frames, never medians.
 - **Diagnostics builds:** the frame collector calls `canvas.checkVisibility()` once per renderer per frame. On the vivo that forced a style recalculation of 53–87 ms in some desert frames. It runs on both builds alike, and production builds do not include the collector. Absolute vivo frame times in diagnostics builds are therefore slightly pessimistic; the A/B differences are not affected.
 - **Phone shader compile on the Mac:** `?perf=noparallelext` hides `KHR_parallel_shader_compile`, so the Mac compiles shaders the way the vivo does.
+- **Core placement (§5.4):** on the vivo the same frame costs about 2.4× more on a slow core than on a fast one, and Android chooses the core. Runs from different sessions differ by several fps for this reason; compare only interleaved legs of one run, and treat a short window (such as the 1.5 s cross-fade) as two-state, not as one number.
 
 ## 8. Not done, and what the measurements point to next
 
@@ -479,7 +558,7 @@ At the head of the branch, each switch was turned off on its own (`+cellcull` an
 - **A forced layout at P ≈ 0.21 (vivo):** one 1.0 s frame: GSAP ScrollTrigger reading the scroll position after a large DOM change (247 ms), plus 275 ms of garbage collection. It is outside WebGL and the same in both phases; it was not investigated further here.
 - **W3 texture arrays, W4 visibility per item, W8 GPU-side culling:** not started. The plan's order stands.
 - **`onepalette` on phones:** waits for the owner's decision (§9).
-- **The desert → car hand-off window (§5.3):** bisected. No single switch is the cause; the window falls into a slow state (desert ~16 ms per frame) or a fast one (~8 ms) by timing, and the defaults land in the slow one 8 times in 10. The next step is a vivo CPU profile of one slow and one fast window, to find what the desert does differently while the car canvas first appears.
+- **The desert → car cross-fade on a slow core (§5.4):** ~36 ms per frame before the boundary, about half of it the desert's own drawing (99 draws) and half DOM and script work. Making those cheaper is what helps there. The desert world has had none of the car's draw-call work (W2, W5); that is the next candidate. Phase 3 is not the cause.
 
 ## 9. Owner decisions
 
@@ -509,10 +588,13 @@ At the head of the branch, each switch was turned off on its own (`+cellcull` an
 | `d27f82d` | W7 rtwarm off by default |
 | `6c1e8bf` | W2: mirror faces cull the merged stand-ins with their own frustum |
 | the commit that adds this report | this report, rollback, integrity log, master plan §30.5, measurement scripts; `car-identity.mjs` waits for the mirror captures; `golden.mjs` `--lang` and phone landscape |
+| `f7cd691` | the hand-off window bisect (§5.3) |
+| `63f5f3b` | W9 audiogate |
+| the commit that adds §5.4–5.5 | root cause of the cross-fade, W9 results, final consolidated check, P3-M3 integrity; harness `phone-trace.mjs`, `trcores.py`, `audiogate-phone.mjs`, `audiogate-mac.mjs`, `legtab.py` |
 
 ## 11. Asset integrity
 
-**PASS** ([INTEGRITY_LOG.md](INTEGRITY_LOG.md): P3-M1 at `18c2538`, and again as P3-M2 at the end of the phase, `6c1e8bf` with this report in the working tree; the same result both times).
+**PASS** ([INTEGRITY_LOG.md](INTEGRITY_LOG.md): P3-M1 at `18c2538`, P3-M2 at `6c1e8bf` with this report in the working tree, and P3-M3 after W9 (`f7cd691` + the W9 change); the same result every time).
 - **Protected assets:** every one of the 2,376 baseline files was hashed again: 72 Blender files (including those in `_backups/`), 76 3D models, 361 shipped runtime files and 1,867 textures and media. Result: unchanged 2,376, changed 0, missing 0.
 - **New files:** six. One is `public/data/pvs-car.json`, the expected derived table; its sha256 `cc29cdd7…` matches [DERIVATIVES.md](DERIVATIVES.md). The other five are the Phase 2 report's screenshots.
 - **Blender cross-check:** the 68 Blender files outside `_backups/` match the Phase 0 checksums (68 of 68 OK, at P3-M1 and at P3-M2). The tracked blob `export/scene01_export_copy.blend` = `cb07717d` in HEAD and in the working tree.
