@@ -11,3 +11,11 @@
 - unchanged 2376, changed 0, missing 0, same content with a new timestamp 0, new files 1
   - new [public] website/public/data/pvs-car.json (written 2026-12-10T22:22:50.447Z)
 
+### 2026-12-10T23:29:06.337Z · P2-M2 before the Phase 2 candidate and the draw-call milestone (61f41f5) · PASS
+- re-hashed 2380 files in 3.5 s against asset_integrity_baseline.tsv (2376 files)
+- unchanged 2376, changed 0, missing 0, same content with a new timestamp 0, new files 4
+  - new [media] website/docs/audit/2026-12-11-phase2/screens/mac_phone_today_medium_low_car.jpg (written 2026-12-10T23:23:50.533Z)
+  - new [media] website/docs/audit/2026-12-11-phase2/screens/mac_phone_today_medium_low_desert_earth.jpg (written 2026-12-10T23:23:50.570Z)
+  - new [media] website/docs/audit/2026-12-11-phase2/screens/vivo_today_vs_low.jpg (written 2026-12-10T23:23:50.489Z)
+  - new [public] website/public/data/pvs-car.json (written 2026-12-10T22:22:50.447Z)
+

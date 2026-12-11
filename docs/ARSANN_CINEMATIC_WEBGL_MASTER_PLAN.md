@@ -1173,6 +1173,7 @@ Detail: `docs/audit/2026-11-29-engine/golden/README.md`.
 
 ## 26. Changelog
 
+- **2026-12-11 (Phase 2 local candidate, ARS-121, branch `candidate/2026-12-11-phase2`, local):** `auto` by default. Desktops and non-weak phones keep today's rules, pixel-identical on the Mac. vivo-class phones get Medium: car with FXAA, desert with MSAA, both fixed at 0.85 for the whole sequence. Low is the alternative; the 30 fps lock is off. vivo car views 14.5 → 21.9 fps (p95 145 → 61 ms), hand-off 9.6 → 18.8 fps. Next milestone proposed in §30.4 (ARS-122). Not merged or deployed.
 - **2026-12-11 (Phase 2 quality governor, ARS-121, branch `perf/2026-12-11-phase2-governor`, local):** presets, device profile, 30 fps pacing and diagnostics behind `?quality=`; default unchanged. Ultra/High pixel-identical to today on the Mac. vivo: Low makes the car views 14.6 → 19.0 fps with p95 123 → 64 ms; the 30 fps lock is not worth it there. Owner decisions on MSAA and the lock pending (§30.3). Integrity P2-M1 PASS.
 - **2026-12-11 (Phase 1 merged and live, ARS-120):** owner-approved merge `2cf0254` into `release/daily-scenes`, integrity M5 `fc277ec`, pushed to `main` on the owner's word; deploy verified, visibility table loading on the live site (§30.2).
 - **2026-12-11 (Phase 1 merge candidate, ARS-120, branch `candidate/2026-12-10-phase1`, local):** items 1 and 2 removed; items 3, 4 and the visibility table on, with the table served as `public/data/pvs-car.json` (derived from the car world exports, never from Blender; map in `docs/audit/2026-12-10-phase1/DERIVATIVES.md`). Car views pixel-identical to production behaviour (desktop and phone, AR and EN), Mac hand-off 48 → 60 fps, integrity M4 PASS. Awaiting the owner's hand-off check and merge approval (§30.2).
@@ -1398,40 +1399,97 @@ Every change has a switch that works in any build: `?p1=off` turns all of them o
 2. Rule from now on: after any change to the car world (a re-export of `public/models/scene04`–`08`, a new chapter such as Scene 09 valet, or a film-length change), regenerate `public/data/pvs-car.json`. Until then the car draws everything, as before.
 3. Then the quality-governor phase: pixels and MSAA are the remaining car cost; the car views are still at 10–25 fps on the vivo with the table (§30.3).
 
-### 30.3 Phase 2 outcome: quality governor (2026-12-11, Mac and vivo measured, local)
+### 30.3 Phase 2 outcome: quality governor and the local candidate (2026-12-11, Mac and vivo measured, local)
 
-Report: `docs/audit/2026-12-11-phase2/PHASE2_REPORT.md`. Branch `perf/2026-12-11-phase2-governor` (from `fc277ec`), local, not merged. Nothing changes without the address bar: the default `?quality=legacy` computes today's values exactly.
+Report: `docs/audit/2026-12-11-phase2/PHASE2_REPORT.md`.
+- **Branch:** `perf/2026-12-11-phase2-governor`, frozen as the local branch `candidate/2026-12-11-phase2` (from `fc277ec`).
+- **State:** not merged, not deployed.
 
-**Built:**
-- presets Ultra / High / Medium / Low for the car, desert and Earth renderers (`?quality=`);
-- a device profile (`?quality=auto`): a fence-timed GPU benchmark with blended passes, best of three, cached per device and screen for 7 days. Scores: Mac M2 Pro 0.15–0.18 (Ultra), vivo V23e 20–22 (Low);
-- a locked 30 fps (Low; `?qfps=` override);
-- an MSAA override for reviews (`?qaa=`);
-- drawn fps per renderer in the diagnostics.
+**Policy** (owner, 2026-12-11). `?quality=auto` is the default:
+- **Desktops and laptops:** keep today's rules exactly (= Ultra), with no benchmark.
+- **Phones and tablets:** a GPU benchmark (about 0.3 s offscreen, cached 7 days) decides:
+  - not measurably weak: today's rules;
+  - score 6–60 (vivo V23e: 13.5–21.8): **Medium**;
+  - score ≥ 60: **Low**, the alternative tier.
 
-**Mac:** Ultra = today's desktop and High = today's phone, pixel-identical in every car and Earth view, AR and EN. The desert and the Earth hero differ only as much as today's code differs from itself across runs. Low draws exactly 30 fps while the page ticks at 60.
+  Both limits are provisional.
+- **The 30 fps lock:** kept in code (`?qfps=30`), off in every preset. Session 1 showed it halved the Earth and the desert on the vivo and never acted in the car.
 
-**vivo, car views (mean of 6):**
+**Medium, per renderer:**
 
-| Variant | fps | p95 |
+| Renderer | Setting |
+|---|---|
+| Earth | today's phone values |
+| Desert (landing, horse) | MSAA, pixel ratio fixed at 0.85 |
+| Car world | FXAA instead of MSAA (`lib/engine/fxaa.ts`), pixel ratio fixed at 0.85 |
+
+- "Fixed" means one value for the whole sequence. Today's phone controller instead steps the car 1.6 → 1.4 → 1.2 → 1.0 in the middle of the hand-off and the drive.
+- Low is the same with FXAA in both renderers at 0.75.
+- Nothing changes per chapter inside the car world: it is one continuous camera path, and any change there would be visible mid-sequence.
+
+**Anti-aliasing alternatives to MSAA, measured on the vivo:**
+
+| Method | Result |
+|---|---|
+| FXAA | faster than MSAA in the car (21.6 vs 19.2 fps, p95 70 vs 83 ms); free at Low (22.6 vs 21.7). On the Mac only edges change: mean colour shift < 0.2/255. |
+| MSAA in the desert | costs nothing measurable (every variant 27–34 fps), so the desert keeps it |
+| SMAA | not built; a candidate for an owner look |
+| TAA | rejected (ghosting under the scroll-driven camera) |
+
+**Final candidate vs today, vivo, same build and session, ABBA:**
+
+| | Today | Candidate |
 |---|---|---|
-| Today | 14.6 | 123 ms |
-| Low | 19.0 | 64 ms |
-| Low without the lock | 18.4 | 77 ms |
-| Medium | 18.2 | 85 ms |
+| Car views (6) | 14.5 fps · p95 145 ms | 21.9 fps · p95 61 ms |
+| Desert → car hand-off | 9.6 fps | 18.8 fps |
+| Landing / horse | 26.1 / 27.9 fps | 29.2 / 29.9 fps |
+| Earth | unchanged | unchanged |
+| Scroll passes, frames over 100 ms | normal 133 · fast 38 · reverse 82 | normal 18 · fast 11 · reverse 14 |
+| Fast pass, story lag behind the scroll | 1,213 ms | 444 ms |
 
-- Hand-off desert → car: 10 → 16–17 fps.
-- MSAA off gives most of the p95 gain, and it is the visible cost: stair-stepped edges in `screens/vivo_today_vs_low.jpg`.
-- The 30 fps lock never acts on the car (it stays under 30), and it halves the Earth (55 → 27) and the desert (38–40 → 25).
-- No preset reaches 30 in the car: its CPU draw submission is 22–46 ms per frame on the vivo, so the next lever there is draw calls, not pixels.
+- **Not reproduced:** session 1's desert at 38–40 fps. Session 2 was unplugged, and the desert ran at 27–34 fps in every variant; it is CPU-limited too.
+- **Visible cost:** the car and desert at 0.85 pixels per CSS pixel, against today's settled 1.0–1.2 (`screens/vivo_final_today_vs_candidate.jpg`).
 
-**Owner decisions** (replace Phase 0 report §9 items 1–2):
-1. MSAA off on vivo-class phones (Low), or keep it (Medium).
-2. The 30 fps lock: the data says leave it off.
-3. Then whether `auto` becomes the default.
+**Mac:** the candidate's default is pixel-identical to today in every car and Earth view:
+- desktop EN and AR;
+- phone portrait EN and AR;
+- phone landscape EN.
 
-**Next:**
-1. Owner decisions above, from the vivo side-by-side.
-2. Measure an iPhone and a mid-range Android to set the High and Medium thresholds (provisional: 1.2 and 3.5).
-3. Car CPU cost on weak phones: runtime merging or instancing of the exported car world (website side, no Blender), or the Lite tier (D3).
-4. DRS into a fixed-size target with an FSR 1-style upscale (plan §3) once a scene can hold its target.
+The desert differs only as much as today differs from itself. Scroll passes in the phone view run at 60 fps in both variants.
+
+**Owner decisions:**
+1. The Medium look on the vivo.
+2. One pixel ratio per sequence on weak phones.
+3. Merge and deploy: not requested.
+4. Starting §30.4.
+
+**Next:** §30.4 (draw calls and CPU), then an iPhone and a mid-range Android to set the `auto` limits.
+
+### 30.4 Next milestone: draw calls and CPU in the car world (2026-12-11, proposal, ARS-122)
+
+Plan: `docs/reports/DRAWCALL_MILESTONE_PLAN_2026-12-11.md`. Nothing is built.
+
+**Measured on the vivo** (72 car samples): car CPU per frame ≈ 14 ms fixed + 47 µs per draw. The rest of the page adds 7–9 ms. No resolution or MSAA setting changes this.
+
+**Budget for 30 fps:** car CPU ≤ 20 ms p50 and ≤ 26 ms p95, which means:
+- fixed cost ≤ 8 ms;
+- at most 250 draws per frame (today 135–684 per chapter);
+- triangles ≤ 3 M (provisional).
+
+**Audit:** the car world already merges small pieces per material and cell, folds plain materials into palettes, instances repeated pieces in 250 m cells, and hides 2,346 pieces per film frame with the visibility table. The plan extends these:
+
+| Item | Work |
+|---|---|
+| W0 | vivo CPU profile per chapter |
+| W1 | sun shadow only when a caster moves |
+| W2 | one `BatchedMesh` per static material (multi-draw) |
+| W3 | texture families as in-memory texture arrays |
+| W4 | visibility per item |
+| W5 | less per-frame scene work |
+| W6 | merged overview effects |
+| W7 | fewer shader variants and smoother mirror capture |
+| W8 | GPU-side culling, with LODs queued for the Blender team |
+
+Each item has a switch and an ABBA run on the vivo. Every item except W7's mirror resolution and W8's distance culling must leave the pixels identical.
+
+**Assets:** no original asset is modified. The texture arrays are built in memory. The only derived file is a new versioned visibility table (W4).
