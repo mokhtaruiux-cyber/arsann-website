@@ -31,6 +31,9 @@ const PHASE3 = {
   shadowdepth: true,
   /** W7: the desert's pre-warm compiles and uses the programs its first frames need (shadow type, transmission pass, meshes out of view) */
   desertwarm: true,
+  /** W7: the car's warm-up also uses each material's render-target program (and the sky's) before the mirror captures, instead of the
+   *  first capture face waiting for all of them after the car is on screen */
+  rtwarm: true,
   /** W6: each gold light trail of the city overview is one draw instead of one per strand (5-10) */
   trailmerge: true,
   /** W2: the street's instanced pieces, cut into cells, are drawn as one instanced draw per geometry and material (the visible cells' instances) */

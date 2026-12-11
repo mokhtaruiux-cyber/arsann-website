@@ -1220,21 +1220,41 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         const tw = performance.now();
         try { return warmChunk(perCall); } finally { slow('warm step', tw); }
     };
+    // ARS-122 W7 (?p3=-rtwarm: off): the mirror captures draw the city into a cube render target, where every material, and the sky
+    // background, has a second program (no tone mapping, linear output). 'compile cube' links the materials' ones, but a phone without
+    // parallel compiling waits for all of them at their first use: inside the first capture face, after the car is on screen (vivo: an
+    // 0.85 s frame; the sky's program, which no compile covers, waited 0.66 s). With mirrors to capture, the warm-up makes a second pass
+    // after the first: the same chunks drawn into a 1x1 target, so each of those programs is used, and waited for, in the small step
+    // that links it. The first pass alone still decides when the car may show (caught); the captures wait for both (warmDone).
+    const rtWarm = feature('rtwarm') && perf.on('reflect') && materials.some((m: any) => mirrorNames.test(m.name));
+    const warmedRT = new WeakSet<THREE.Object3D>();
+    let warmTarget: THREE.WebGLRenderTarget | null = null;
+    const pick = (done: WeakSet<THREE.Object3D>, perCall: number) => {
+        const chunk: THREE.Mesh[] = [];
+        scene.traverse(o => { if (chunk.length < perCall && (o as THREE.Mesh).isMesh && !done.has(o)) chunk.push(o as THREE.Mesh); });
+        return chunk;
+    };
     const warmChunk = (perCall: number) => {
         if (texQueue.length) { caught = false; renderer.initTexture(texQueue.shift()!); return false; }   // ARS-111: one texture per step, on its own (4 at once plus meshes was a 0.35 s step on a phone)
-        const chunk: THREE.Mesh[] = [];
-        scene.traverse(o => { if (chunk.length < perCall && (o as THREE.Mesh).isMesh && !warmed.has(o)) chunk.push(o as THREE.Mesh); });
-        if (!chunk.length) { caught = true; const done = stagesDone; if (done) warmedAll(); return done; }
-        caught = false;
+        let chunk = pick(warmed, perCall), target: THREE.WebGLRenderTarget | null = null;
+        if (chunk.length) caught = false;
+        else {
+            caught = true;
+            if (rtWarm) chunk = pick(warmedRT, perCall);
+            if (!chunk.length) { const done = stagesDone; if (done) { warmedAll(); warmTarget?.dispose(); warmTarget = null; } return done; }
+            target = warmTarget ??= new THREE.WebGLRenderTarget(1, 1);
+        }
         const saved = chunk.map(m => [m.visible, m.frustumCulled] as const);
         const hidden: THREE.Object3D[] = [];   // a hidden parent (e.g. a later scene's group) would hide the chunk too
-        for (const m of chunk) { warmed.add(m); m.layers.enable(WARM); m.visible = true; m.frustumCulled = false;
+        for (const m of chunk) { (target ? warmedRT : warmed).add(m); m.layers.enable(WARM); m.visible = true; m.frustumCulled = false;
             for (let p = m.parent; p; p = p.parent) if (!p.visible) { hidden.push(p); p.visible = true; } }
         const shadows = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
-        renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1);
+        const before = renderer.getRenderTarget();
+        if (target) renderer.setRenderTarget(target); else { renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); }
         try { renderer.render(scene, warmCam); }
         finally {
-            renderer.setScissorTest(false); renderer.shadowMap.autoUpdate = shadows;
+            if (target) renderer.setRenderTarget(before); else renderer.setScissorTest(false);
+            renderer.shadowMap.autoUpdate = shadows;
             chunk.forEach((m, i) => { m.layers.disable(WARM); [m.visible, m.frustumCulled] = saved[i]; });
             hidden.forEach(p => { p.visible = false; });
         }
