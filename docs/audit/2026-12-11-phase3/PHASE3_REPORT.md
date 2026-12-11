@@ -38,7 +38,7 @@ Against the Phase 2 candidate (vivo, A B B A, §5):
   - **Landing:** the ~0.5 s GPU-bound first frame remains. Its 17 shader waits are gone (§4.1).
   - **Hand-off dwell:** worst frame 1.0–1.5 s → 0.7–1.05 s. The sky's render-target program (0.45 s) remains (§4.2).
 
-**One regression.** In the ~1.5 s desert → car cross-fade, frame rate drops from 21–25 to 15–16 fps. The worst frame there is lower, 214–224 ms instead of 260–285 ms. The cause is narrowed to five switches not yet bisected (§5.3).
+**One regression.** In the ~1.5 s desert → car cross-fade, the frame rate is usually lower: 17.7 fps mean over 10 default runs (8 slow, 2 fast) against 24.7 fps with Phase 2 behaviour. The worst frame there is not worse (190–265 ms against 260–285 ms). The bisect (§5.3) found no single faulty switch: the window falls into one of two states by timing, and `freeze`, `shadowwalk` and `pvsmemo` together make the slow state more likely. They stay on, because they carry measured car-frame savings.
 
 **Two decisions on the items.**
 - **Kept after vivo measurement:** W2 (no cost; mirror captures fixed in `6c1e8bf`) and `onepalette` (+2 fps in the car chapters; owner decision on its look, §9).
@@ -385,7 +385,26 @@ The worst frame in the window is lower with Phase 3: 214–224 ms against 260–
 - **A larger car warm-up:** Mac, phone Medium, count of the car's warm-up steps until done: 175 with Phase 3, 183 with everything off; programs 80 and 77.
 - **The warm-up landing in the window:** a vivo CPU profile of a fresh scroll does show the car's warm-up steps (475 ms) and first frames inside the window with Phase 3, and the car still building there with everything off. The car is simply ready earlier with Phase 3. But in the normal pass the car is built and warmed before the pass starts, and the window is still slower, so this is not the cause either.
 
-**Not yet tested:** `freeze`, `shadowidle`, `shadowwalk`, `pvsmemo` and `trailmerge`, singly or as a group. That bisect is the next step. It needs the phone, which had disconnected (wireless debugging no longer answered on its port) when this report was written.
+**The bisect of the five remaining switches** (vivo, build of `6c1e8bf`, normal pass from a fresh load, `harness/handoff-bisect.sh`; 16:38–17:18).
+- **Order:** B1 F1 I1 S1 M1 T1 T2 M2 S2 I2 F2 B2, then X1 C1 C2 X2. B and C are the defaults; F, I, S, M and T turn off `freeze`, `shadowidle`, `shadowwalk`, `pvsmemo` and `trailmerge` one at a time; X turns off `freeze`, `shadowwalk` and `pvsmemo` together.
+- **Three legs were paused, not slow:** S1, M1 and T1 each held one frameless gap of 16–51 s. The page was paused while Chrome stayed in front, at a 10-minute screen timeout. S1 and T1 are discarded; M1's gap came after the window, so its window is kept. After the harness's wake signal went from every 30 s to every 5 s, no later leg paused.
+
+| setting | window fps | desert CPU p50 (ms) | window main thread p50 (ms) |
+|---|---|---|---|
+| defaults (B, C) | 16.2 / 18.3 / 23.1 / 21.9 | 16.2 / 16.0 / 8.0 / 11.8 | 30.9 / 27.0 / 13.3 / 26.4 |
+| `freeze` off | 19.3 / 27.3 | 15.6 / 8.7 | 25.7 / 13.4 |
+| `shadowidle` off | 16.7 / 16.9 | 16.3 / 16.6 | 26.7 / 29.3 |
+| `shadowwalk` off | 25.2 (S1 paused) | 8.0 | 13.2 |
+| `pvsmemo` off | 15.7 / 25.5 | 16.3 / 8.2 | 27.2 / 13.8 |
+| `trailmerge` off | 18.4 (T1 paused) | 16.9 | 28.5 |
+| `freeze`, `shadowwalk`, `pvsmemo` off | **25.3 / 27.6** | 9.0 / 9.3 | 14.1 / 19.8 |
+
+**What the bisect shows.**
+- **No single switch causes it:** the window has two states. In the slow one the desert costs its usual ~16 ms per frame and the main thread ~27–31 ms; in the fast one the desert costs ~8 ms and the main thread ~13 ms. A setting changes how often each state happens, not what each state costs.
+- **The defaults** were slow in 8 of 10 runs across this report (§3.3, §5.1, §5.2 and this bisect): 17.7 fps mean.
+- **Phase 2 behaviour** (`off`) and **`freeze` + `shadowwalk` + `pvsmemo` off** were fast in 4 of 4 runs: 24.7 fps mean. `shadowidle` and `trailmerge` off stayed slow.
+- **The cost of turning the three off:** in the same run, the car chapter was 21.5 / 20.8 fps with X against 20.4 / 22.1 fps with the defaults (no difference within noise), and the whole story 30.8 / 29.7 against 30.5 / 30.8 fps. Their measured steady-state savings are at fixed film frames (§2): car frame 35.3 → 31.7 ms (with `shadowidle`), overview 42.5 → 34.5 ms.
+- **Decision for this milestone:** the three switches stay on. The window lasts ~1.5 s, its worst frame is not worse than Phase 2's, and it changes nothing on screen. Why the desert's own frame halves in the fast state is not explained. The likely place to look is what the desert draws or waits on while the car canvas first appears, not the car's frame (its cost is similar in both states).
 
 **The Earth checkpoint** (checkpoints quick, run right after the harness has built the car): 48.6 / 46.7 fps with Phase 3 against 59.7 / 56.3 fps with everything off (O B B O; Earth render 2.5 against 1.7–1.8 ms per frame). In the normal pass the Earth is the same or better with Phase 3 (46.3 / 46.3 against 44.3 / 44.4 fps). The checkpoint difference is measured and unexplained; it does not show while scrolling.
 
@@ -460,7 +479,7 @@ At the head of the branch, each switch was turned off on its own (`+cellcull` an
 - **A forced layout at P ≈ 0.21 (vivo):** one 1.0 s frame: GSAP ScrollTrigger reading the scroll position after a large DOM change (247 ms), plus 275 ms of garbage collection. It is outside WebGL and the same in both phases; it was not investigated further here.
 - **W3 texture arrays, W4 visibility per item, W8 GPU-side culling:** not started. The plan's order stands.
 - **`onepalette` on phones:** waits for the owner's decision (§9).
-- **The desert → car hand-off window (§5.3):** with Phase 3 the desert keeps its usual 17–20 ms per frame there; with everything off it drops to 8–9 ms. Five switches are still to be tested one by one or in halves (`freeze`, `shadowidle`, `shadowwalk`, `pvsmemo`, `trailmerge`); about 10 minutes of vivo time per ABBA.
+- **The desert → car hand-off window (§5.3):** bisected. No single switch is the cause; the window falls into a slow state (desert ~16 ms per frame) or a fast one (~8 ms) by timing, and the defaults land in the slow one 8 times in 10. The next step is a vivo CPU profile of one slow and one fast window, to find what the desert does differently while the car canvas first appears.
 
 ## 9. Owner decisions
 

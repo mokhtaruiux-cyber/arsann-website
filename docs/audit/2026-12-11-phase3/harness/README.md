@@ -8,7 +8,7 @@ These scripts produced the measurements in [PHASE3_REPORT.md](../PHASE3_REPORT.m
   - Chrome for Android has one tab open on the ARSANN build;
   - DevTools is forwarded: `adb forward tcp:9333 localabstract:chrome_devtools_remote`;
   - `ADB` names the adb command, or a wrapper that runs `adb -P <server port> -s <device> "$@"`.
-- **Scope:** each script drives only the tab whose URL contains `/arsann-website/`, and wakes the screen every 30 s.
+- **Scope:** each script drives only the tab whose URL contains `/arsann-website/`, and wakes the screen every 5 s (`phone-pass.mjs`; a leg with any frame over 5 s is a paused page and is run again).
 - **Builds:** serve them with `PERF=1` and open them with `?hud=1&quality=medium` (the vivo's Phase 2 preset).
 
 | Script | Measures |
@@ -17,6 +17,7 @@ These scripts produced the measurements in [PHASE3_REPORT.md](../PHASE3_REPORT.m
 | `phone-pass.mjs` | one bench run through the HUD buttons: `cp` (checkpoints quick), `pn` (normal pass), `pf`, `pr`; writes the bench result JSON |
 | `phone-links.mjs` | when each WebGL program is linked and first used, and every frame gap over 100 ms, while scrolling like the normal pass from 0 to `to` |
 | `phone-carlinks.mjs` | the same, then holds at the hand-off until the car's mirrors are captured |
+| `handoff-bisect.sh` | the desert → car hand-off window per `?p3=` setting (normal passes in mirrored order; `BASE`, `OUT`, legs as `<leg>:<p3>`) |
 | `phone-prof.mjs <url> <out.json> [from] [to]` | a JavaScript CPU profile and the long animation frames while scrolling like the normal pass, recorded between story positions `from` and `to` |
 
 ## Mac (headless Chrome, `--use-angle=metal`)
@@ -37,6 +38,7 @@ Pixel identity per switch uses `scripts/perf/car-identity.mjs`; the golden frame
 
 | Script | Input |
 |---|---|
+| `handoff-sum.py <folder> <legs...>` | `handoff-bisect.sh` outputs: the hand-off window per leg; flags paused legs |
 | `abba.py A1 B1 B2 A2` | four `w0phone.mjs` outputs: per-chapter means and the per-leg car frame |
 | `consab.py A1 B1 B2 A2` | four `phone-pass.mjs` outputs (`cp,pn`): the consolidated ABBA |
 | `vstall.py`, `carstall.py` | `phone-links.mjs` / `phone-carlinks.mjs` outputs: program waits and frame gaps at the landing / hand-off |

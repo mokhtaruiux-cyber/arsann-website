@@ -1536,12 +1536,12 @@ Report: `docs/audit/2026-12-11-phase3/PHASE3_REPORT.md`. Rollback: `docs/audit/2
 
 **Same build, Phase 3 on against all off** (`?p3=off`): whole story 23.7 → 27.8 fps, car chapter 16.4 → 21.0 fps.
 
-**One regression, open:** the ~1.5 s desert → car cross-fade.
-- **Frame rate:** 21–25 → 15–16 fps.
-- **Worst frame there:** lower, 260–285 → 214–224 ms.
-- **Measured cause:** with every switch off, the desert's own frame drops to 8–9 ms in that window; with Phase 3 it keeps its usual 17–20 ms.
-- **Ruled out by single-switch ABBAs:** `ktenv`, `shadowdepth`, `desertwarm`, `instmerge`, `onepalette` and `rtwarm`.
-- **Next:** bisect `freeze`, `shadowidle`, `shadowwalk`, `pvsmemo` and `trailmerge` (report §5.3).
+**One regression, bisected:** the ~1.5 s desert → car cross-fade.
+- **Frame rate:** 17.7 fps mean over 10 default runs (8 slow, 2 fast) against 24.7 fps with Phase 2 behaviour.
+- **Worst frame there:** not worse, 190–265 against 260–285 ms.
+- **What the bisect found:** no single switch is the cause. The window falls into a slow state (desert ~16 ms per frame, main thread ~27–31 ms) or a fast one (~8 ms, ~13 ms) by timing.
+- **Switches:** `freeze` + `shadowwalk` + `pvsmemo` off together were fast in 2 of 2 runs; each alone only sometimes; `shadowidle`, `trailmerge`, `ktenv`, `shadowdepth`, `desertwarm`, `instmerge`, `onepalette` and `rtwarm` are ruled out.
+- **Kept:** the three stay on, for their measured car-frame savings (report §5.3).
 
 **Visual:**
 - **Desktop Ultra:** identical to Phase 2, apart from one effect of the merged visibility table: 6 pixels of one distant detail in one desert frame.
@@ -1551,7 +1551,7 @@ Report: `docs/audit/2026-12-11-phase3/PHASE3_REPORT.md`. Rollback: `docs/audit/2
 **Integrity** (P3-M1 at `18c2538`, P3-M2 at `6c1e8bf`): all 2,376 protected files and all 68 Blender files are unchanged; the only derived file is `public/data/pvs-car.json`.
 
 **Next** (measured, not started):
-- the desert → car cross-fade regression above: finish the switch bisect on the vivo;
+- the desert → car cross-fade regression above: a vivo CPU profile of one slow and one fast window, to find what the desert does differently;
 - the desert landing's ~0.5 s first frame is GPU-bound;
 - the sky's render-target program (0.45–0.48 s inside the first mirror face): link it in the car's compile step;
 - the mirror capture's last face (cube mipmaps) takes 319 ms; changing it needs owner OK;

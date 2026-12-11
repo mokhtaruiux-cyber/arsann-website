@@ -15,7 +15,7 @@ const ev = async (expr, awaitPromise = false) => { const r = await cdp('Runtime.
 // ARS-122: HUD bench runs on the vivo (ARSANN tab only): fresh page load, optional wait for the full car world, then each action in turn
 // (cp = checkpoints quick, pn/pf/pr = passes). usage: node --experimental-websocket phone-pass.mjs '<url>' <out.json> <acts e.g. cp,pn> [warm=1]
 const acts = (process.argv[4] || 'cp').split(','), warmCar = (process.argv[5] ?? '1') === '1';
-const keep = setInterval(wake, 30_000); wake();
+const keep = setInterval(wake, 5_000); wake();   // every 5 s: with 30 s, 3 of 12 bisect legs held 16-51 s frameless gaps
 await cdp('Page.bringToFront'); await cdp('Page.navigate', { url });
 const until = async (f, ms, what) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await f()) return; } catch {} await sleep(1500); } throw new Error('timeout: ' + what); };
 await until(async () => await ev(`location.href === ${JSON.stringify(url)} && !!window.__arsann && !!window.__perfBench && !document.querySelector('.arsann-loader')`), 120_000, 'page');
