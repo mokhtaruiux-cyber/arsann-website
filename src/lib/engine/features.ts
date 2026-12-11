@@ -33,6 +33,8 @@ const PHASE3 = {
   desertwarm: true,
   /** W6: each gold light trail of the city overview is one draw instead of one per strand (5-10) */
   trailmerge: true,
+  /** W2: the street's instanced pieces, cut into cells, are drawn as one instanced draw per geometry and material (the visible cells' instances) */
+  instmerge: true,
   /** W5: the visibility table keeps the list of pieces to leave out while the film stays within the same table samples */
   pvsmemo: true,
   /** W3a: the street's vertex-coloured palette is one material per group, each part bringing its roughness and metalness on its vertices

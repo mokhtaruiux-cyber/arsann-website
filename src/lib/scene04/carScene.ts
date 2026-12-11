@@ -169,6 +169,59 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         cullFrustum.setFromProjectionMatrix(cullMatrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem, (cam as THREE.PerspectiveCamera & { reversedDepth?: boolean }).reversedDepth);
         for (const c of cullCells.values()) c.g.visible = cullFrustum.intersectsSphere(c.s);
     };
+    // ARS-122 W2 (?p3=-instmerge: off): the street's instanced pieces are cut into cells (250 m; the far city's boxes 900 m) so that what is
+    // far or off screen is skipped, but then every cell of every geometry is a draw of its own (city overview: ~320 draws of ~12 materials).
+    // Each cell's InstancedMesh stays in the scene as a stand-in that the camera does not draw (layer 0 off): the PVS, the distance limits,
+    // the cell culling and the warm-up still set and use its visibility as before. Before each draw of the scene, the instances of the
+    // stand-ins that three.js would have drawn (shown, and the same bounding-sphere frustum test) are copied into one InstancedMesh per
+    // geometry and material: the same triangles, matrices and material, one draw. The copy is made again only when that set changes.
+    const INSTMERGE = feature('instmerge');
+    type Merge = { mesh: THREE.InstancedMesh; parts: THREE.InstancedMesh[]; spheres: THREE.Sphere[]; on: Uint8Array; fresh: boolean };
+    const merges: Merge[] = [], IDENTITY = new THREE.Matrix4();
+    const mergeInstanced = (list: THREE.Object3D[]) => {
+        if (!INSTMERGE) return;
+        const byKey = new Map<string, THREE.InstancedMesh[]>();
+        for (const o of list) {
+            const m = o as THREE.InstancedMesh, mat = m.material as THREE.Material;
+            if (!m.isInstancedMesh || m.userData.group !== 'static' || m.userData.tog || m.castShadow || !m.frustumCulled || m.instanceColor
+                || Array.isArray(m.material) || mat.transparent || Object.keys(m.geometry.morphAttributes).length || !m.matrix.equals(IDENTITY)) continue;
+            const k = `${m.geometry.uuid}|${mat.id}|${m.receiveShadow ? 1 : 0}`;
+            (byKey.get(k) ?? byKey.set(k, []).get(k)!).push(m);
+        }
+        for (const parts of byKey.values()) {
+            if (parts.length < 2) continue;
+            const spheres = parts.map(o => pieceSphere(o)!);
+            if (spheres.some(sp => !sp)) continue;
+            const mesh = new THREE.InstancedMesh(parts[0].geometry, parts[0].material, parts.reduce((n, o) => n + o.count, 0));
+            mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+            mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = false; mesh.receiveShadow = parts[0].receiveShadow;
+            mesh.userData.group = 'static'; mesh.name = `merged ${parts[0].userData.vid ?? ''}`;
+            // for the draw order only (three sorts a material's draws by distance): around all its stand-ins, in the same local space
+            const box = new THREE.Box3(); for (const o of parts) { const b = o.boundingSphere!; box.expandByPoint(b.center.clone().addScalar(-b.radius)); box.expandByPoint(b.center.clone().addScalar(b.radius)); }
+            mesh.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+            parts.forEach(o => o.layers.disable(0));
+            statics.add(settle(mesh));
+            merges.push({ mesh, parts, spheres, on: new Uint8Array(parts.length), fresh: true });
+        }
+    };
+    const mergeFrustum = new THREE.Frustum(), mergeMatrix = new THREE.Matrix4();
+    const shownChain = (o: THREE.Object3D | null) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+    /** before each draw of the scene: the instances of the stand-ins three.js would draw for `cam` (all shown ones for the mirror captures) */
+    const fillMerges = (cam: THREE.Camera) => {
+        const main = cam === camera;
+        if (main) mergeFrustum.setFromProjectionMatrix(mergeMatrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem, (cam as THREE.PerspectiveCamera & { reversedDepth?: boolean }).reversedDepth);
+        for (const g of merges) {
+            let changed = g.fresh; g.fresh = false;
+            for (let i = 0; i < g.parts.length; i++) {
+                const on = shownChain(g.parts[i]) && (!main || mergeFrustum.intersectsSphere(g.spheres[i])) ? 1 : 0;
+                if (g.on[i] !== on) { g.on[i] = on; changed = true; }
+            }
+            if (!changed) continue;
+            const dst = g.mesh.instanceMatrix.array as Float32Array; let n = 0;
+            for (let i = 0; i < g.parts.length; i++) if (g.on[i]) { const o = g.parts[i]; dst.set((o.instanceMatrix.array as Float32Array).subarray(0, o.count * 16), n * 16); n += o.count; }
+            g.mesh.count = n; g.mesh.visible = n > 0; g.mesh.instanceMatrix.clearUpdateRanges(); if (n) g.mesh.instanceMatrix.addUpdateRange(0, n * 16); g.mesh.instanceMatrix.needsUpdate = true;
+        }
+    };
     const textures: THREE.Texture[] = [];
     const texture = async (name: string) => {
         const t = await image(name, true);
@@ -784,6 +837,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         }
         t = performance.now();
         list.forEach(([mesh, group]) => { if (group === 'static') addStatic(settle(mesh)); else groups[group].add(settle(mesh)); }); castersChanged(); slow('add', t);
+        mergeInstanced(list.map(([mesh]) => mesh));
     };
     await build(first, 1);
     for (const [stage, bytes] of laterStages) await build(await decodeStageAsync(data, stage, bytes, feature('workerbuild')), stage);
@@ -797,15 +851,16 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             far.set(m, []);
         far.get(m)!.push(data.horizon.slice(i, i + 5));
     }
-    const box = new THREE.Matrix4();
+    const box = new THREE.Matrix4(), farMeshes: THREE.Object3D[] = [];
     for (const [m, list] of far) {
         for (const [ci, ids] of byCell(list, 900, p => [p[0], p[1]]).entries()) {
             const mesh = new THREE.InstancedMesh(unit, materials[m], ids.length); mesh.userData.vid = `f${m}.${ci}`; mesh.userData.group = 'static';
             ids.forEach((id, i) => { const [x, y, hx, hy, h] = list[id]; mesh.setMatrixAt(i, box.makeScale(hx * 2, hy * 2, h).setPosition(x, y, 0)); });
             mesh.computeBoundingSphere();
-            addStatic(settle(mesh));
+            addStatic(settle(mesh)); farMeshes.push(mesh);
         }
     }
+    mergeInstanced(farMeshes);
     // light date palms
     function palmGeometry(fronds: number, seg: number) {
         const trunk = new THREE.CylinderGeometry(0.16, 0.24, 6, 7, 1, true).rotateX(Math.PI / 2).translate(0, 0, 3);
@@ -1193,6 +1248,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const beforeDraw: ((cam: THREE.Camera) => void)[] = [];
     scene.onBeforeRender = (_r, _s, cam) => { for (const f of beforeDraw) f(cam); };
     if (CELLCULL) beforeDraw.push(cam => { if (cam !== warmCam) cullCellsFor(cam); });
+    if (INSTMERGE) beforeDraw.push(cam => { if (cam !== warmCam && merges.length) fillMerges(cam); });   // after the cells: it reads their visibility
     if (statics !== world) {
         const shadowPass = renderer.shadowMap.render;
         renderer.shadowMap.render = function (this: THREE.WebGLShadowMap, ...a: Parameters<THREE.WebGLShadowMap['render']>) {
