@@ -101,6 +101,41 @@ Rules:
 - **No visual change** means pixel-identical car views, in AR and EN, on the desktop, phone portrait and phone landscape, against the item's own switch-off run.
 - **Fallback:** W2 needs `WEBGL_multi_draw` on the vivo; check it first in W0. Without it, three.js emulates multi-draw in JavaScript, and W2's CPU gain shrinks to its culling gain.
 
+### 5.1 W0 result: where the vivo's car frame goes (measured 2026-12-11)
+
+**Method.** Phase 2 candidate default (Medium) on the vivo, ARSANN tab only, unplugged. The probe forces 60 car frames per chapter at the frame the page stands on and wraps three.js's own calls:
+- `render`, `shadowMap.render`, `renderBufferDirect`, `updateMatrixWorld`;
+- each draw is classed by what changed since the previous draw: a new shader program, a new material in the same program, or the same material.
+
+The probe is `w0probe.js`, kept with the run outputs.
+
+**Split of the car frame** (car ms per frame, rounded):
+
+| chapter | car | draws | walk + sort | of which matrices | shadow pass | own JS |
+|---|---|---|---|---|---|---|
+| handoff | 42 | 24 (370 draws) | 13 | 6 | 3.7 | 2.1 |
+| drive | 40 | 22 | 12 | 6 | 3.5 | 2.2 |
+| overview | 41–54 | 26 (654 draws) | 11 | 1.4–6 | 2.9 | 1.4 |
+| garage | 29–31 | 17 | 9 | 3 | 2.4 | 2.2 |
+| paid | 27–35 | 18 | 12 | 7 | 2.6 | 2.3 |
+| ticketless | 35–41 | 22 | 9 | 4 | 2.2 | 1.6 |
+| EV | 13–26 | 8 | 3 | 6 | 1.2 | 0.9 |
+
+**Cost per draw.** Of the vivo's draw time:
+
+| draw kind | cost per draw | example: handoff |
+|---|---|---|
+| first draw of a material in a new shader program | 126–172 µs | 100 draws, 13.9 ms |
+| first draw of a material in the same program | 60–75 µs | 43 draws, 3.2 ms |
+| another draw of the same material | 21–28 µs | 227 draws, 4.9 ms |
+
+**What decides the order of the work:**
+- **Materials, not draws.** Each distinct material in view costs about 70–150 µs per frame (its uniforms are uploaded again), whatever the order. 64–154 materials are in view.
+- **Plain draw count matters less.** It costs about 22 µs per extra draw.
+- **Scene walk.** It costs 9–16 ms, of which three.js rebuilt the matrices of 2,552 objects that never move: 1.5–7 ms.
+- **Multi-draw.** `WEBGL_multi_draw` is available on the vivo.
+- **Draw order is not the lever.** Grouping the opaque draws by shader program (tried, W2a) turned 41–56 program changes per frame into material changes but saved nothing measurable. On drive and overview it was 1–2 ms slower, so it was dropped. Draw order also decides which of two exactly overlapping surfaces wins, so it changed 0.006–0.024 % of the pixels.
+
 ## 6. Quality changes inside a continuous sequence
 
 - **Phase 2 candidate:** weak profiled phones (Medium, Low) hold one pixel ratio per renderer for the whole sequence. Desktops never step.
