@@ -154,13 +154,22 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
         scene.traverse(o => { const m = o as THREE.Mesh; if (!m.material) return; for (const mat of Array.isArray(m.material) ? m.material : [m.material]) for (const v of Object.values(mat)) if (v instanceof THREE.Texture) textures.add(v); });
         for (const t of textures) { await nextFrame(); if (dead) return; renderer.initTexture(t); }
         if (deck) { await nextFrame(); if (dead) return; renderer.initTexture((await atlas)!); await renderer.compileAsync(deck.scene, deck.camera); }
+        // ARS-122 W7: and draw it once, in a frame of its own, so that its programs' first use (the wait for their link) is here, not in
+        // the first dive frame (the next real frame draws over it: the canvas is still hidden)
+        if (deck && WARM_W7 && perf.on('clouds')) { await nextFrame(); if (dead) return; deck.draw(renderer, 1, 0, camera.aspect); }
         // One mesh per frame, so geometry uploads and first-use program work never add up in a single frame.
         const meshes: THREE.Object3D[] = []; scene.traverse(o => { if ((o as THREE.Mesh).isMesh && o.visible) meshes.push(o); });
+        const hidden = new Set<THREE.Object3D>(); scene.traverse(o => { if (!o.visible) hidden.add(o); });   // hidden before the warm-up: left so
         meshes.forEach(m => { m.visible = false; });
         // (ARS-122 W7: with frustum culling off, as the car's warm-up does: a mesh outside the view from the start of the walk was skipped
         // here and its program then waited for its link in the landing's first frame)
         const culled = meshes.map(m => m.frustumCulled);
         try { for (const m of meshes) { await nextFrame(); if (dead) return; m.visible = true; if (WARM_W7) m.frustumCulled = false; draw(0, 1);
+          // ARS-122 W7: a group that draw(0, 1) hides (the dive's arcs show only early in the dive) is shown for one more draw of this
+          // mesh, so that its program's first use is here too
+          const up: THREE.Object3D[] = []; if (WARM_W7) for (let o = m.parent; o; o = o.parent) if (!o.visible && !hidden.has(o)) up.push(o);
+          if (up.length) { const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; up.forEach(o => { o.visible = true; });
+            try { renderer.render(scene, camera); } finally { up.forEach(o => { o.visible = false; }); renderer.shadowMap.autoUpdate = au; } }
           if (linear && !glass.includes(m)) { const prev = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
             try { renderer.setRenderTarget(linear); renderer.render(scene, camera); } finally { renderer.setRenderTarget(prev); renderer.shadowMap.autoUpdate = au; } }
           m.visible = false; } }
