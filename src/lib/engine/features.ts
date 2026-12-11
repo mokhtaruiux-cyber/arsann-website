@@ -20,8 +20,10 @@ const PHASE3 = {
   shadowidle: true,
   /** W1: the street's pieces (which cast no shadow) sit in one group that the sun's shadow pass skips instead of visiting each of them */
   shadowwalk: true,
-  /** W5: the street's pieces sit in 250 m cells; a cell outside the camera's view is skipped whole instead of testing each piece */
-  cellcull: true,
+  /** W5: the street's pieces sit in 250 m cells; a cell outside the camera's view is skipped whole instead of testing each piece.
+   *  Off (?p3=+cellcull: on): the cell groups themselves cost scene-walk time in every car chapter, culling on or off (Mac, mean of 800 frames:
+   *  overview 0.289 -> 0.355 ms, hardware 0.141 -> 0.198 ms); the vivo gains seen in two chapters came from single outlier legs. */
+  cellcull: false,
   /** W7: the Kingdom Centre's reflective materials use the scene's prefiltered sky instead of having three convert sky.webp a second time
    *  inside the car's first shader compile (a 0.84 s wait on the vivo) */
   ktenv: true,
