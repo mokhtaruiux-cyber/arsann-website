@@ -11,8 +11,10 @@ import type { Decoded } from './unpackCore';
 
 /** One placement row set that is merged rather than instanced. `tint`: vertex colour (normalised 16-bit) for palette materials, which drop
  *  their uv; `cell`: static city pieces are batched per 600 m cell (cellKey), the rest per key0 only. */
-export type BakeJob = { index: number; g: number; key0: string; cell: boolean; tint: [number, number, number] | null; m: number; group: string };
-export type BakedArray = Float32Array<ArrayBuffer> | Int8Array<ArrayBuffer> | Uint16Array<ArrayBuffer>;
+export type BakeJob = { index: number; g: number; key0: string; cell: boolean; tint: [number, number, number] | null; m: number; group: string;
+  /** ARS-122 W3a: palette part's slot in the roughness/metalness table (carScene.ts rmSlot), one unsigned byte per vertex ('rm') */
+  rm?: number | null };
+export type BakedArray = Float32Array<ArrayBuffer> | Int8Array<ArrayBuffer> | Uint16Array<ArrayBuffer> | Uint8Array<ArrayBuffer>;
 export type BakedBatch = { key: string; m: number; group: string; names: string[]; arrays: BakedArray[]; index: Uint16Array<ArrayBuffer> | Uint32Array<ArrayBuffer> };
 
 /** Batch cell of a static piece: fine cells in the centre, coarse ones far out (shared with carScene.ts). */
@@ -32,7 +34,7 @@ export function bake(d: Decoded, jobs: BakeJob[]): BakedBatch[] {
   // 2. per batch, each copy transformed straight into the merged arrays
   const place = new Matrix4(), normalMatrix = new Matrix3(), out: BakedBatch[] = [];
   for (const [key, b] of batches) {
-    const names = (job: BakeJob) => job.tint ? ['position', 'normal', 'color'] : d.geoms.get(job.g)!.uv ? ['position', 'normal', 'uv'] : ['position', 'normal'];
+    const names = (job: BakeJob) => job.tint ? ['position', 'normal', 'color', ...(job.rm != null ? ['rm'] : [])] : d.geoms.get(job.g)!.uv ? ['position', 'normal', 'uv'] : ['position', 'normal'];
     const first = names(b.parts[0][0]).join();
     let nv = 0, ni = 0;
     for (const [job] of b.parts) {
@@ -40,6 +42,7 @@ export function bake(d: Decoded, jobs: BakeJob[]): BakedBatch[] {
       const s = d.geoms.get(job.g)!; nv += s.position.length / 3; ni += s.index.length;
     }
     const position = new Float32Array(nv * 3), normal = new Int8Array(nv * 3), extra = b.parts[0][0].tint ? new Uint16Array(nv * 3) : d.geoms.get(b.parts[0][0].g)!.uv ? new Float32Array(nv * 2) : null;
+    const rm = b.parts[0][0].rm != null ? new Uint8Array(nv) : null;
     const index = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
     let vo = 0, io = 0;
     for (const [job, k] of b.parts) {
@@ -48,11 +51,12 @@ export function bake(d: Decoded, jobs: BakeJob[]): BakedBatch[] {
       const pos = position.subarray(vo * 3, (vo + count) * 3); pos.set(s.position); new BufferAttribute(pos, 3).applyMatrix4(place);
       const nor = normal.subarray(vo * 3, (vo + count) * 3); nor.set(s.normal); new BufferAttribute(nor, 3, true).applyNormalMatrix(normalMatrix.getNormalMatrix(place));
       if (job.tint) { const t = job.tint, c = (extra as Uint16Array).subarray(vo * 3, (vo + count) * 3); for (let i = 0; i < c.length; i++) c[i] = t[i % 3]; }
+      if (rm && job.rm != null) rm.fill(job.rm, vo, vo + count);
       else if (s.uv) (extra as Float32Array).set(s.uv, vo * 2);
       for (let i = 0; i < s.index.length; i++) index[io + i] = s.index[i] + vo;
       vo += count; io += s.index.length;
     }
-    out.push({ key, m: b.m, group: b.group, names: first.split(','), arrays: [position, normal, ...(extra ? [extra] : [])], index });
+    out.push({ key, m: b.m, group: b.group, names: first.split(','), arrays: [position, normal, ...(extra ? [extra] : []), ...(rm ? [rm] : [])], index });
   }
   return out;
 }

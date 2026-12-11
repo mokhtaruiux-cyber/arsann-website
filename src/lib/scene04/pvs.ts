@@ -15,7 +15,9 @@ import { feature } from '@/lib/engine/features';
  *  The table (public/data/pvs-car.json) is a derived file, generated from the approved car GLB exports by `scripts/perf/phase0-desktop.mjs
  *  <diagnostics build> pvs`, never from Blender. Its sources and checksum: docs/audit/2026-12-10-phase1/DERIVATIVES.md. Regenerate it whenever the
  *  car world changes; until then the version check makes the car draw everything, as before. */
-export type PvsTable = { version: string; step: number; from: number; samples: number; ids: string[]; runs: number[][] };
+/** `versions` (ARS-122): a table merged from several variants of the car world (e.g. ?p3=-onepalette, whose batches have other ids) lists
+ *  each variant's version; `ids` is then the union of their ids, and each scene uses the ones it has. */
+export type PvsTable = { version: string; versions?: string[]; step: number; from: number; samples: number; ids: string[]; runs: number[][] };
 
 /** FNV-1a of the sorted unique ids and the film length (the same function makes the table) */
 export function pvsVersion(ids: string[], frames: number) {
@@ -39,7 +41,8 @@ const controllable = (o: THREE.Object3D) => {
 export function makePvs(scene: THREE.Scene, table: PvsTable, frames: number) {
   const byId = uniqueIds(scene);
   const ids = [...byId.keys()].filter(v => byId.get(v)).sort();
-  if (pvsVersion(ids, frames) !== table.version) return null;
+  const v = pvsVersion(ids, frames);
+  if (v !== table.version && !table.versions?.includes(v)) return null;
   const list: { o: THREE.Object3D; runs: number[] }[] = [];
   table.ids.forEach((v, i) => { const o = byId.get(v); if (o && controllable(o)) list.push({ o, runs: table.runs[i] }); });
   const seen = (runs: number[], lo: number, hi: number) => { for (let k = 0; k < runs.length; k += 2) if (runs[k] <= hi && runs[k + 1] >= lo) return true; return false; };

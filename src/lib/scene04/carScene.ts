@@ -12,8 +12,8 @@ import { decodeStageAsync, bakeStageAsync, dropStage, kept as keptByWorker, type
 import { STORY } from '@/lib/story/scenes';
 import { createTrails, type TrailPath } from './lightTrails';
 import { adopt, perf, PERF_BUILD } from '@/lib/perf/flags';
-import { feature } from '@/lib/engine/features';
-import { quality } from '@/lib/perf/quality';
+import { feature, featureAsked } from '@/lib/engine/features';
+import { desktopUltra, quality } from '@/lib/perf/quality';
 import { cellKey, digestArrays, type BakeJob, type BakedBatch } from './bakeCore';
 
 const breathe = () => new Promise<void>(r => setTimeout(r, 0));
@@ -495,14 +495,42 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     };
     materials.forEach((m: any) => { if (/^T lamp/.test(m.name)) cutOut(m); });   // street lamp heads (their poles are in the static palette)
     const palette = new Map<string, number>();
-    const plain = (m: any) => m.type === 'MeshStandardMaterial' && !m.map && !m.transparent && !m.envMap && !m.emissive.getHex()
-        && !detailed.has(m) && !/^ARSANN|^mirror|^Sedan paint \| instanced|^T window|grass|T leaf|T roof|T water|T wall|road paint/.test(m.name) && !limitFor(m.name);
+    // ARS-122 W3a (?p3=-onepalette: off): one palette material per group; each part brings its roughness and metalness on its vertices
+    // ('rm', flat: an index into a table holding exactly the value its own material had as a uniform), so ~20 palette materials and their
+    // batches fold into a few. The distance-limited street materials (walls, roofs, tanks, dark windows, leaves...) join a second static
+    // palette: their batches stay apart per distance class (and cell) and are still culled by distance (register()).
+    const ONE_PALETTE = feature('onepalette') && (!desktopUltra() || featureAsked('onepalette'));   // phone presets only (features.ts)
+    const RM_SIZE = 32, RM = { value: Array.from({ length: RM_SIZE }, () => new THREE.Vector2()) }, rmSlots = new Map<string, number>();
+    /** the table slot of this roughness and metalness (null when the table is full: the material keeps its own) */
+    const rmSlot = (r: number, m: number) => {
+        const k = `${r}|${m}`;
+        if (!rmSlots.has(k)) { if (rmSlots.size === RM_SIZE) return null; RM.value[rmSlots.size].set(r, m); rmSlots.set(k, rmSlots.size); }
+        return rmSlots.get(k)!;
+    };
+    const perVertexRM = (m: any) => {
+        const before = m.onBeforeCompile, k0 = m.customProgramCacheKey();
+        m.onBeforeCompile = (sh: any, r: any) => { before.call(m, sh, r); sh.uniforms.uRM = RM;
+            sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nattribute float rm; uniform vec2 uRM[${RM_SIZE}]; flat varying vec2 vRM;`)
+                .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRM = uRM[int(rm)];');
+            sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nflat varying vec2 vRM;')
+                .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRM.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;'); };
+        m.customProgramCacheKey = () => k0 + '|rm';
+    };
+    const plainLook = (m: any) => m.type === 'MeshStandardMaterial' && !m.map && !m.transparent && !m.envMap && !m.emissive.getHex()
+        && !detailed.has(m) && !/^ARSANN|^mirror|^Sedan paint \| instanced|road paint/.test(m.name);
+    const plain = (m: any) => plainLook(m) && !/^T window|grass|T leaf|T roof|T water|T wall/.test(m.name) && !limitFor(m.name);
+    /** W3a: a distance-limited static-only piece of plain look joins the 'static|lim' palette (same baked ground shading, no junction cut-out) */
+    const limitClass = (i: number) => {
+        const m = materials[i], li = LIMITS.findIndex(([re]) => re.test(m.name));
+        return ONE_PALETTE && li >= 0 && still.has(i) && !moving.has(i) && plainLook(m) ? li : -1;
+    };
     const shared = (m: any, group: string) => {
-        const rough = Math.round(m.roughness * 4) / 4, metal = Math.round(m.metalness * 2) / 2, key = `${group}|${rough}|${metal}`;
+        const rough = Math.round(m.roughness * 4) / 4, metal = Math.round(m.metalness * 2) / 2, key = ONE_PALETTE ? group : `${group}|${rough}|${metal}`;
         if (!palette.has(key)) {
             const p = new THREE.MeshStandardMaterial({ roughness: rough, metalness: metal, vertexColors: true, side: THREE.DoubleSide });
-            p.name = 'palette'; bakeShadows(p, group === 'static');
+            p.name = 'palette'; bakeShadows(p, group.startsWith('static'));
             if (group === 'static') cutOut(p);   // ARS-076: street furniture that stood on the paving strip goes with it inside an opened junction
+            if (ONE_PALETTE) perVertexRM(p);
             palette.set(key, materials.push(p) - 1);
         }
         return palette.get(key)!;
@@ -554,12 +582,16 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             // Small, rarely repeated pieces are merged together per material, which turns thousands of draw calls into a few hundred.
             if (!it.tog && !materials[g.mat].transparent && (it.n === 1 || it.n * g.ni < 30000)) {
                 baked.add(it.g);
-                const tint = plain(materials[g.mat]) ? materials[g.mat].color : null;
-                const use = tint ? shared(materials[g.mat], it.group) : g.mat;
-                const key0 = `${it.group}|${use}|${!tint && g.t ? 1 : 0}`;
+                const src = materials[g.mat], li = it.group === 'static' ? limitClass(g.mat) : -1;
+                // W3a: the palette's table slot (exact values for a distance-limited piece, the palette's steps for the rest)
+                const rm = !ONE_PALETTE ? null : li >= 0 ? rmSlot(src.roughness, src.metalness) : plain(src) ? rmSlot(Math.round(src.roughness * 4) / 4, Math.round(src.metalness * 2) / 2) : null;
+                const tint = (plain(src) || li >= 0) && (rm !== null || !ONE_PALETTE) ? src.color : null;
+                const use = tint ? shared(src, li >= 0 ? 'static|lim' : it.group) : g.mat;
+                const key0 = `${it.group}|${use}|${!tint && g.t ? 1 : 0}${tint && li >= 0 ? `|L${li}` : ''}`;
                 // ARS-120 item 4: collected here in visiting order, merged below (in the decode worker, or here as before)
                 jobs.push({ index, g: it.g, key0, cell: it.group === 'static', m: use, group: it.group,
-                    tint: tint ? [tint.r, tint.g, tint.b].map(v => Math.round(Math.min(1, v) * 65535)) as [number, number, number] : null });
+                    tint: tint ? [tint.r, tint.g, tint.b].map(v => Math.round(Math.min(1, v) * 65535)) as [number, number, number] : null,
+                    rm: tint ? rm : null });
             }
             else {
                 kept.add(it.g);
@@ -597,7 +629,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         if (fromWorker)
             for (const b of fromWorker) {
                 const geo = new THREE.BufferGeometry();
-                b.names.forEach((n, i) => geo.setAttribute(n, new THREE.BufferAttribute(b.arrays[i], n === 'uv' ? 2 : 3, n === 'normal' || n === 'color')));
+                b.names.forEach((n, i) => geo.setAttribute(n, new THREE.BufferAttribute(b.arrays[i], n === 'uv' ? 2 : n === 'rm' ? 1 : 3, n === 'normal' || n === 'color')));
                 geo.setIndex(new THREE.BufferAttribute(b.index, 1));
                 batches.set(b.key, { m: b.m, group: b.group, parts: [], merged: geo });
             }
@@ -615,6 +647,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
                     if (tint) {
                         part.deleteAttribute('uv');
                         part.setAttribute('color', new THREE.BufferAttribute(Uint16Array.from({ length: nv * 3 }, (_, i) => tint[i % 3]), 3, true));
+                        if (job.rm != null) part.setAttribute('rm', new THREE.BufferAttribute(new Uint8Array(nv).fill(job.rm), 1));
                     }
                     batches.get(key)!.parts.push(part.applyMatrix4(at(k)));
                     if ((k & 31) === 31) await rest();   // ARS-112: an object with many copies was one 70 ms piece on a phone
@@ -630,7 +663,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             if (PERF_BUILD && perf.num('digest') === 1) bakeDigest = digestArrays(digestArrays(bakeDigest, [new TextEncoder().encode(bkey)]), [...Object.values(merged.attributes).map(a => (a as THREE.BufferAttribute).array), merged.index!.array]);
             b.parts.forEach(p => p.dispose());
             const mm = add(keep(merged), b.m, b.group, 0); mm.userData.vid = `b${stage}|${bkey}`;
-            if (b.group === 'static') register(mm, limitFor(materials[b.m].name));
+            const li = /\|L(\d+)(\||$)/.exec(bkey);   // W3a: a distance-limited palette batch keeps its class's limit
+            if (b.group === 'static') register(mm, li ? LIMITS[+li[1]][1] : limitFor(materials[b.m].name));
             finish(merged);
             await rest();
         }

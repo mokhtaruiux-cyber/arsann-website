@@ -107,6 +107,13 @@ export function quality(): Quality {
   return q;
 }
 
+/** True when the 3D canvases draw at desktop Ultra values: ?quality=ultra, or today's rules on a desktop or laptop. Changes that alter
+ *  pixels, however slightly, stay off here (ARS-122: desktop Ultra frames stay identical). */
+export function desktopUltra(): boolean {
+  const q = quality();
+  return q.mode === 'ultra' || (q.mode === 'legacy' && !coarse());
+}
+
 /** For result files and the diagnostics panel. */
 export function qualitySummary() {
   const q = quality();

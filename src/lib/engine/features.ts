@@ -20,11 +20,18 @@ const PHASE3 = {
   shadowidle: true,
   /** W5: the visibility table keeps the list of pieces to leave out while the film stays within the same table samples */
   pvsmemo: true,
+  /** W3a: the street's vertex-coloured palette is one material per group, each part bringing its roughness and metalness on its vertices
+   *  (an index into a table of the exact values its own material had); the distance-limited street materials (walls, roofs, tanks, dark
+   *  windows, leaves...) join a second static palette, batched per distance class and still culled by distance. Needs the merged
+   *  visibility table (both variants' ids, pvs.ts `versions`). Phone presets only: it moves which of two coplanar faces wins on some
+   *  window frames (0.1-0.4 % of a frame's pixels), so desktop Ultra keeps one material per step unless ?p3=+onepalette asks for it. */
+  onepalette: true,
 };
 const GROUPS = { p1: Object.keys(DEFAULTS), p3: Object.keys(PHASE3) } as const;
 export type Feature = keyof typeof DEFAULTS | keyof typeof PHASE3;
 
 let parsed: Record<Feature, boolean> | null = null;
+const asked = new Set<Feature>();
 function read(): Record<Feature, boolean> {
   if (parsed) return parsed;
   const out: Record<Feature, boolean> = { ...DEFAULTS, ...PHASE3 };
@@ -35,7 +42,7 @@ function read(): Record<Feature, boolean> {
       // a '+' typed in the address bar arrives as a space (form encoding), so ' pvs' means '+pvs'
       for (const part of raw.split(',').map(s => s.replace(/^ +(?=[a-z])/i, '+').trim().toLowerCase()).filter(Boolean)) {
         if (part === 'off') (keys as Feature[]).forEach(k => { out[k] = false; });
-        else if (part[0] === '-' || part[0] === '+') { const k = part.slice(1) as Feature; if (keys.includes(k)) out[k] = part[0] === '+'; }
+        else if (part[0] === '-' || part[0] === '+') { const k = part.slice(1) as Feature; if (keys.includes(k)) { out[k] = part[0] === '+'; asked.add(k); } }
       }
     }
   }
@@ -44,4 +51,6 @@ function read(): Record<Feature, boolean> {
 }
 
 export const feature = (k: Feature) => read()[k];
+/** true when the address bar named this switch (+name or -name), not just left it at its default */
+export const featureAsked = (k: Feature) => { read(); return asked.has(k); };
 export const features = () => ({ ...read() });
