@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import { asset } from '@/lib/asset';
+import { feature } from '@/lib/engine/features';
 
 /** ARS-120 item 5. On by default (?p1=-pvs: off). Measured on the vivo V23e: car views 1.4-3.6x faster, every car pixel unchanged (Phase 1 report §3.5).
  *
@@ -43,11 +44,20 @@ export function makePvs(scene: THREE.Scene, table: PvsTable, frames: number) {
   table.ids.forEach((v, i) => { const o = byId.get(v); if (o && controllable(o)) list.push({ o, runs: table.runs[i] }); });
   const seen = (runs: number[], lo: number, hi: number) => { for (let k = 0; k < runs.length; k += 2) if (runs[k] <= hi && runs[k + 1] >= lo) return true; return false; };
   const hidden: THREE.Object3D[] = [];
+  // ARS-122 W5 (?p3=-pvsmemo: off): the pieces that cannot be seen from samples lo…hi, kept while the film stays there (light trails,
+  // traffic and steam keep the page drawing the same film frame); found again only when the samples change
+  const memo = feature('pvsmemo'), out: THREE.Object3D[] = [];
+  let outLo = NaN, outHi = NaN;
   return {
     controlled: list.length,
     /** leave out what cannot be seen from `frame` (± one sample); returns how many pieces were left out */
     hide(frame: number) {
       const s = (frame - table.from) / table.step, lo = Math.floor(s) - 1, hi = Math.ceil(s) + 1;
+      if (memo) {
+        if (lo !== outLo || hi !== outHi) { out.length = 0; for (const c of list) if (!seen(c.runs, lo, hi)) out.push(c.o); outLo = lo; outHi = hi; }
+        for (const o of out) if (o.visible) { o.visible = false; hidden.push(o); }
+        return hidden.length;
+      }
       for (const c of list) if (c.o.visible && !seen(c.runs, lo, hi)) { c.o.visible = false; hidden.push(c.o); }
       return hidden.length;
     },
