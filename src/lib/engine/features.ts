@@ -32,8 +32,12 @@ const PHASE3 = {
   /** W7: the desert's pre-warm compiles and uses the programs its first frames need (shadow type, transmission pass, meshes out of view) */
   desertwarm: true,
   /** W7: the car's warm-up also uses each material's render-target program (and the sky's) before the mirror captures, instead of the
-   *  first capture face waiting for all of them after the car is on screen */
-  rtwarm: true,
+   *  first capture face waiting for all of them after the car is on screen.
+   *  Off (?p3=+rtwarm: on): on the vivo (no parallel compile) it uses each of those programs in the step that links it, before the car's
+   *  "compile cube" step has linked them in the background, so every link is waited out in full: waiting at first use 0.9-1.2 s -> 2.3 s,
+   *  worst frame 0.73-1.05 s -> 1.8-1.9 s (ABBA, hand-off dwell). The Mac gain (28 programs no longer first used inside a capture) did not
+   *  carry over. What remains without it is the sky's program, which no compile covers (0.45-0.48 s inside the first capture face). */
+  rtwarm: false,
   /** W6: each gold light trail of the city overview is one draw instead of one per strand (5-10) */
   trailmerge: true,
   /** W2: the street's instanced pieces, cut into cells, are drawn as one instanced draw per geometry and material (the visible cells' instances) */
