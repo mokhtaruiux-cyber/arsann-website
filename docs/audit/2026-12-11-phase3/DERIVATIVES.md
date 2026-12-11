@@ -32,7 +32,8 @@ One file serves both variants: the site picks the variant on the device and need
    ```bash
    PERF=1 scripts/perf/build.sh <label>
    ```
-2. Generate one table per variant. Each runs the Phase 1 generator, about 2 minutes each:
+2. Generate one table per variant. Each runs the Phase 1 generator, about 2 minutes each.
+   **Correction (ARS-124, 2026-12-11):** add `--p3 -instmerge` to both commands. With `instmerge` on, the W2 stand-ins are never queried and the table would hide them; the generator now refuses to run in that case. See `docs/audit/2026-12-11-scenes/PVS_TABLES.md` §2. The released table is not affected: its desktop variant is the Phase 1 table, generated before W2.
    ```bash
    node scripts/perf/phase0-desktop.mjs $TMPDIR/arsann-builds/<label> pvs --view desk --p1 -pvs --out <dirA>
    node scripts/perf/phase0-desktop.mjs $TMPDIR/arsann-builds/<label> pvs --view desk --p1 -pvs --p3 +onepalette --out <dirB>

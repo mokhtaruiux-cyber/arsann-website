@@ -134,6 +134,11 @@ export async function computePvs({ step = 0.5, w = 3840, h = 2160, from = 0, to 
   const { renderer, scene, camera } = car, aspect = camera.aspect, back = car.lastFrame();
   const last = to < 0 ? car.total - 1 : to, n = Math.floor((last - from) / step) + 1;
   const byId = uniqueIds(scene), ids = [...byId.keys()].filter(v => byId.get(v)).sort();   // ids that are not unique are never controlled
+  // ARS-124: a piece the film camera does not draw itself (the W2 instmerge stand-ins: layer 0 off, their instances drawn by a merged copy)
+  // would never be queried and so be marked never visible, and the table would then hide what the merged copy shows. Generate the table
+  // with ?p3=-instmerge: the stand-ins are then drawn and queried themselves (same pieces, same ids, same version key).
+  const standIns = ids.filter(v => { const o = byId.get(v)!; return ((o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints) && !o.layers.test(camera.layers); }).length;
+  if (standIns) return { error: `${standIns} pieces are stand-ins the camera does not draw (instmerge): generate the table with ?p3=-instmerge` };
   const index = new Map(ids.map((v, i) => [v, i]));
   const bits = ids.map(() => new Uint8Array(n));
   const t0 = performance.now();

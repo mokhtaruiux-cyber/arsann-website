@@ -21,7 +21,7 @@ for (let tries = 0; ; tries++) {   // the jump can be lost while the page is sti
 }
 await page.evaluate(() => window.__car.complete);   // the mirror captures too (they feed the mirror glass in the cockpit frames)
 await page.waitForTimeout(3000);
-const cps = await page.evaluate(() => window.__perfBench.CHECKPOINTS.filter(c => c.renderer === 'car').map(c => ({ id: c.id, P: window.__perfBench.storyP(c) })));
+const cps = await page.evaluate(() => window.__perfBench.CHECKPOINTS.filter(c => c.renderer === 'car').map(c => ({ id: c.id, P: window.__perfBench.storyP(c) })).filter(c => c.P !== null));   // scenes that are off: skipped
 const rows = [];
 for (const cp of cps) {
   await page.evaluate(P => window.__arsann.jump(P), cp.P); await page.waitForTimeout(2500);

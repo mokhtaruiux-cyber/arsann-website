@@ -1601,6 +1601,11 @@ Document: `docs/audit/2026-12-11-rc1/RELEASE_CANDIDATE.md`.
   - 12–17 are not built: 12, 13, 15 and 16 need Blender batches C and D (owner approval for any Blender work); 14 and 17 are web only and need their Figma frames and copy.
 - **Main engineering item:** a new versioned visibility table for the longer car film. The table's fingerprint changes as soon as a later scene goes live; the old table is kept for rollback.
 - **Baseline:** fresh asset and Blender checksums from the released `main`, in the milestone folder and in `~/ARSANN/_backups/2026-12-11-rc1-release/`.
+- **Progress (2026-12-11):**
+  - **09 Valet:** integrated on the branch. New versioned visibility table (`docs/audit/2026-12-11-scenes/PVS_TABLES.md`). Reference frames now keep their shots when the story grows. Pixel and golden checks are in `INTEGRATION_MATRIX.md` §5.
+  - **For the owner:** Scene 09's new side street also shows in two earlier published shots (the Scene 04 overview and the view out of the Scene 07 garage).
+  - **Generator fix:** the table generator could not see the W2 `instmerge` stand-ins. It now refuses to run with `instmerge` on, and tables are generated with `?p3=-instmerge`. Production is not affected.
+  - **Known limitation (owner, 2026-12-11):** 1–22 isolated far-horizon pixels may differ from drawing everything; present since Phase 1.
 - **Rules:**
   - each scene is its own reversible commit (`live: false` or a revert);
   - Blender files and approved GLBs stay read-only;

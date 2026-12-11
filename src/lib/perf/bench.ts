@@ -29,6 +29,11 @@ export const CHECKPOINTS: Checkpoint[] = [
   { id: 'hardware', scene: 'hardware', prog: 0.5, label: 'Hardware of arrival', renderer: 'car' },
   { id: 'ticketless', scene: 'ticketless', prog: 0.5, label: 'Ticketless', renderer: 'car' },
   { id: 'ev', scene: 'ev', prog: 0.5, label: 'EV charging', renderer: 'car' },
+  // ARS-124: the batch B scenes (skipped while their scene is not live; storyP returns null)
+  { id: 'valet', scene: 'valet', prog: 0.4, label: 'Valet: over the city', renderer: 'car' },
+  { id: 'valet-podium', scene: 'valet', prog: 0.9, label: 'Valet: hotel podium, digital ticket', renderer: 'car' },
+  { id: 'onstreet', scene: 'onstreet', prog: 0.6, label: 'On-street: bays and guidance', renderer: 'car' },
+  { id: 'wash', scene: 'wash', prog: 0.5, label: 'Steam wash', renderer: 'car' },
 ];
 export const QUICK = ['earth-cities', 'handoff-earth-desert', 'landing-madinah', 'horse-close', 'handoff-desert-car', 'car-drive', 'car-overview', 'car-garage', 'paid', 'ev'];
 const WARPS: Record<string, Warp> = { earth: EARTH_WARP, landing: DIVE_WARP, car: CAR_WARP };

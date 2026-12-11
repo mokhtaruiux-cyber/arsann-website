@@ -86,3 +86,42 @@ No scene is invented and no approved narrative is changed. Order, places and len
 5. **12–17:** only after the Blender batches or Figma frames they depend on exist and are approved.
 
 Each scene can be reverted alone: `live: false` in `scenes.ts`, or reverting its commit. The released table stays in the merged file's `versions` list, so the published scenes keep their visibility data.
+
+## 5. Progress
+
+### Scene 09 Valet: integrated on this branch (2026-12-11)
+
+**Change.** The export `public/models/scene09` is added (byte-identical to the working branch), and `live: true` is set. The scene loads as a later stage of the one car world: no new renderer, and the same materials, programs, presets and switches.
+
+**Visibility table.** A new versioned table is in place (`PVS_TABLES.md`). While making it, a fault in the generator was found and fixed: `instmerge` stand-ins were never queried. Production is not affected.
+
+**Reference frames.** `src/lib/engine/referenceFrames.ts` now ties each approved reference to its scene and its place inside that scene. With only scenes 01–08 live, the approved positions are used exactly as before. When later scenes make the story longer, every reference keeps its shot: each reference lands on the same car film frame as in RC1. New references `valet-city` and `valet-podium` are added. References for 10 and 11 are listed and appear when those scenes go live.
+
+**Pixel checks** (with and without the table):
+- desktop: 7 of 10 identical;
+- phone: 9 of 10 identical;
+- the only differences are 1–22 isolated horizon pixels, the known limitation in `PVS_TABLES.md` §4.
+
+**Golden frames**, Scene 09 build against the approved RC1 set (desktop EN, phone EN, desktop AR). Each line below is either noise seen between two production runs, a few pixels from that same limitation, or Scene 09's own street:
+
+| Frames | Desktop EN | Phone EN | Desktop AR | Reading |
+|---|---|---|---|---|
+| earth-start, earth-approach, rein-close | identical | identical | earth-start 152 px ≤ 12/255 | — |
+| horse-face | 391,542 px ≤ 6/255 | identical | identical | the same noise as production against production |
+| earth-arcs, earth-network, earth-clouds | 0.8–15 % | 0.4–5 % | 0.4–16 % | Earth noise: production against production gave 1.6–17 % |
+| car-cockpit, car-garage, dive, earth-dive-handoff, horse-wide | ≤ 61 px, ≤ 428 px, 695 px, 6,903 px | ≤ 610 px | same as desktop EN | single pixels and traffic edges; the `horse-wide` difference also appears in production subset runs |
+| **dive-landing** (city overview, film frame 93) | 0.64 % | 2.2 % | 0.64 % | **Scene 09's new side street to the hotel** (ARS-099) is visible from above |
+| **car-boulevard** (Scene 07 garage, film frame 875) | 0.12 % | 0.02 % | 0.12 % | the same street, seen through the garage opening on the left |
+
+**For the owner's review.** Switching Scene 09 on adds its side street to the shared city. It therefore also appears in two earlier published shots: the city overview in Scene 04, and the view out of the garage in Scene 07. That is how the scene was built in Blender (ARS-099); it is not an engine change. The approved references are unchanged.
+
+**Captures**, in the untracked `perf-results/golden/` (gitignored):
+- `2026-12-11-rc1-approved/`: the approved RC1 and production sets, moved there so they are not lost;
+- `2026-12-11-scene09-new/`: the new valet references in EN desktop, EN phone and AR desktop. The Arabic copy sits in the left column, like the published scenes.
+
+**Integrity** after the disk clean-up:
+- 2,381 of 2,382 baseline files unchanged;
+- the only changes are the regenerated table and the 5 new Scene 09 export files;
+- Blender 68 of 68 OK; tracked `.blend` blob `cb07717d` unchanged.
+
+**Revert.** Set `live: false` for `valet` in `src/lib/story/scenes.ts`, or revert the scene's commits. See `PVS_TABLES.md` §5 for the table.
