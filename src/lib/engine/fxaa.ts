@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
+import { perf } from '@/lib/perf/flags';
 
 /** ARS-121 Phase 2: FXAA after the frame, for quality presets that turn MSAA off (?qaa=fxaa, lib/perf/quality.ts).
  *
@@ -27,8 +28,10 @@ export function createFxaa(renderer: THREE.WebGLRenderer) {
         material.uniforms.tDiffuse.value = frame; (material.uniforms.resolution.value as THREE.Vector2).set(1 / size.x, 1 / size.y);
       }
       renderer.copyFramebufferToTexture(frame);
+      // The quad is opaque (no blending) and covers every pixel, so clearing first changes no pixel. It tells tiled phone GPUs
+      // (Mali, Adreno, Apple) not to load the old frame back into tile memory before the pass.
       const clear = renderer.autoClear, shadows = renderer.shadowMap.autoUpdate;
-      renderer.autoClear = false; renderer.shadowMap.autoUpdate = false;
+      renderer.autoClear = perf.on('fxclear'); renderer.shadowMap.autoUpdate = false;   // ?perf=nofxclear (diagnostics builds): the pass without the clear
       try { renderer.render(scene, camera); } finally { renderer.autoClear = clear; renderer.shadowMap.autoUpdate = shadows; }
     },
     /** link the FXAA program ahead of its first use (while the canvas is still hidden) */
