@@ -22,6 +22,11 @@ const PHASE3 = {
   shadowwalk: true,
   /** W5: the street's pieces sit in 250 m cells; a cell outside the camera's view is skipped whole instead of testing each piece */
   cellcull: true,
+  /** W7: the Kingdom Centre's reflective materials use the scene's prefiltered sky instead of having three convert sky.webp a second time
+   *  inside the car's first shader compile (a 0.84 s wait on the vivo) */
+  ktenv: true,
+  /** W7: the car's shadow-pass programs compile with the rest of its shaders instead of linking in the first car frame (the hand-off) */
+  shadowdepth: true,
   /** W5: the visibility table keeps the list of pieces to leave out while the film stays within the same table samples */
   pvsmemo: true,
   /** W3a: the street's vertex-coloured palette is one material per group, each part bringing its roughness and metalness on its vertices

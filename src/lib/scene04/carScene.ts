@@ -108,6 +108,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const pmrem = new THREE.PMREMGenerator(renderer);
     const env = pmrem.fromEquirectangular(skyTex);
     scene.environment = env.texture;
+    const PMREM_KT = feature('ktenv');
     pmrem.dispose();
     scene.environmentIntensity = 0.75;
     scene.fog = new THREE.Fog(0xbf9585, 480, 6200);
@@ -263,7 +264,9 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             m.emissive.setRGB(d.e[0], d.e[1], d.e[2]);
         const map = d.tex && maps.get(d.tex);
         if (d.name.startsWith('KT |')) { // Kingdom Centre: silver reflective curtain wall and satin silver edges
-            m.envMap = skyTex;
+            // ARS-122 W7: the prefiltered sky the scene already has (the same PMREMGenerator conversion of the same sky.webp that three made
+            // again, lazily, for an equirectangular envMap: inside the first compile, where the vivo then waited 0.84 s for every queued link)
+            m.envMap = PMREM_KT ? env.texture : skyTex;
             m.envMapIntensity = bake.skyScale;
             if (d.name.includes('reflective glass')) {
                 m.color.setRGB(0.66, 0.67, 0.68);
@@ -730,6 +733,30 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         }
         await Promise.all(ready);
     };
+    // ARS-122 W7 (?p3=-shadowdepth: off): the sun's shadow pass draws each caster with three's own MeshDepthMaterial (WebGLShadowMap
+    // getDepthMaterial: side flipped, the material's map and alpha test). Those programs used to link in the first car frame, at the
+    // hand-off (4 on the phone presets). Compile the same ones with the rest, into a 1x1 target as the shadow map is (the desert's
+    // compileShadowDepth, Scene03BlenderCanvas.tsx).
+    const depthSeen = new Set<string>(), depthMats: THREE.Material[] = [];
+    const compileShadowDepth = (meshes: THREE.Object3D[]) => {
+        if (!feature('shadowdepth')) return Promise.resolve();
+        const flip: Record<number, THREE.Side> = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
+        const holder = new THREE.Group();
+        for (const o of meshes) {
+            const m = o as THREE.Mesh & { isInstancedMesh?: boolean; instanceColor?: THREE.InstancedBufferAttribute | null };
+            if (!m.isMesh || !m.castShadow || !m.material) continue;
+            const src = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshStandardMaterial;
+            const side = src.shadowSide ?? flip[src.side], alphaTest = src.alphaToCoverage ? 0.5 : src.alphaTest;
+            const key = `${side}|${src.map?.uuid ?? ''}|${src.alphaMap?.uuid ?? ''}|${alphaTest}|${m.isInstancedMesh ? 1 : 0}|${m.instanceColor ? 1 : 0}|${Object.keys(m.geometry.morphAttributes).length}`;
+            if (depthSeen.has(key)) continue; depthSeen.add(key);
+            const d = new THREE.MeshDepthMaterial({ side, map: src.map, alphaMap: src.alphaMap, alphaTest }); depthMats.push(d);
+            const proxy = m.clone(false) as THREE.Mesh; proxy.material = d; holder.add(proxy);
+        }
+        if (!holder.children.length) return Promise.resolve();
+        const rt = new THREE.WebGLRenderTarget(1, 1), before = renderer.getRenderTarget(), fog = scene.fog;
+        scene.fog = null; renderer.setRenderTarget(rt); const done = renderer.compileAsync(holder, camera, scene); renderer.setRenderTarget(before); scene.fog = fog;
+        return done.finally(() => rt.dispose());
+    };
     /** Add what build() made, after its shaders are ready so that nothing stutters when it appears. */
     const show = async (staged = false) => {
         let t = performance.now();
@@ -745,6 +772,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             ready.push(renderer.compileAsync(holder, camera, scene)); slow(`compile ${Math.min(32, list.length - i)} meshes`, t);
             await breathe();
         }
+        ready.push(compileShadowDepth(list.map(([mesh]) => mesh)));
         await Promise.all(ready);
         if (staged) {
             // ARS-112: a later stage joins the film only once the warm-up has uploaded it (its first visible frame uploaded it all: ~0.1 s
@@ -1006,7 +1034,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         });
         fleet = { near: instance('traffic'), far: instance('trafficFar') };
         const holder = new THREE.Group(); [...fleet.near, ...fleet.far].forEach(im => holder.add(im));   // ARS-112: compile first, as for the trails
-        void renderer.compileAsync(holder, camera, scene).then(() => { lateReady.fleet = true; });
+        void Promise.all([renderer.compileAsync(holder, camera, scene), compileShadowDepth([...fleet.near, ...fleet.far])]).then(() => { lateReady.fleet = true; });
         [...fleet.near, ...fleet.far].forEach(im => world.add(settle(im))); castersChanged();
     };
     /** Drive the boulevard traffic for this moment: constant speed per lane, wrapping at the boulevard's ends (the far end is behind
@@ -1197,6 +1225,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         textures.forEach(t => t.dispose());
         skyTex.dispose(); groundMap.dispose(); trails?.dispose(); steam?.dispose(); mirrorRoad?.dispose(); mirrorGarage?.dispose();
         env.dispose();
+        depthMats.forEach(m => m.dispose());   // kept until now: disposing them would release the shadow programs they compiled
         sun.shadow.map?.dispose();
         fxaa?.dispose(); renderer.dispose();
         renderer.forceContextLoss();
