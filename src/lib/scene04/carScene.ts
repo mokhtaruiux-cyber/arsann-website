@@ -123,15 +123,51 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     // move, hold children, or were just placed are updated; a forced or first update still goes through everything as before.
     // The scene itself must stop recomposing its (identity) matrix: three.js then marks it changed and recomputes every world matrix below it in every frame.
     world.matrixWorldNeedsUpdate = true;
-    if (FREEZE) {
-        scene.matrixAutoUpdate = false;
-        const walk = THREE.Object3D.prototype.updateMatrixWorld;
-        world.updateMatrixWorld = function (this: THREE.Object3D, force?: boolean) {
-            if (force || this.matrixWorldNeedsUpdate) return walk.call(this, force);
-            const list = this.children;
-            for (let i = 0, n = list.length; i < n; i++) { const c = list[i]; if (c.matrixAutoUpdate || c.matrixWorldNeedsUpdate || c.children.length) c.updateMatrixWorld(false); }
-        };
-    }
+    // ARS-122 W1 (?p3=-shadowwalk: off): the street's pieces (none of them casts a shadow) sit in one group of their own, under `world` with
+    // an identity matrix (the same world matrices, draw order and ids), which the sun's shadow pass skips: three.js otherwise visits all
+    // ~2,400 of them to find the ~40 that cast (1.3 ms per shadow pass on the vivo)
+    const statics = feature('shadowwalk') ? new THREE.Group() : world;
+    if (statics !== world) { statics.matrixAutoUpdate = false; statics.name = 'street'; world.add(statics); }
+    const walk = THREE.Object3D.prototype.updateMatrixWorld;
+    const fast = (g: THREE.Object3D) => { g.updateMatrixWorld = function (this: THREE.Object3D, force?: boolean) {
+        if (force || this.matrixWorldNeedsUpdate) return walk.call(this, force);
+        const list = this.children;
+        for (let i = 0, n = list.length; i < n; i++) { const c = list[i]; if (c.matrixAutoUpdate || c.matrixWorldNeedsUpdate || c.children.length) c.updateMatrixWorld(false); }
+    }; };
+    if (FREEZE) { scene.matrixAutoUpdate = false; fast(world); if (statics !== world) fast(statics); }
+    // ARS-122 W5 (?p3=-cellcull: off): the street's pieces sit in 250 m cells, each with a sphere holding every piece's own bounding sphere;
+    // before each draw of the scene a cell outside the camera's frustum is hidden whole, so three.js does not test its pieces one by one.
+    // Exact: a piece whose cell lies outside a frustum plane lies outside it too, so three.js would have left it out. Every camera that
+    // draws the scene (the film camera, each mirror face) culls with its own frustum; the warm-up camera is left alone.
+    const CELLCULL = feature('cellcull') && statics !== world, CELL = 250;
+    const cullCells = new Map<string, { g: THREE.Group; spheres: THREE.Sphere[]; s: THREE.Sphere }>();
+    const pieceSphere = (o: THREE.Object3D) => {
+        const m = o as THREE.Mesh & { boundingSphere?: THREE.Sphere | null; computeBoundingSphere?: () => void };
+        if (m.frustumCulled === false || !(m.isMesh || (o as THREE.Points).isPoints)) return null;
+        if (m.boundingSphere !== undefined) { if (m.boundingSphere === null) m.computeBoundingSphere!(); }
+        else if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+        const local = m.boundingSphere ?? m.geometry.boundingSphere;
+        if (!local) return null;
+        if (o.matrixAutoUpdate) o.updateMatrix();
+        return local.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(Z_UP, o.matrix));   // statics is world (Z_UP) with an identity matrix
+    };
+    /** a street piece joins its cell (or the street group itself when it cannot be bounded or is larger than a cell) */
+    const addStatic = (o: THREE.Object3D) => {
+        const sp = CELLCULL ? pieceSphere(o) : null;
+        if (!sp || sp.radius > CELL) { statics.add(o); return; }
+        const k = `${Math.floor(sp.center.x / CELL)},${Math.floor(sp.center.z / CELL)}`;
+        let cell = cullCells.get(k);
+        if (!cell) { const g = new THREE.Group(); g.matrixAutoUpdate = false; g.name = `cell ${k}`; statics.add(g); if (FREEZE) fast(g); cell = { g, spheres: [], s: new THREE.Sphere() }; cullCells.set(k, cell); }
+        cell.g.add(o); cell.spheres.push(sp);
+        const box = new THREE.Box3(); for (const q of cell.spheres) { box.expandByPoint(q.center.clone().addScalar(-q.radius)); box.expandByPoint(q.center.clone().addScalar(q.radius)); }
+        box.getCenter(cell.s.center); cell.s.radius = Math.max(...cell.spheres.map(q => cell!.s.center.distanceTo(q.center) + q.radius)) * (1 + 1e-6);
+    };
+    const cullFrustum = new THREE.Frustum(), cullMatrix = new THREE.Matrix4();
+    const cullCellsFor = (cam: THREE.Camera) => {
+        if (!cullCells.size) return;
+        cullFrustum.setFromProjectionMatrix(cullMatrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem, (cam as THREE.PerspectiveCamera & { reversedDepth?: boolean }).reversedDepth);
+        for (const c of cullCells.values()) c.g.visible = cullFrustum.intersectsSphere(c.s);
+    };
     const textures: THREE.Texture[] = [];
     const texture = async (name: string) => {
         const t = await image(name, true);
@@ -356,7 +392,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         return geo;
     };
     const finish = (geo: THREE.BufferGeometry) => { for (const a of [...Object.values(geo.attributes), geo.index]) (a as THREE.BufferAttribute | null)?.onUpload(release); };
-    const groups: Record<string, THREE.Group> = { static: world, car: new THREE.Group(), bar: new THREE.Group() };
+    const groups: Record<string, THREE.Group> = { static: statics, car: new THREE.Group(), bar: new THREE.Group() };
     for (const key of ['car', 'bar']) {
         groups[key].matrixAutoUpdate = false;
         world.add(groups[key]);
@@ -719,7 +755,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             scene.remove(hold);
         }
         t = performance.now();
-        list.forEach(([mesh, group]) => groups[group].add(settle(mesh))); castersChanged(); slow('add', t);
+        list.forEach(([mesh, group]) => { if (group === 'static') addStatic(settle(mesh)); else groups[group].add(settle(mesh)); }); castersChanged(); slow('add', t);
     };
     await build(first, 1);
     for (const [stage, bytes] of laterStages) await build(await decodeStageAsync(data, stage, bytes, feature('workerbuild')), stage);
@@ -739,7 +775,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             const mesh = new THREE.InstancedMesh(unit, materials[m], ids.length); mesh.userData.vid = `f${m}.${ci}`; mesh.userData.group = 'static';
             ids.forEach((id, i) => { const [x, y, hx, hy, h] = list[id]; mesh.setMatrixAt(i, box.makeScale(hx * 2, hy * 2, h).setPosition(x, y, 0)); });
             mesh.computeBoundingSphere();
-            world.add(settle(mesh));
+            addStatic(settle(mesh));
         }
     }
     // light date palms
@@ -777,7 +813,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         const make = (geo: THREE.BufferGeometry, mat: THREE.Material) => {
             const mesh = new THREE.InstancedMesh(geo, mat, ids.length);
             ids.forEach((id, i) => { const p = data.palms[id]; mesh.setMatrixAt(i, new THREE.Matrix4().makeRotationZ(id * 2.4).scale(new THREE.Vector3(p[3], p[3], p[3])).setPosition(p[0], p[1], p[2])); });
-            mesh.computeBoundingSphere(); world.add(settle(mesh));
+            mesh.computeBoundingSphere(); addStatic(settle(mesh));
             return mesh;
         };
         const near = [make(trunkGeo, palmMats[0]), make(crownGeo, palmMats[1])], farOnes = [make(trunkFar, palmMats[0]), make(crownFar, palmMats[1])];
@@ -1125,13 +1161,22 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     // map does not depend on the viewing camera. So it is drawn again only when the sun or a caster moved, appeared or disappeared, not in
     // every frame (vivo: 2.2-3.7 ms each): checked just before every draw of the scene (after the matrices, before the shadow pass).
     // The warm-up never redraws it (its camera sees one layer only); the mirror captures do when their frame or the hidden car differs.
+    // checks run just before every draw of the scene (after the matrices, before the culling and the shadow pass), for that draw's camera
+    const beforeDraw: ((cam: THREE.Camera) => void)[] = [];
+    scene.onBeforeRender = (_r, _s, cam) => { for (const f of beforeDraw) f(cam); };
+    if (CELLCULL) beforeDraw.push(cam => { if (cam !== warmCam) cullCellsFor(cam); });
+    if (statics !== world) {
+        const shadowPass = renderer.shadowMap.render;
+        renderer.shadowMap.render = function (this: THREE.WebGLShadowMap, ...a: Parameters<THREE.WebGLShadowMap['render']>) {
+            statics.visible = false; try { shadowPass.apply(this, a); } finally { statics.visible = true; } };
+    }
     if (feature('shadowidle')) {
         renderer.shadowMap.autoUpdate = false;
         let casters: THREE.Object3D[] | null = null;
         const snap: number[] = [];
         castersChanged = () => { casters = null; };
         const shown = (o: THREE.Object3D | null) => { for (; o; o = o.parent) if (!o.visible) return 0; return 1; };
-        scene.onBeforeRender = (_r, _s, cam) => {
+        beforeDraw.push(cam => {
             if (cam === warmCam) return;
             if (!casters) { const list: THREE.Object3D[] = []; scene.traverse(o => { if ((o as THREE.Mesh).castShadow) list.push(o); }); casters = list; snap.length = 0; }
             let k = 0, moved = false;
@@ -1142,7 +1187,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             put(trafficShadow.length); for (const v of trafficShadow) put(v);   // traffic: only the cars that can reach the shadow box
             if (snap.length !== k) { snap.length = k; moved = true; }
             if (moved) renderer.shadowMap.needsUpdate = true;
-        };
+        });
     }
     const dispose = () => {
         scene.traverse(o => { if (o instanceof THREE.InstancedMesh)

@@ -18,6 +18,10 @@ const PHASE3 = {
   freeze: true,
   /** W1: the sun's shadow map is drawn again only when something that casts a shadow (or the sun) moved, appeared or disappeared */
   shadowidle: true,
+  /** W1: the street's pieces (which cast no shadow) sit in one group that the sun's shadow pass skips instead of visiting each of them */
+  shadowwalk: true,
+  /** W5: the street's pieces sit in 250 m cells; a cell outside the camera's view is skipped whole instead of testing each piece */
+  cellcull: true,
   /** W5: the visibility table keeps the list of pieces to leave out while the film stays within the same table samples */
   pvsmemo: true,
   /** W3a: the street's vertex-coloured palette is one material per group, each part bringing its roughness and metalness on its vertices
