@@ -5,13 +5,15 @@
 import { carAudio } from './carAudio';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { createFxaa } from '@/lib/engine/fxaa';
 import { carFiles, LATER_SCENES } from './carFiles';
 import { createSteam } from './steam';
 import { decodeStageAsync, bakeStageAsync, dropStage, kept as keptByWorker, type Decoded } from './unpack';
 import { STORY } from '@/lib/story/scenes';
 import { createTrails, type TrailPath } from './lightTrails';
 import { adopt, perf, PERF_BUILD } from '@/lib/perf/flags';
-import { feature } from '@/lib/engine/features';
+import { feature, featureAsked } from '@/lib/engine/features';
+import { desktopUltra, quality } from '@/lib/perf/quality';
 import { cellKey, digestArrays, type BakeJob, type BakedBatch } from './bakeCore';
 
 const breathe = () => new Promise<void>(r => setTimeout(r, 0));
@@ -59,15 +61,23 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         steamPts.push(...(d.steam ?? []));
         for (const st of [1, 2, 3]) laterStages.push([st + base, await unzip(`s${st}.bin.gz`)]);
     }
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: perf.on('aa'), powerPreference: 'high-performance' });
+    const q = quality().car;   // ARS-121: pixel ratio, MSAA and shadow size come from the quality preset (?quality=legacy: as before)
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: q.msaa, powerPreference: 'high-performance' });
     // sharp on high-density screens: ?cardpr=<n> overrides for measurement
     const dprFlag = Number(new URLSearchParams(location.search).get('cardpr')) || 0;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprFlag || (small ? 1.6 : 1.5)));
+    renderer.setPixelRatio(dprFlag ? Math.min(window.devicePixelRatio || 1, dprFlag) : q.dpr);
     renderer.toneMapping = THREE.AgXToneMapping;
     renderer.toneMappingExposure = 1.05;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     adopt(renderer, 'car');
+    // ARS-122 W5 (?p3=-freeze: off): a piece that never moves keeps the matrix it was placed with (three.js rebuilt 2,500 of them per frame:
+    // 1.5-7 ms on the vivo). Its world matrix still follows its parent (the car's groups are moved by setting their own matrix).
+    const FREEZE = feature('freeze');
+    let castersChanged = () => {};   // ARS-122 W1: new meshes joined the scene (set further down when the shadow map is drawn on demand)
+    /** call when the piece joins its final parent: updateMatrix() also marks its world matrix for one recompute under that parent */
+    const settle = <T extends THREE.Object3D>(o: T) => { if (FREEZE) { o.updateMatrix(); o.matrixAutoUpdate = false; } return o; };
+    const fxaa = q.fxaa ? createFxaa(renderer) : null; void fxaa?.compile();   // ARS-121: FXAA instead of MSAA when the preset asks (lib/engine/fxaa.ts)
     const scene = new THREE.Scene();
     const bake = JSON.parse(await (await store.file('bake.json')).text());
     const loader = new THREE.TextureLoader();
@@ -98,6 +108,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const pmrem = new THREE.PMREMGenerator(renderer);
     const env = pmrem.fromEquirectangular(skyTex);
     scene.environment = env.texture;
+    const PMREM_KT = feature('ktenv');
     pmrem.dispose();
     scene.environmentIntensity = 0.75;
     scene.fog = new THREE.Fog(0xbf9585, 480, 6200);
@@ -109,6 +120,108 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     world.matrixAutoUpdate = false;
     world.matrix.copy(Z_UP);
     scene.add(world);
+    // ARS-122 W5: frozen pieces (settle()) are not even visited by three.js: below `world` (whose own matrix never changes after the first frame) only children that
+    // move, hold children, or were just placed are updated; a forced or first update still goes through everything as before.
+    // The scene itself must stop recomposing its (identity) matrix: three.js then marks it changed and recomputes every world matrix below it in every frame.
+    world.matrixWorldNeedsUpdate = true;
+    // ARS-122 W1 (?p3=-shadowwalk: off): the street's pieces (none of them casts a shadow) sit in one group of their own, under `world` with
+    // an identity matrix (the same world matrices, draw order and ids), which the sun's shadow pass skips: three.js otherwise visits all
+    // ~2,400 of them to find the ~40 that cast (1.3 ms per shadow pass on the vivo)
+    const statics = feature('shadowwalk') ? new THREE.Group() : world;
+    if (statics !== world) { statics.matrixAutoUpdate = false; statics.name = 'street'; world.add(statics); }
+    const walk = THREE.Object3D.prototype.updateMatrixWorld;
+    const fast = (g: THREE.Object3D) => { g.updateMatrixWorld = function (this: THREE.Object3D, force?: boolean) {
+        if (force || this.matrixWorldNeedsUpdate) return walk.call(this, force);
+        const list = this.children;
+        for (let i = 0, n = list.length; i < n; i++) { const c = list[i]; if (c.matrixAutoUpdate || c.matrixWorldNeedsUpdate || c.children.length) c.updateMatrixWorld(false); }
+    }; };
+    if (FREEZE) { scene.matrixAutoUpdate = false; fast(world); if (statics !== world) fast(statics); }
+    // ARS-122 W5 (?p3=-cellcull: off): the street's pieces sit in 250 m cells, each with a sphere holding every piece's own bounding sphere;
+    // before each draw of the scene a cell outside the camera's frustum is hidden whole, so three.js does not test its pieces one by one.
+    // Exact: a piece whose cell lies outside a frustum plane lies outside it too, so three.js would have left it out. Every camera that
+    // draws the scene (the film camera, each mirror face) culls with its own frustum; the warm-up camera is left alone.
+    const CELLCULL = feature('cellcull') && statics !== world, CELL = 250;
+    const cullCells = new Map<string, { g: THREE.Group; spheres: THREE.Sphere[]; s: THREE.Sphere }>();
+    const pieceSphere = (o: THREE.Object3D) => {
+        const m = o as THREE.Mesh & { boundingSphere?: THREE.Sphere | null; computeBoundingSphere?: () => void };
+        if (m.frustumCulled === false || !(m.isMesh || (o as THREE.Points).isPoints)) return null;
+        if (m.boundingSphere !== undefined) { if (m.boundingSphere === null) m.computeBoundingSphere!(); }
+        else if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+        const local = m.boundingSphere ?? m.geometry.boundingSphere;
+        if (!local) return null;
+        if (o.matrixAutoUpdate) o.updateMatrix();
+        return local.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(Z_UP, o.matrix));   // statics is world (Z_UP) with an identity matrix
+    };
+    /** a street piece joins its cell (or the street group itself when it cannot be bounded or is larger than a cell) */
+    const addStatic = (o: THREE.Object3D) => {
+        const sp = CELLCULL ? pieceSphere(o) : null;
+        if (!sp || sp.radius > CELL) { statics.add(o); return; }
+        const k = `${Math.floor(sp.center.x / CELL)},${Math.floor(sp.center.z / CELL)}`;
+        let cell = cullCells.get(k);
+        if (!cell) { const g = new THREE.Group(); g.matrixAutoUpdate = false; g.name = `cell ${k}`; statics.add(g); if (FREEZE) fast(g); cell = { g, spheres: [], s: new THREE.Sphere() }; cullCells.set(k, cell); }
+        cell.g.add(o); cell.spheres.push(sp);
+        const box = new THREE.Box3(); for (const q of cell.spheres) { box.expandByPoint(q.center.clone().addScalar(-q.radius)); box.expandByPoint(q.center.clone().addScalar(q.radius)); }
+        box.getCenter(cell.s.center); cell.s.radius = Math.max(...cell.spheres.map(q => cell!.s.center.distanceTo(q.center) + q.radius)) * (1 + 1e-6);
+    };
+    const cullFrustum = new THREE.Frustum(), cullMatrix = new THREE.Matrix4();
+    const cullCellsFor = (cam: THREE.Camera) => {
+        if (!cullCells.size) return;
+        cullFrustum.setFromProjectionMatrix(cullMatrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem, (cam as THREE.PerspectiveCamera & { reversedDepth?: boolean }).reversedDepth);
+        for (const c of cullCells.values()) c.g.visible = cullFrustum.intersectsSphere(c.s);
+    };
+    // ARS-122 W2 (?p3=-instmerge: off): the street's instanced pieces are cut into cells (250 m; the far city's boxes 900 m) so that what is
+    // far or off screen is skipped, but then every cell of every geometry is a draw of its own (city overview: ~320 draws of ~12 materials).
+    // Each cell's InstancedMesh stays in the scene as a stand-in that the camera does not draw (layer 0 off): the PVS, the distance limits,
+    // the cell culling and the warm-up still set and use its visibility as before. Before each draw of the scene, the instances of the
+    // stand-ins that three.js would have drawn (shown, and the same bounding-sphere frustum test) are copied into one InstancedMesh per
+    // geometry and material: the same triangles, matrices and material, one draw. The copy is made again only when that set changes.
+    const INSTMERGE = feature('instmerge');
+    type Merge = { mesh: THREE.InstancedMesh; parts: THREE.InstancedMesh[]; spheres: THREE.Sphere[]; on: Uint8Array; fresh: boolean };
+    const merges: Merge[] = [], IDENTITY = new THREE.Matrix4();
+    const mergeInstanced = (list: THREE.Object3D[]) => {
+        if (!INSTMERGE) return;
+        const byKey = new Map<string, THREE.InstancedMesh[]>();
+        for (const o of list) {
+            const m = o as THREE.InstancedMesh, mat = m.material as THREE.Material;
+            if (!m.isInstancedMesh || m.userData.group !== 'static' || m.userData.tog || m.castShadow || !m.frustumCulled || m.instanceColor
+                || Array.isArray(m.material) || mat.transparent || Object.keys(m.geometry.morphAttributes).length || !m.matrix.equals(IDENTITY)) continue;
+            const k = `${m.geometry.uuid}|${mat.id}|${m.receiveShadow ? 1 : 0}`;
+            (byKey.get(k) ?? byKey.set(k, []).get(k)!).push(m);
+        }
+        for (const parts of byKey.values()) {
+            if (parts.length < 2) continue;
+            const spheres = parts.map(o => pieceSphere(o)!);
+            if (spheres.some(sp => !sp)) continue;
+            const mesh = new THREE.InstancedMesh(parts[0].geometry, parts[0].material, parts.reduce((n, o) => n + o.count, 0));
+            mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+            mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = false; mesh.receiveShadow = parts[0].receiveShadow;
+            mesh.userData.group = 'static'; mesh.name = `merged ${parts[0].userData.vid ?? ''}`;
+            // for the draw order only (three sorts a material's draws by distance): around all its stand-ins, in the same local space
+            const box = new THREE.Box3(); for (const o of parts) { const b = o.boundingSphere!; box.expandByPoint(b.center.clone().addScalar(-b.radius)); box.expandByPoint(b.center.clone().addScalar(b.radius)); }
+            mesh.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+            parts.forEach(o => o.layers.disable(0));
+            statics.add(settle(mesh));
+            merges.push({ mesh, parts, spheres, on: new Uint8Array(parts.length), fresh: true });
+        }
+    };
+    const mergeFrustum = new THREE.Frustum(), mergeMatrix = new THREE.Matrix4();
+    const shownChain = (o: THREE.Object3D | null) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+    /** before each draw of the scene: the instances of the stand-ins three.js would draw for `cam`, the film camera or a mirror face, each
+     *  with its own frustum (the faces used to take every shown one: 24 % more triangles in the two captures, 81.5 M instead of 65.9 M) */
+    const fillMerges = (cam: THREE.Camera) => {
+        mergeFrustum.setFromProjectionMatrix(mergeMatrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem, (cam as THREE.PerspectiveCamera & { reversedDepth?: boolean }).reversedDepth);
+        for (const g of merges) {
+            let changed = g.fresh; g.fresh = false;
+            for (let i = 0; i < g.parts.length; i++) {
+                const on = shownChain(g.parts[i]) && mergeFrustum.intersectsSphere(g.spheres[i]) ? 1 : 0;
+                if (g.on[i] !== on) { g.on[i] = on; changed = true; }
+            }
+            if (!changed) continue;
+            const dst = g.mesh.instanceMatrix.array as Float32Array; let n = 0;
+            for (let i = 0; i < g.parts.length; i++) if (g.on[i]) { const o = g.parts[i]; dst.set((o.instanceMatrix.array as Float32Array).subarray(0, o.count * 16), n * 16); n += o.count; }
+            g.mesh.count = n; g.mesh.visible = n > 0; g.mesh.instanceMatrix.clearUpdateRanges(); if (n) g.mesh.instanceMatrix.addUpdateRange(0, n * 16); g.mesh.instanceMatrix.needsUpdate = true;
+        }
+    };
     const textures: THREE.Texture[] = [];
     const texture = async (name: string) => {
         const t = await image(name, true);
@@ -204,7 +317,9 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             m.emissive.setRGB(d.e[0], d.e[1], d.e[2]);
         const map = d.tex && maps.get(d.tex);
         if (d.name.startsWith('KT |')) { // Kingdom Centre: silver reflective curtain wall and satin silver edges
-            m.envMap = skyTex;
+            // ARS-122 W7: the prefiltered sky the scene already has (the same PMREMGenerator conversion of the same sky.webp that three made
+            // again, lazily, for an equirectangular envMap: inside the first compile, where the vivo then waited 0.84 s for every queued link)
+            m.envMap = PMREM_KT ? env.texture : skyTex;
             m.envMapIntensity = bake.skyScale;
             if (d.name.includes('reflective glass')) {
                 m.color.setRGB(0.66, 0.67, 0.68);
@@ -333,7 +448,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         return geo;
     };
     const finish = (geo: THREE.BufferGeometry) => { for (const a of [...Object.values(geo.attributes), geo.index]) (a as THREE.BufferAttribute | null)?.onUpload(release); };
-    const groups: Record<string, THREE.Group> = { static: world, car: new THREE.Group(), bar: new THREE.Group() };
+    const groups: Record<string, THREE.Group> = { static: statics, car: new THREE.Group(), bar: new THREE.Group() };
     for (const key of ['car', 'bar']) {
         groups[key].matrixAutoUpdate = false;
         world.add(groups[key]);
@@ -472,14 +587,42 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     };
     materials.forEach((m: any) => { if (/^T lamp/.test(m.name)) cutOut(m); });   // street lamp heads (their poles are in the static palette)
     const palette = new Map<string, number>();
-    const plain = (m: any) => m.type === 'MeshStandardMaterial' && !m.map && !m.transparent && !m.envMap && !m.emissive.getHex()
-        && !detailed.has(m) && !/^ARSANN|^mirror|^Sedan paint \| instanced|^T window|grass|T leaf|T roof|T water|T wall|road paint/.test(m.name) && !limitFor(m.name);
+    // ARS-122 W3a (?p3=-onepalette: off): one palette material per group; each part brings its roughness and metalness on its vertices
+    // ('rm', flat: an index into a table holding exactly the value its own material had as a uniform), so ~20 palette materials and their
+    // batches fold into a few. The distance-limited street materials (walls, roofs, tanks, dark windows, leaves...) join a second static
+    // palette: their batches stay apart per distance class (and cell) and are still culled by distance (register()).
+    const ONE_PALETTE = feature('onepalette') && (!desktopUltra() || featureAsked('onepalette'));   // phone presets only (features.ts)
+    const RM_SIZE = 32, RM = { value: Array.from({ length: RM_SIZE }, () => new THREE.Vector2()) }, rmSlots = new Map<string, number>();
+    /** the table slot of this roughness and metalness (null when the table is full: the material keeps its own) */
+    const rmSlot = (r: number, m: number) => {
+        const k = `${r}|${m}`;
+        if (!rmSlots.has(k)) { if (rmSlots.size === RM_SIZE) return null; RM.value[rmSlots.size].set(r, m); rmSlots.set(k, rmSlots.size); }
+        return rmSlots.get(k)!;
+    };
+    const perVertexRM = (m: any) => {
+        const before = m.onBeforeCompile, k0 = m.customProgramCacheKey();
+        m.onBeforeCompile = (sh: any, r: any) => { before.call(m, sh, r); sh.uniforms.uRM = RM;
+            sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nattribute float rm; uniform vec2 uRM[${RM_SIZE}]; flat varying vec2 vRM;`)
+                .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRM = uRM[int(rm)];');
+            sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nflat varying vec2 vRM;')
+                .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRM.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;'); };
+        m.customProgramCacheKey = () => k0 + '|rm';
+    };
+    const plainLook = (m: any) => m.type === 'MeshStandardMaterial' && !m.map && !m.transparent && !m.envMap && !m.emissive.getHex()
+        && !detailed.has(m) && !/^ARSANN|^mirror|^Sedan paint \| instanced|road paint/.test(m.name);
+    const plain = (m: any) => plainLook(m) && !/^T window|grass|T leaf|T roof|T water|T wall/.test(m.name) && !limitFor(m.name);
+    /** W3a: a distance-limited static-only piece of plain look joins the 'static|lim' palette (same baked ground shading, no junction cut-out) */
+    const limitClass = (i: number) => {
+        const m = materials[i], li = LIMITS.findIndex(([re]) => re.test(m.name));
+        return ONE_PALETTE && li >= 0 && still.has(i) && !moving.has(i) && plainLook(m) ? li : -1;
+    };
     const shared = (m: any, group: string) => {
-        const rough = Math.round(m.roughness * 4) / 4, metal = Math.round(m.metalness * 2) / 2, key = `${group}|${rough}|${metal}`;
+        const rough = Math.round(m.roughness * 4) / 4, metal = Math.round(m.metalness * 2) / 2, key = ONE_PALETTE ? group : `${group}|${rough}|${metal}`;
         if (!palette.has(key)) {
             const p = new THREE.MeshStandardMaterial({ roughness: rough, metalness: metal, vertexColors: true, side: THREE.DoubleSide });
-            p.name = 'palette'; bakeShadows(p, group === 'static');
+            p.name = 'palette'; bakeShadows(p, group.startsWith('static'));
             if (group === 'static') cutOut(p);   // ARS-076: street furniture that stood on the paving strip goes with it inside an opened junction
+            if (ONE_PALETTE) perVertexRM(p);
             palette.set(key, materials.push(p) - 1);
         }
         return palette.get(key)!;
@@ -531,12 +674,16 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             // Small, rarely repeated pieces are merged together per material, which turns thousands of draw calls into a few hundred.
             if (!it.tog && !materials[g.mat].transparent && (it.n === 1 || it.n * g.ni < 30000)) {
                 baked.add(it.g);
-                const tint = plain(materials[g.mat]) ? materials[g.mat].color : null;
-                const use = tint ? shared(materials[g.mat], it.group) : g.mat;
-                const key0 = `${it.group}|${use}|${!tint && g.t ? 1 : 0}`;
+                const src = materials[g.mat], li = it.group === 'static' ? limitClass(g.mat) : -1;
+                // W3a: the palette's table slot (exact values for a distance-limited piece, the palette's steps for the rest)
+                const rm = !ONE_PALETTE ? null : li >= 0 ? rmSlot(src.roughness, src.metalness) : plain(src) ? rmSlot(Math.round(src.roughness * 4) / 4, Math.round(src.metalness * 2) / 2) : null;
+                const tint = (plain(src) || li >= 0) && (rm !== null || !ONE_PALETTE) ? src.color : null;
+                const use = tint ? shared(src, li >= 0 ? 'static|lim' : it.group) : g.mat;
+                const key0 = `${it.group}|${use}|${!tint && g.t ? 1 : 0}${tint && li >= 0 ? `|L${li}` : ''}`;
                 // ARS-120 item 4: collected here in visiting order, merged below (in the decode worker, or here as before)
                 jobs.push({ index, g: it.g, key0, cell: it.group === 'static', m: use, group: it.group,
-                    tint: tint ? [tint.r, tint.g, tint.b].map(v => Math.round(Math.min(1, v) * 65535)) as [number, number, number] : null });
+                    tint: tint ? [tint.r, tint.g, tint.b].map(v => Math.round(Math.min(1, v) * 65535)) as [number, number, number] : null,
+                    rm: tint ? rm : null });
             }
             else {
                 kept.add(it.g);
@@ -574,7 +721,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         if (fromWorker)
             for (const b of fromWorker) {
                 const geo = new THREE.BufferGeometry();
-                b.names.forEach((n, i) => geo.setAttribute(n, new THREE.BufferAttribute(b.arrays[i], n === 'uv' ? 2 : 3, n === 'normal' || n === 'color')));
+                b.names.forEach((n, i) => geo.setAttribute(n, new THREE.BufferAttribute(b.arrays[i], n === 'uv' ? 2 : n === 'rm' ? 1 : 3, n === 'normal' || n === 'color')));
                 geo.setIndex(new THREE.BufferAttribute(b.index, 1));
                 batches.set(b.key, { m: b.m, group: b.group, parts: [], merged: geo });
             }
@@ -592,6 +739,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
                     if (tint) {
                         part.deleteAttribute('uv');
                         part.setAttribute('color', new THREE.BufferAttribute(Uint16Array.from({ length: nv * 3 }, (_, i) => tint[i % 3]), 3, true));
+                        if (job.rm != null) part.setAttribute('rm', new THREE.BufferAttribute(new Uint8Array(nv).fill(job.rm), 1));
                     }
                     batches.get(key)!.parts.push(part.applyMatrix4(at(k)));
                     if ((k & 31) === 31) await rest();   // ARS-112: an object with many copies was one 70 ms piece on a phone
@@ -607,7 +755,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             if (PERF_BUILD && perf.num('digest') === 1) bakeDigest = digestArrays(digestArrays(bakeDigest, [new TextEncoder().encode(bkey)]), [...Object.values(merged.attributes).map(a => (a as THREE.BufferAttribute).array), merged.index!.array]);
             b.parts.forEach(p => p.dispose());
             const mm = add(keep(merged), b.m, b.group, 0); mm.userData.vid = `b${stage}|${bkey}`;
-            if (b.group === 'static') register(mm, limitFor(materials[b.m].name));
+            const li = /\|L(\d+)(\||$)/.exec(bkey);   // W3a: a distance-limited palette batch keeps its class's limit
+            if (b.group === 'static') register(mm, li ? LIMITS[+li[1]][1] : limitFor(materials[b.m].name));
             finish(merged);
             await rest();
         }
@@ -637,6 +786,30 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         }
         await Promise.all(ready);
     };
+    // ARS-122 W7 (?p3=-shadowdepth: off): the sun's shadow pass draws each caster with three's own MeshDepthMaterial (WebGLShadowMap
+    // getDepthMaterial: side flipped, the material's map and alpha test). Those programs used to link in the first car frame, at the
+    // hand-off (4 on the phone presets). Compile the same ones with the rest, into a 1x1 target as the shadow map is (the desert's
+    // compileShadowDepth, Scene03BlenderCanvas.tsx).
+    const depthSeen = new Set<string>(), depthMats: THREE.Material[] = [];
+    const compileShadowDepth = (meshes: THREE.Object3D[]) => {
+        if (!feature('shadowdepth')) return Promise.resolve();
+        const flip: Record<number, THREE.Side> = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
+        const holder = new THREE.Group();
+        for (const o of meshes) {
+            const m = o as THREE.Mesh & { isInstancedMesh?: boolean; instanceColor?: THREE.InstancedBufferAttribute | null };
+            if (!m.isMesh || !m.castShadow || !m.material) continue;
+            const src = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshStandardMaterial;
+            const side = src.shadowSide ?? flip[src.side], alphaTest = src.alphaToCoverage ? 0.5 : src.alphaTest;
+            const key = `${side}|${src.map?.uuid ?? ''}|${src.alphaMap?.uuid ?? ''}|${alphaTest}|${m.isInstancedMesh ? 1 : 0}|${m.instanceColor ? 1 : 0}|${Object.keys(m.geometry.morphAttributes).length}`;
+            if (depthSeen.has(key)) continue; depthSeen.add(key);
+            const d = new THREE.MeshDepthMaterial({ side, map: src.map, alphaMap: src.alphaMap, alphaTest }); depthMats.push(d);
+            const proxy = m.clone(false) as THREE.Mesh; proxy.material = d; holder.add(proxy);
+        }
+        if (!holder.children.length) return Promise.resolve();
+        const rt = new THREE.WebGLRenderTarget(1, 1), before = renderer.getRenderTarget(), fog = scene.fog;
+        scene.fog = null; renderer.setRenderTarget(rt); const done = renderer.compileAsync(holder, camera, scene); renderer.setRenderTarget(before); scene.fog = fog;
+        return done.finally(() => rt.dispose());
+    };
     /** Add what build() made, after its shaders are ready so that nothing stutters when it appears. */
     const show = async (staged = false) => {
         let t = performance.now();
@@ -652,6 +825,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             ready.push(renderer.compileAsync(holder, camera, scene)); slow(`compile ${Math.min(32, list.length - i)} meshes`, t);
             await breathe();
         }
+        ready.push(compileShadowDepth(list.map(([mesh]) => mesh)));
         await Promise.all(ready);
         if (staged) {
             // ARS-112: a later stage joins the film only once the warm-up has uploaded it (its first visible frame uploaded it all: ~0.1 s
@@ -662,7 +836,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             scene.remove(hold);
         }
         t = performance.now();
-        list.forEach(([mesh, group]) => groups[group].add(mesh)); slow('add', t);
+        list.forEach(([mesh, group]) => { if (group === 'static') addStatic(settle(mesh)); else groups[group].add(settle(mesh)); }); castersChanged(); slow('add', t);
+        mergeInstanced(list.map(([mesh]) => mesh));
     };
     await build(first, 1);
     for (const [stage, bytes] of laterStages) await build(await decodeStageAsync(data, stage, bytes, feature('workerbuild')), stage);
@@ -676,15 +851,16 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             far.set(m, []);
         far.get(m)!.push(data.horizon.slice(i, i + 5));
     }
-    const box = new THREE.Matrix4();
+    const box = new THREE.Matrix4(), farMeshes: THREE.Object3D[] = [];
     for (const [m, list] of far) {
         for (const [ci, ids] of byCell(list, 900, p => [p[0], p[1]]).entries()) {
             const mesh = new THREE.InstancedMesh(unit, materials[m], ids.length); mesh.userData.vid = `f${m}.${ci}`; mesh.userData.group = 'static';
             ids.forEach((id, i) => { const [x, y, hx, hy, h] = list[id]; mesh.setMatrixAt(i, box.makeScale(hx * 2, hy * 2, h).setPosition(x, y, 0)); });
             mesh.computeBoundingSphere();
-            world.add(mesh);
+            addStatic(settle(mesh)); farMeshes.push(mesh);
         }
     }
+    mergeInstanced(farMeshes);
     // light date palms
     function palmGeometry(fronds: number, seg: number) {
         const trunk = new THREE.CylinderGeometry(0.16, 0.24, 6, 7, 1, true).rotateX(Math.PI / 2).translate(0, 0, 3);
@@ -720,7 +896,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         const make = (geo: THREE.BufferGeometry, mat: THREE.Material) => {
             const mesh = new THREE.InstancedMesh(geo, mat, ids.length);
             ids.forEach((id, i) => { const p = data.palms[id]; mesh.setMatrixAt(i, new THREE.Matrix4().makeRotationZ(id * 2.4).scale(new THREE.Vector3(p[3], p[3], p[3])).setPosition(p[0], p[1], p[2])); });
-            mesh.computeBoundingSphere(); world.add(mesh);
+            mesh.computeBoundingSphere(); addStatic(settle(mesh));
             return mesh;
         };
         const near = [make(trunkGeo, palmMats[0]), make(crownGeo, palmMats[1])], farOnes = [make(trunkFar, palmMats[0]), make(crownFar, palmMats[1])];
@@ -732,7 +908,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const sun = new THREE.DirectionalLight(new THREE.Color().setRGB(1.0, 0.55, 0.24), 7.5);
     const sunDir = new THREE.Vector3(...(data.sun.dir as [number, number, number])).applyMatrix4(Z_UP).normalize();
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.mapSize.set(q.shadow, q.shadow);
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.03;
     Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 60 });
@@ -890,7 +1066,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             const arc = arcs.get(name);
             if (arc) paths.push({ id: 'arc ' + name, kind: 'arc', from: lo, to: end, apex: arc.box.max.z - 1, vis: arc.vis });
         }
-        trails = createTrails(paths); trails.group.userData.perf = 'trails';
+        trails = createTrails(paths, { merge: feature('trailmerge') }); trails.group.userData.perf = 'trails';
         world.add(trails.group);
         // ARS-112: created inside a film frame, so their shaders would compile in that frame (~90 ms on a phone); compile them in parallel
         // and keep them out of the picture until then (render() hides them while `lateReady` is false)
@@ -913,12 +1089,13 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         });
         fleet = { near: instance('traffic'), far: instance('trafficFar') };
         const holder = new THREE.Group(); [...fleet.near, ...fleet.far].forEach(im => holder.add(im));   // ARS-112: compile first, as for the trails
-        void renderer.compileAsync(holder, camera, scene).then(() => { lateReady.fleet = true; });
-        [...fleet.near, ...fleet.far].forEach(im => world.add(im));
+        void Promise.all([renderer.compileAsync(holder, camera, scene), compileShadowDepth([...fleet.near, ...fleet.far])]).then(() => { lateReady.fleet = true; });
+        [...fleet.near, ...fleet.far].forEach(im => world.add(settle(im))); castersChanged();
     };
     /** Drive the boulevard traffic for this moment: constant speed per lane, wrapping at the boulevard's ends (the far end is behind
      *  the opening camera, the near end at Kingdom Centre's canopy); the near copy within TRAFFIC.near metres of the camera, the far copy beyond.
      *  A car that would touch ours (only where our car turns across its lane) is left out for that moment. Positions in Blender space. */
+    const trafficShadow: number[] = [];   // ARS-122 W1: car, copy (near/far) and position of each traffic car within reach of the sun's shadow box
     const drive = (frame: number, time: number) => {
         makeFleet();
         if (!fleet || !TRAFFIC) return false;
@@ -926,12 +1103,16 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         for (const im of [...fleet.near, ...fleet.far]) im.visible = on;
         if (!on) return false;
         const [y0, y1] = TRAFFIC.span, L = y1 - y0, cx = camera.position.x, cy = -camera.position.z, cz = camera.position.y;
+        trafficShadow.length = 0;
         TRAFFIC.cars.forEach(([x, y, z, dir], k) => {
             const v = TRAFFIC.speed[dir > 0 ? 0 : 1], yy = ((((y - y0 + dir * v * time) % L) + L) % L) + y0;
             const clear = Math.hypot(x - carPos.x, yy + carPos.z) > 6, near = Math.hypot(x - cx, yy - cy, z - cz) < TRAFFIC.near;
             tm.makeRotationZ(dir > 0 ? Math.PI : 0).setPosition(x, yy, z);
             for (const im of fleet!.near) im.setMatrixAt(k, clear && near ? tm : ZERO);
             for (const im of fleet!.far) im.setMatrixAt(k, clear && !near ? tm : ZERO);
+            // the shadow box is 18 x 18 m around our car and reaches 30 m towards the sun and 30 m away from it (sun.shadow.camera):
+            // a car centred further than 40 m from ours cannot touch it
+            if (clear && Math.hypot(x - carPos.x, yy + carPos.z, z - carPos.y) < 40) trafficShadow.push(k * 2 + (near ? 1 : 0), yy);
         });
         for (const im of [...fleet.near, ...fleet.far]) im.instanceMatrix.needsUpdate = true;
         return true;
@@ -949,6 +1130,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         if (fleet && !lateReady.fleet) for (const im of [...fleet.near, ...fleet.far]) im.visible = false;
         culled = cull ? cull.hide(frame) : 0;   // ARS-120 item 5 (proof of concept, ?p1=+pvs): pieces that cannot be seen from this film frame
         renderer.render(scene, camera);
+        fxaa?.apply();
         cull?.restore();
     };
     /** true while light trails or the boulevard traffic are on screen: they move on their own, so the page keeps drawing */
@@ -1038,26 +1220,79 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         const tw = performance.now();
         try { return warmChunk(perCall); } finally { slow('warm step', tw); }
     };
+    // ARS-122 W7 (?p3=-rtwarm: off): the mirror captures draw the city into a cube render target, where every material, and the sky
+    // background, has a second program (no tone mapping, linear output). 'compile cube' links the materials' ones, but a phone without
+    // parallel compiling waits for all of them at their first use: inside the first capture face, after the car is on screen (vivo: an
+    // 0.85 s frame; the sky's program, which no compile covers, waited 0.66 s). With mirrors to capture, the warm-up makes a second pass
+    // after the first: the same chunks drawn into a 1x1 target, so each of those programs is used, and waited for, in the small step
+    // that links it. The first pass alone still decides when the car may show (caught); the captures wait for both (warmDone).
+    const rtWarm = feature('rtwarm') && perf.on('reflect') && materials.some((m: any) => mirrorNames.test(m.name));
+    const warmedRT = new WeakSet<THREE.Object3D>();
+    let warmTarget: THREE.WebGLRenderTarget | null = null;
+    const pick = (done: WeakSet<THREE.Object3D>, perCall: number) => {
+        const chunk: THREE.Mesh[] = [];
+        scene.traverse(o => { if (chunk.length < perCall && (o as THREE.Mesh).isMesh && !done.has(o)) chunk.push(o as THREE.Mesh); });
+        return chunk;
+    };
     const warmChunk = (perCall: number) => {
         if (texQueue.length) { caught = false; renderer.initTexture(texQueue.shift()!); return false; }   // ARS-111: one texture per step, on its own (4 at once plus meshes was a 0.35 s step on a phone)
-        const chunk: THREE.Mesh[] = [];
-        scene.traverse(o => { if (chunk.length < perCall && (o as THREE.Mesh).isMesh && !warmed.has(o)) chunk.push(o as THREE.Mesh); });
-        if (!chunk.length) { caught = true; const done = stagesDone; if (done) warmedAll(); return done; }
-        caught = false;
+        let chunk = pick(warmed, perCall), target: THREE.WebGLRenderTarget | null = null;
+        if (chunk.length) caught = false;
+        else {
+            caught = true;
+            if (rtWarm) chunk = pick(warmedRT, perCall);
+            if (!chunk.length) { const done = stagesDone; if (done) { warmedAll(); warmTarget?.dispose(); warmTarget = null; } return done; }
+            target = warmTarget ??= new THREE.WebGLRenderTarget(1, 1);
+        }
         const saved = chunk.map(m => [m.visible, m.frustumCulled] as const);
         const hidden: THREE.Object3D[] = [];   // a hidden parent (e.g. a later scene's group) would hide the chunk too
-        for (const m of chunk) { warmed.add(m); m.layers.enable(WARM); m.visible = true; m.frustumCulled = false;
+        for (const m of chunk) { (target ? warmedRT : warmed).add(m); m.layers.enable(WARM); m.visible = true; m.frustumCulled = false;
             for (let p = m.parent; p; p = p.parent) if (!p.visible) { hidden.push(p); p.visible = true; } }
         const shadows = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
-        renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1);
+        const before = renderer.getRenderTarget();
+        if (target) renderer.setRenderTarget(target); else { renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); }
         try { renderer.render(scene, warmCam); }
         finally {
-            renderer.setScissorTest(false); renderer.shadowMap.autoUpdate = shadows;
+            if (target) renderer.setRenderTarget(before); else renderer.setScissorTest(false);
+            renderer.shadowMap.autoUpdate = shadows;
             chunk.forEach((m, i) => { m.layers.disable(WARM); [m.visible, m.frustumCulled] = saved[i]; });
             hidden.forEach(p => { p.visible = false; });
         }
         return false;
     };
+    // ARS-122 W1 (?p3=-shadowidle: off). Only our car, its wheels, the barrier and the traffic cast shadows (the street's are baked), and the
+    // map does not depend on the viewing camera. So it is drawn again only when the sun or a caster moved, appeared or disappeared, not in
+    // every frame (vivo: 2.2-3.7 ms each): checked just before every draw of the scene (after the matrices, before the shadow pass).
+    // The warm-up never redraws it (its camera sees one layer only); the mirror captures do when their frame or the hidden car differs.
+    // checks run just before every draw of the scene (after the matrices, before the culling and the shadow pass), for that draw's camera
+    const beforeDraw: ((cam: THREE.Camera) => void)[] = [];
+    scene.onBeforeRender = (_r, _s, cam) => { for (const f of beforeDraw) f(cam); };
+    if (CELLCULL) beforeDraw.push(cam => { if (cam !== warmCam) cullCellsFor(cam); });
+    if (INSTMERGE) beforeDraw.push(cam => { if (cam !== warmCam && merges.length) fillMerges(cam); });   // after the cells: it reads their visibility
+    if (statics !== world) {
+        const shadowPass = renderer.shadowMap.render;
+        renderer.shadowMap.render = function (this: THREE.WebGLShadowMap, ...a: Parameters<THREE.WebGLShadowMap['render']>) {
+            statics.visible = false; try { shadowPass.apply(this, a); } finally { statics.visible = true; } };
+    }
+    if (feature('shadowidle')) {
+        renderer.shadowMap.autoUpdate = false;
+        let casters: THREE.Object3D[] | null = null;
+        const snap: number[] = [];
+        castersChanged = () => { casters = null; };
+        const shown = (o: THREE.Object3D | null) => { for (; o; o = o.parent) if (!o.visible) return 0; return 1; };
+        beforeDraw.push(cam => {
+            if (cam === warmCam) return;
+            if (!casters) { const list: THREE.Object3D[] = []; scene.traverse(o => { if ((o as THREE.Mesh).castShadow) list.push(o); }); casters = list; snap.length = 0; }
+            let k = 0, moved = false;
+            const put = (v: number) => { if (snap[k] !== v) { snap[k] = v; moved = true; } k++; };
+            for (const e of sun.matrixWorld.elements) put(e);
+            for (const e of sun.target.matrixWorld.elements) put(e);
+            for (const o of casters) { put(shown(o)); for (const e of o.matrixWorld.elements) put(e); if (o.userData.vid !== 'fleet') put((o as THREE.InstancedMesh).instanceMatrix?.version ?? 0); }
+            put(trafficShadow.length); for (const v of trafficShadow) put(v);   // traffic: only the cars that can reach the shadow box
+            if (snap.length !== k) { snap.length = k; moved = true; }
+            if (moved) renderer.shadowMap.needsUpdate = true;
+        });
+    }
     const dispose = () => {
         scene.traverse(o => { if (o instanceof THREE.InstancedMesh)
             o.dispose(); });
@@ -1066,8 +1301,9 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         textures.forEach(t => t.dispose());
         skyTex.dispose(); groundMap.dispose(); trails?.dispose(); steam?.dispose(); mirrorRoad?.dispose(); mirrorGarage?.dispose();
         env.dispose();
+        depthMats.forEach(m => m.dispose());   // kept until now: disposing them would release the shadow programs they compiled
         sun.shadow.map?.dispose();
-        renderer.dispose();
+        fxaa?.dispose(); renderer.dispose();
         renderer.forceContextLoss();
     };
     return { renderer, scene, camera, render, animating, resize, labels, dispose, warmStep, caughtUp: () => caught, frames: carFrames, total: data.frames.length, segments, timings, complete, lastFrame: () => lastFrame,

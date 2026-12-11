@@ -1173,6 +1173,9 @@ Detail: `docs/audit/2026-11-29-engine/golden/README.md`.
 
 ## 26. Changelog
 
+- **2026-12-11 (Phase 2 local candidate, ARS-121, branch `candidate/2026-12-11-phase2`, local):** `auto` by default. Desktops and non-weak phones keep today's rules, pixel-identical on the Mac. vivo-class phones get Medium: car with FXAA, desert with MSAA, both fixed at 0.85 for the whole sequence. Low is the alternative; the 30 fps lock is off. vivo car views 14.5 → 21.9 fps (p95 145 → 61 ms), hand-off 9.6 → 18.8 fps. Next milestone proposed in §30.4 (ARS-122). Not merged or deployed.
+- **2026-12-11 (Phase 2 quality governor, ARS-121, branch `perf/2026-12-11-phase2-governor`, local):** presets, device profile, 30 fps pacing and diagnostics behind `?quality=`; default unchanged. Ultra/High pixel-identical to today on the Mac. vivo: Low makes the car views 14.6 → 19.0 fps with p95 123 → 64 ms; the 30 fps lock is not worth it there. Owner decisions on MSAA and the lock pending (§30.3). Integrity P2-M1 PASS.
+- **2026-12-11 (Phase 1 merged and live, ARS-120):** owner-approved merge `2cf0254` into `release/daily-scenes`, integrity M5 `fc277ec`, pushed to `main` on the owner's word; deploy verified, visibility table loading on the live site (§30.2).
 - **2026-12-11 (Phase 1 merge candidate, ARS-120, branch `candidate/2026-12-10-phase1`, local):** items 1 and 2 removed; items 3, 4 and the visibility table on, with the table served as `public/data/pvs-car.json` (derived from the car world exports, never from Blender; map in `docs/audit/2026-12-10-phase1/DERIVATIVES.md`). Car views pixel-identical to production behaviour (desktop and phone, AR and EN), Mac hand-off 48 → 60 fps, integrity M4 PASS. Awaiting the owner's hand-off check and merge approval (§30.2).
 - **2026-12-10 (Phase 1, ARS-120, branch `perf/2026-12-10-phase1`, local):** stall, hidden-rendering, hand-off and worker-build fixes plus a precomputed-visibility proof of concept (off). Each change is its own commit with an address-bar switch. Measured on the Mac; vivo runs pending. Persistent parking world investigated: already one level. Outcome in §30.2. Asset integrity 2376/2376 unchanged (M0–M2).
 - **2026-12-10 (Phase 0, ARS-119, branch `perf/2026-12-10-phase0`, local):** diagnostics panel, isolation switches and LAN phone workflow (inert in normal builds); measured on the M2 Pro and the vivo V23e. Report: `docs/audit/2026-12-10-phase0/PHASE0_REPORT.md`; outcome in §30.1. Blender files verified unchanged by Phase 0 (68 hashed; §30.1).
@@ -1360,17 +1363,16 @@ The Earth reaches a steady 60 fps on the vivo when nothing loads in the backgrou
 - **Two older differences:** `car_work` (6 Dec) and `Kingdom_Centre` (30 Nov) both predate this phase and were already recorded.
 - **Checksums:** `docs/audit/2026-12-10-phase0/blender_checksums_after_phase0.sha256`.
 
-### 30.2 Phase 1 outcome (2026-12-10, Mac and vivo measured)
+### 30.2 Phase 1 outcome (2026-12-10, Mac and vivo measured; merged and live 2026-12-11)
 
-Report: `docs/audit/2026-12-10-phase1/PHASE1_REPORT.md`. Architecture map: `ARCHITECTURE_MAP.md`. Rollback: `ROLLBACK.md`. Derived files: `DERIVATIVES.md`. Branch `perf/2026-12-10-phase1`, local, not merged.
+Report: `docs/audit/2026-12-10-phase1/PHASE1_REPORT.md`. Architecture map: `ARCHITECTURE_MAP.md`. Rollback: `ROLLBACK.md`. Derived files: `DERIVATIVES.md`. Branch `perf/2026-12-10-phase1`; the candidate was merged and is live (`fc277ec`).
 
-**Merge candidate (2026-12-11):** `candidate/2026-12-10-phase1`, local, not merged (report §8).
+**Merge candidate (2026-12-11):** `candidate/2026-12-10-phase1` (report §8), merged and live the same day (below).
 - Items 1 and 2 are removed (`b7a33e7`, `041314c`).
 - Items 3, 4 and 5 are on. Item 5's table is served as `public/data/pvs-car.json` (`058be35`).
 - Car views are pixel-identical to production behaviour, desktop and phone, AR and EN.
 - Mac hand-off: 48 → 60 fps.
 - Integrity M4: PASS; the table is the one new file.
-- Waiting on the owner's hand-off check and merge approval.
 
 Every change has a switch that works in any build: `?p1=off` turns all of them off, `?p1=-name` one of them.
 
@@ -1390,7 +1392,180 @@ Every change has a switch that works in any build: `?p1=off` turns all of them o
 
 **vivo method:** runs B to D2 were driven remotely from the Mac over Android wireless debugging (adb and the DevTools protocol, ARSANN tab only). They ran in ABBA order with the phone unplugged.
 
+**Merged and live (2026-12-11):** owner-approved merge `2cf0254` on `release/daily-scenes` (`--no-ff`), integrity M5 `fc277ec` PASS, pushed to `main`; `verify-deploy` MATCH `fc277ec`, and the live site logs `[pvs] on: 2346 pieces controlled`.
+
 **Next:**
-1. Owner: the hand-off idle-pause check on the page, then approval to merge `candidate/2026-12-10-phase1` into `main` (report §8.3).
+1. ~~Owner: the hand-off idle-pause check on the page, then approval to merge~~ (done, live `fc277ec`).
 2. Rule from now on: after any change to the car world (a re-export of `public/models/scene04`–`08`, a new chapter such as Scene 09 valet, or a film-length change), regenerate `public/data/pvs-car.json`. Until then the car draws everything, as before.
-3. Then the quality-governor phase: pixels and MSAA are the remaining car cost; the car views are still at 10–25 fps on the vivo with the table.
+3. Then the quality-governor phase: pixels and MSAA are the remaining car cost; the car views are still at 10–25 fps on the vivo with the table (§30.3).
+
+### 30.3 Phase 2 outcome: quality governor and the local candidate (2026-12-11, Mac and vivo measured, local)
+
+Report: `docs/audit/2026-12-11-phase2/PHASE2_REPORT.md`.
+- **Branch:** `perf/2026-12-11-phase2-governor`, frozen as the local branch `candidate/2026-12-11-phase2` (from `fc277ec`).
+- **State:** not merged, not deployed.
+
+**Policy** (owner, 2026-12-11). `?quality=auto` is the default:
+- **Desktops and laptops:** keep today's rules exactly (= Ultra), with no benchmark.
+- **Phones and tablets:** a GPU benchmark (about 0.3 s offscreen, cached 7 days) decides:
+  - not measurably weak: today's rules;
+  - score 6–60 (vivo V23e: 13.5–21.8): **Medium**;
+  - score ≥ 60: **Low**, the alternative tier.
+
+  Both limits are provisional.
+- **The 30 fps lock:** kept in code (`?qfps=30`), off in every preset. Session 1 showed it halved the Earth and the desert on the vivo and never acted in the car.
+
+**Medium, per renderer:**
+
+| Renderer | Setting |
+|---|---|
+| Earth | today's phone values |
+| Desert (landing, horse) | MSAA, pixel ratio fixed at 0.85 |
+| Car world | FXAA instead of MSAA (`lib/engine/fxaa.ts`), pixel ratio fixed at 0.85 |
+
+- "Fixed" means one value for the whole sequence. Today's phone controller instead steps the car 1.6 → 1.4 → 1.2 → 1.0 in the middle of the hand-off and the drive.
+- Low is the same with FXAA in both renderers at 0.75.
+- Nothing changes per chapter inside the car world: it is one continuous camera path, and any change there would be visible mid-sequence.
+
+**Anti-aliasing alternatives to MSAA, measured on the vivo:**
+
+| Method | Result |
+|---|---|
+| FXAA | faster than MSAA in the car (21.6 vs 19.2 fps, p95 70 vs 83 ms); free at Low (22.6 vs 21.7). On the Mac only edges change: mean colour shift < 0.2/255. |
+| MSAA in the desert | costs nothing measurable (every variant 27–34 fps), so the desert keeps it |
+| SMAA | not built; a candidate for an owner look |
+| TAA | rejected (ghosting under the scroll-driven camera) |
+
+**Final candidate vs today, vivo, same build and session, ABBA:**
+
+| | Today | Candidate |
+|---|---|---|
+| Car views (6) | 14.5 fps · p95 145 ms | 21.9 fps · p95 61 ms |
+| Desert → car hand-off | 9.6 fps | 18.8 fps |
+| Landing / horse | 26.1 / 27.9 fps | 29.2 / 29.9 fps |
+| Earth | unchanged | unchanged |
+| Scroll passes, frames over 100 ms | normal 133 · fast 38 · reverse 82 | normal 18 · fast 11 · reverse 14 |
+| Fast pass, story lag behind the scroll | 1,213 ms | 444 ms |
+
+- **Not reproduced:** session 1's desert at 38–40 fps. Session 2 was unplugged, and the desert ran at 27–34 fps in every variant; it is CPU-limited too.
+- **Visible cost:** the car and desert at 0.85 pixels per CSS pixel, against today's settled 1.0–1.2 (`screens/vivo_final_today_vs_candidate.jpg`).
+
+**Mac:** the candidate's default is pixel-identical to today in every car and Earth view:
+- desktop EN and AR;
+- phone portrait EN and AR;
+- phone landscape EN.
+
+The desert differs only as much as today differs from itself. Scroll passes in the phone view run at 60 fps in both variants.
+
+**Owner decisions:**
+1. The Medium look on the vivo.
+2. One pixel ratio per sequence on weak phones.
+3. Merge and deploy: not requested.
+4. Starting §30.4.
+
+**Next:** §30.4 (draw calls and CPU), then an iPhone and a mid-range Android to set the `auto` limits.
+
+### 30.4 Next milestone: draw calls and CPU in the car world (2026-12-11, proposal, ARS-122)
+
+Plan: `docs/reports/DRAWCALL_MILESTONE_PLAN_2026-12-11.md`. Built in Phase 3, except W3, W4 and W8; outcome in §30.5.
+
+**Measured on the vivo** (72 car samples): car CPU per frame ≈ 14 ms fixed + 47 µs per draw. The rest of the page adds 7–9 ms. No resolution or MSAA setting changes this.
+
+**Budget for 30 fps:** car CPU ≤ 20 ms p50 and ≤ 26 ms p95, which means:
+- fixed cost ≤ 8 ms;
+- at most 250 draws per frame (today 135–684 per chapter);
+- triangles ≤ 3 M (provisional).
+
+**Audit:** the car world already merges small pieces per material and cell, folds plain materials into palettes, instances repeated pieces in 250 m cells, and hides 2,346 pieces per film frame with the visibility table. The plan extends these:
+
+| Item | Work |
+|---|---|
+| W0 | vivo CPU profile per chapter |
+| W1 | sun shadow only when a caster moves |
+| W2 | one `BatchedMesh` per static material (multi-draw) |
+| W3 | texture families as in-memory texture arrays |
+| W4 | visibility per item |
+| W5 | less per-frame scene work |
+| W6 | merged overview effects |
+| W7 | fewer shader variants and smoother mirror capture |
+| W8 | GPU-side culling, with LODs queued for the Blender team |
+
+Each item has a switch and an ABBA run on the vivo. Every item except W7's mirror resolution and W8's distance culling must leave the pixels identical.
+
+**Assets:** no original asset is modified. The texture arrays are built in memory. The only derived file is a new versioned visibility table (W4).
+
+### 30.5 Phase 3 outcome: draw calls, CPU and stalls in the car world (2026-12-11, Mac and vivo measured, local)
+
+Report: `docs/audit/2026-12-11-phase3/PHASE3_REPORT.md`. Rollback: `docs/audit/2026-12-11-phase3/ROLLBACK.md`.
+- **Branch:** `perf/2026-12-11-phase3-drawcalls` (code `6c1e8bf`), from the Phase 2 candidate `e6fc4c8`.
+- **State:** local; not merged, not deployed.
+
+**Built** (each with a `?p3=-name` switch; `?p3=off` restores Phase 2):
+
+| Item | Switch | Measured on the vivo (ABBA) |
+|---|---|---|
+| W5 | `freeze`, `pvsmemo` | with W1 `shadowidle`: car frame 35.3 → 31.7 ms mean; matrices 6.0 → 3.9 ms; walk + sort 11.4 → 9.5 ms |
+| W1 | `shadowidle`, `shadowwalk` | shadow pass 2.0–2.7 ms → 0 in parked chapters; overview 42.5 → 34.5 ms |
+| W3a | `onepalette` (phone presets) | car frame 28.5 → 26.3 ms; normal pass: car chapter 19.1 → 21.3 fps, frames over 50 ms 372 → 243; **not pixel-identical on phones**; kept by the owner, 2026-12-11 |
+| W6 | `trailmerge` | overview draws 418 → 362 |
+| W2 | `instmerge` | street draws −21 to −136 per chapter (overview 498 → 362); frame time unchanged within noise. Mirror captures (`6c1e8bf`, Mac): 5,781 → 3,337 draws at equal triangles; before the fix they drew 24 % more triangles |
+| W7 | `ktenv`, `shadowdepth`, `desertwarm` | desert landing: program first uses 17 → 0; hand-off: wait at first use 2.0–3.0 s → 1.0–1.1 s |
+| W7 | `rtwarm` | dropped (default off, `d27f82d`): on the Mac 28 → 0 programs first used inside a capture, but on the vivo it linked and used each render-target program in one step, ahead of the background compile: first-use waits 0.9–1.2 → 2.3 s, worst frame 0.7–1.05 → 1.8–1.9 s |
+| W5 | `cellcull` | dropped (default off): it costs walk time in every chapter, and per-chapter switching cannot remove that cost |
+
+**Consolidated vivo ABBA against the Phase 2 candidate** (A1 B1 B2 A2; Medium preset; diagnostics builds):
+
+| Measure | Phase 2 | Phase 3 |
+|---|---|---|
+| car CPU per frame, fixed film frame | 33.6 ms | **22.4 ms** (−33 %) |
+| car draws, checkpoints | 356 | 237 |
+| car checkpoints | 19.4 fps | **24.3 fps** |
+| whole story, normal pass | 23.5 fps, p95 72 ms | **26.0 fps, p95 55 ms** |
+| car chapter, normal pass | 16.3 fps | **21.6 fps** |
+| frames over 50 / 100 ms | 778 / 15 | 313 / 8 |
+| long animation frames | 500 (3.9 s blocking) | 208 (1.2 s blocking) |
+
+- **GPU time:** not measurable on the vivo; no timer query is exposed.
+- **Scroll sync:** 0 ms in both phases.
+
+**Against the 30 fps target:** not reached. EV 31 fps, garage and paid 26 fps, overview 19 fps.
+
+**Against the W7 stall target** (nothing over 100 ms):
+- **not met at the landing:** a ~0.47 s GPU-bound first frame, the same in both phases;
+- **not met at the hand-off dwell:** worst frame 1.0–1.5 s → 0.7–1.05 s.
+
+**Same build, Phase 3 on against all off** (`?p3=off`): whole story 23.7 → 27.8 fps, car chapter 16.4 → 21.0 fps.
+
+**Desert → car cross-fade: not a regression; cause found** (report §5.4).
+- **Cause:** Android moves Chrome's page thread between the vivo's fast (A76) and slow (A55) cores; the same frame costs ~15 ms on one and ~36 ms on the other, so the 1.5 s window runs at 15–30 fps from run to run.
+- **Phases compared:** before the boundary, Phase 3 costs the same as Phase 2 behaviour on each kind of core; from the boundary on, it costs less. No switch was changed.
+- **W9 `audiogate`** (`63f5f3b`), found in the same profile: until the first tap, the sound loops queued audio events the browser never drops (8.4 ms per frame after 3,000 frames). They now wait for the sound to run: whole story 30.9 → 32.1 fps, car chapter 21.1 → 22.4 fps on the vivo, nothing audible changes.
+- **Final consolidated check** (vivo, against the Phase 2 candidate): whole story 29.7 → 31.2 fps, frames over 50 ms 483 → 354.
+
+**Visual:**
+- **Desktop Ultra:** identical to Phase 2, apart from one effect of the merged visibility table: 6 pixels of one distant detail in one desert frame.
+- **Phones:** differ only through `onepalette`. Window frames: a coplanar order change. Distance-limited batches: culled by combined bounds, so they are drawn slightly further out. Largest difference 0.49 % of a frame (phone landscape).
+- **Layout:** Arabic and English, every layout, identical; no DOM or CSS change.
+
+**Integrity** (P3-M1 at `18c2538`, P3-M2 at `6c1e8bf`): all 2,376 protected files and all 68 Blender files are unchanged; the only derived file is `public/data/pvs-car.json`.
+
+**Next** (measured, not started):
+- the cross-fade on a slow core (~36 ms per frame, half of it the desert's 99 draws): the desert world has had none of the car's draw-call work yet;
+- the desert landing's ~0.5 s first frame is GPU-bound;
+- the sky's render-target program (0.45–0.48 s inside the first mirror face): link it in the car's compile step;
+- the mirror capture's last face (cube mipmaps) takes 319 ms; changing it needs owner OK;
+- a 1 s frame at P ≈ 0.21 from GSAP's scroll read after a DOM change, plus GC;
+- W3 texture arrays, W4 visibility per item, W8 GPU-side culling.
+
+### 30.6 Release candidate RC1 and the end of the optimisation milestone (2026-12-11, local)
+
+Document: `docs/audit/2026-12-11-rc1/RELEASE_CANDIDATE.md`.
+
+- **Owner decision 2026-12-11:** Phase 3 accepted, milestone closed; no further optimisation or benchmarking before the owner's visual review of the whole experience on desktop and phone.
+- **Candidate:** `candidate/2026-12-11-rc1` = production `fc277ec` + Phase 2 (`e6fc4c8`) + Phase 3 with W9 (`a9e9376`) + the RC document. Local; not pushed, merged or deployed.
+- **Review build:** `lan-rc1`, a normal export with no diagnostics, served on port 3200 (launch entry `lan-rc1`). The desktop keeps today's rules (Ultra).
+- **Performance** (RC §3): every step was measured against its predecessor in the same session.
+  - **Final same-session check against the Phase 2 candidate:** whole story 29.7 → 31.2 fps; main-thread blocking 2.6 → 0.4–1.0 s.
+  - **End to end against Phase 0 (indicative, across sessions):** whole story about 18 → 31 fps, car chapters about 10 → 20–29 fps, worst frame 1,078 → 374–574 ms.
+- **`onepalette` decided: kept on** (owner, 2026-12-11; phones only, ≤ 0.49 % of a frame). No code change; `?p3=-onepalette` still compares, and turning it off is one line.
+- **Integrity at RC1:** 2,376 of 2,376 protected files and 68 of 68 Blender files unchanged; since production, the only changed file under `public/` is the derived `pvs-car.json`.

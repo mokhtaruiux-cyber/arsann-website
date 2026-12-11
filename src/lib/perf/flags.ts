@@ -17,7 +17,8 @@ import { installGpuTracker } from '@/components/studio/gpuTracker';
  *  download), adaptive (phone pixel-ratio governor).
  *  Numbers: res (multiplier on each renderer's own pixel ratio), dpr (absolute pixel ratio for every renderer), shadowsize (shadow map
  *  edge in px). Modes: inactive=skip (skip renders whose canvas is not visible), cull=all (frustum-cull every non-skinned mesh).
- *  Test only (ARS-120): noparallelext (hide KHR_parallel_shader_compile: link programs as a device without background compiling does). */
+ *  Test only (ARS-120): noparallelext (hide KHR_parallel_shader_compile: link programs as a device without background compiling does).
+ *  Test only (ARS-121): nofxclear (the FXAA pass of lib/engine/fxaa.ts without its clear: measures the tile reload on phone GPUs). */
 export const PERF_BUILD = process.env.NEXT_PUBLIC_PERF === '1';
 
 const off = new Set<string>(); const nums: Record<string, number> = {}; const modes: Record<string, string> = {}; let raw = ''; let hud = false;

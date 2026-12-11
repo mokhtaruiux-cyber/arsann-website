@@ -11,6 +11,7 @@ import { asset } from '@/lib/asset';
 import { desertWalk } from '@/lib/scene01/desertWalk';
 import { scene02Progress, scene04Progress } from '@/lib/scene01/progress';
 import { createCarLayer } from '@/lib/sound/carLayer';
+import { feature } from '@/lib/engine/features';
 import type { Lang } from '@/content/scene01';
 
 const WIND = { start: 0.5, end: 40.5 };              // seamless 40 s loop inside the file
@@ -38,7 +39,7 @@ function startEngine(onFail: () => void, onState: (running: boolean) => void): E
   const master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
   const horse = ctx.createGain(); horse.gain.value = 0; horse.connect(master);   // hooves and breaths, by distance to the horse
   const car = createCarLayer(ctx, ctx.destination);
-  let raf = 0, carRaf = 0, dead = false, desertTicking = false;
+  let raf = 0, carRaf = 0, dead = false, desertTicking = false; const gate = feature('audiogate');
   const carTick = () => { carRaf = requestAnimationFrame(carTick); if (!desertTicking) car.update(carPresence()); }; carTick();
   const load = async (name: string) => {
     const res = await fetch(asset(`/audio/scene03/${name}.mp3`));
@@ -59,7 +60,8 @@ function startEngine(onFail: () => void, onState: (running: boolean) => void): E
     const tick = () => {
       raf = requestAnimationFrame(tick);
       const here = presence(), near = here * nearHorse(), now = ctx.currentTime;
-      master.gain.setTargetAtTime(here, now, 0.25); horse.gain.setTargetAtTime(nearHorse(), now, 0.3); car.update(carPresence());
+      if (!gate || ctx.state === 'running') { master.gain.setTargetAtTime(here, now, 0.25); horse.gain.setTargetAtTime(nearHorse(), now, 0.3); }   // ARS-122 W9 (audiogate)
+      car.update(carPresence());
       const t = desertWalk.time, { loop, hooves } = desertWalk;
       if (near > 0.2 && loop > 0 && t > last && t - last < 0.25) {
         hooves.forEach(at => {

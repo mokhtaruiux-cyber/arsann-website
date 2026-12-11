@@ -3,6 +3,7 @@
  *  long-exposure light trails, in gold). Strands keep a constant on-screen width, so they stay thin from any height.
  *  Coordinates are Blender's (Z up); add the returned group under the Z-up world group. */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export type TrailPath = { id: string; kind: 'arc' | 'pin'; from: THREE.Vector3; to: THREE.Vector3; apex?: number; vis: number[] };
 
@@ -54,7 +55,9 @@ function ribbon(points: THREE.Vector3[], halfWidth: number, alpha: number, seed:
   return g;
 }
 
-export function createTrails(paths: TrailPath[]) {
+/** merge (ARS-122 W6, ?p3=-trailmerge: off): a path's strands and glow are one geometry, in the same order, so one draw instead of 5-10.
+ *  They share one material, render order, visibility and position, and blend additively without writing depth: the same pixels. */
+export function createTrails(paths: TrailPath[], { merge = false }: { merge?: boolean } = {}) {
   const group = new THREE.Group(); group.name = 'gold light trails';
   const res = new THREE.Vector2(1, 1);
   const parts: { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; path: TrailPath; first: number }[] = [];
@@ -90,7 +93,9 @@ export function createTrails(paths: TrailPath[]) {
     }
     // one soft wide glow under the core strand
     geos.push(ribbon(geos.length ? Array.from({ length: N }, (_, i) => new THREE.Vector3().fromBufferAttribute(geos[0].getAttribute('position') as THREE.BufferAttribute, i * 2)) : [], 7, 0.22, r(), 0.15));
-    for (const g of geos) {
+    const merged = merge && geos.length > 1 ? mergeGeometries(geos) : null;
+    if (merged) geos.forEach(g => g.dispose());
+    for (const g of merged ? [merged] : geos) {
       const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = 3; group.add(mesh);
       parts.push({ mesh, mat, path, first: path.vis.findIndex(v => v) });
     }

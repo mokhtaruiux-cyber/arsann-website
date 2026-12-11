@@ -3,6 +3,7 @@
  *  other cars passing by) and the echo of the garage once the car is past the barrier. Inside the cabin everything outside is muffled.
  *  Speed comes from the film itself (carAudio.speed) scaled by how fast the visitor scrolls the film: stop scrolling and the car stops. */
 import { carAudio } from '@/lib/scene04/carAudio';
+import { feature } from '@/lib/engine/features';
 
 const LEVEL = { motor: 0.05, tyre: 0.5, air: 0.12, city: 0.32, pass: 0.22, reverb: 0.35 };
 
@@ -56,7 +57,7 @@ export function createCarLayer(ctx: AudioContext, out: AudioNode) {
     s.connect(f).connect(g).connect(p).connect(cabin); s.start(t, Math.random() * 3); s.stop(t + d + 0.1);
   };
 
-  let lastFrame = carAudio.frame, lastT = performance.now(), rate = 0;
+  let lastFrame = carAudio.frame, lastT = performance.now(), rate = 0; const gate = feature('audiogate');
   return {
     /** presence: 0..1 how much of the car scene is on screen. Call once per animation frame. */
     update(presence: number) {
@@ -67,6 +68,7 @@ export function createCarLayer(ctx: AudioContext, out: AudioNode) {
       const inside = carAudio.gap < 3 ? 1 : 0, garage = carAudio.garage, high = Math.min(1, Math.max(0, (carAudio.height - 15) / 60));
       const near = 1 / (1 + Math.max(0, carAudio.gap - 3) / 10);           // the car's own sounds fade as the camera pulls away from it
       const k = Math.min(1, v / 16);
+      if (gate && ctx.state !== 'running') return;   // ARS-122 W9: no automation queued while the context is suspended (features.ts audiogate)
       bus.gain.setTargetAtTime(carAudio.ready ? presence : 0, now, 0.3);
       tyre.gain.setTargetAtTime(LEVEL.tyre * k * near * (garage ? 0.7 : 1), now, 0.12); tyreF.frequency.setTargetAtTime(180 + 900 * k, now, 0.15);
       air.gain.setTargetAtTime(LEVEL.air * k * k * near, now, 0.15);

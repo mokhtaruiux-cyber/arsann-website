@@ -6,6 +6,7 @@ import { lengths } from '@/lib/story/scenes';
 import { asset } from '@/lib/asset';
 import { canvasVisible, onAdopt, perf, type Adopted } from './flags';
 import { features } from '@/lib/engine/features';
+import { qualitySummary } from '@/lib/perf/quality';
 
 /** Phase 0 frame collector (ARS-119). Loaded only in a diagnostics build with ?hud=1 (see flags.ts). Marker: ARSANN_PERF_PHASE0.
  *  It never draws or changes a scene: it wraps each adopted renderer's render() to count CPU submit time, draw calls and triangles, brackets the
@@ -146,7 +147,10 @@ export function stats(from: number, to: number, t0?: number, t1?: number, keep?:
   const per = states.map(st => {
     const k = st.slot; const drawn = rs.filter(r => r.r[k].renders > 0); const gp = drawn.map(r => r.r[k].gpu).filter(v => Number.isFinite(v));
     const g = st.gl; const pr = st.renderer.getPixelRatio();
+    // ARS-121: time between this renderer's draws (the 3D frame rate; under a 30 fps lock the scheduler still ticks every vsync)
+    const gaps = drawn.slice(1).map((r, i) => r.wall - drawn[i].wall).filter(d => d > 0 && d < 250); const gm = gaps.reduce((a, b) => a + b, 0) / Math.max(1, gaps.length);
     return { id: st.id, framesDrawn: drawn.length, framesDrawnHidden: drawn.filter(r => r.r[k].hidden).length,
+      drawIntervalMs: { p50: r1(q(gaps, 0.5)), p95: r1(q(gaps, 0.95)), p99: r1(q(gaps, 0.99)), max: r1(Math.max(0, ...gaps)) }, drawFps: gaps.length ? r1(1000 / gm) : null,
       cpuSubmitMs: { p50: r1(q(drawn.map(r => r.r[k].cpu), 0.5)), p95: r1(q(drawn.map(r => r.r[k].cpu), 0.95)) },
       gpuMs: st.ext ? { p50: r1(q(gp, 0.5)), p95: r1(q(gp, 0.95)), samples: gp.length, source: 'timer-query' } : { source: 'unavailable' },
       drawCalls: r1(q(drawn.map(r => r.r[k].calls), 0.5)), triangles: Math.round(q(drawn.map(r => r.r[k].tris), 0.5) || 0),
@@ -179,7 +183,8 @@ export function device() {
     cores: navigator.hardwareConcurrency ?? null, deviceMemoryGB: nav.deviceMemory ?? null, connection: nav.connection ? { type: nav.connection.effectiveType, downlink: nav.connection.downlink, saveData: nav.connection.saveData } : null,
     screen: `${screen.width}x${screen.height}`, viewport: `${innerWidth}x${innerHeight}`, dpr: devicePixelRatio, refreshIntervalMs: r1(interval), compactLayout: compact(),
     lang: document.documentElement.lang, reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
-    phase1: features(),   // ARS-120: which Phase 1 changes were on (?p1=)
+    phase1: features(),   // ARS-120 / ARS-122: which Phase 1 and Phase 3 changes were on (?p1=, ?p3=)
+    quality: qualitySummary(),   // ARS-121: the quality preset in use (?quality=)
   };
 }
 
