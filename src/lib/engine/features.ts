@@ -50,6 +50,11 @@ const PHASE3 = {
    *  visibility table (both variants' ids, pvs.ts `versions`). Phone presets only: it moves which of two coplanar faces wins on some
    *  window frames (0.1-0.4 % of a frame's pixels), so desktop Ultra keeps one material per step unless ?p3=+onepalette asks for it. */
   onepalette: true,
+  /** W9 (?p3=-audiogate: off): the sound loops set their volumes and filter frequencies only while the audio context runs. Until the
+   *  visitor's first tap the context is suspended, its clock stays at 0 and Chrome keeps every queued setTargetAtTime event: the ~15 calls
+   *  made per frame then cost more and more (vivo, 16 parameters: 0.08 ms per frame at first, 2.0 ms after 1,000 frames, 8.4 ms after 3,000).
+   *  Nothing is heard while suspended, and the first running frame sets every target from that moment, as before. */
+  audiogate: true,
 };
 const GROUPS = { p1: Object.keys(DEFAULTS), p3: Object.keys(PHASE3) } as const;
 export type Feature = keyof typeof DEFAULTS | keyof typeof PHASE3;
