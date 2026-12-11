@@ -19,7 +19,8 @@ for (let tries = 0; ; tries++) {   // the jump can be lost while the page is sti
   if (ok) break;
   if (tries === 2) throw new Error('car world did not load: P=' + await page.evaluate(() => window.__arsann.progress()));
 }
-await page.waitForTimeout(6000);
+await page.evaluate(() => window.__car.complete);   // the mirror captures too (they feed the mirror glass in the cockpit frames)
+await page.waitForTimeout(3000);
 const cps = await page.evaluate(() => window.__perfBench.CHECKPOINTS.filter(c => c.renderer === 'car').map(c => ({ id: c.id, P: window.__perfBench.storyP(c) })));
 const rows = [];
 for (const cp of cps) {

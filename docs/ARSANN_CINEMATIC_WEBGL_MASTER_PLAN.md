@@ -1467,7 +1467,7 @@ The desert differs only as much as today differs from itself. Scroll passes in t
 
 ### 30.4 Next milestone: draw calls and CPU in the car world (2026-12-11, proposal, ARS-122)
 
-Plan: `docs/reports/DRAWCALL_MILESTONE_PLAN_2026-12-11.md`. Nothing is built.
+Plan: `docs/reports/DRAWCALL_MILESTONE_PLAN_2026-12-11.md`. Built in Phase 3, except W3, W4 and W8; outcome in §30.5.
 
 **Measured on the vivo** (72 car samples): car CPU per frame ≈ 14 ms fixed + 47 µs per draw. The rest of the page adds 7–9 ms. No resolution or MSAA setting changes this.
 
@@ -1493,3 +1493,67 @@ Plan: `docs/reports/DRAWCALL_MILESTONE_PLAN_2026-12-11.md`. Nothing is built.
 Each item has a switch and an ABBA run on the vivo. Every item except W7's mirror resolution and W8's distance culling must leave the pixels identical.
 
 **Assets:** no original asset is modified. The texture arrays are built in memory. The only derived file is a new versioned visibility table (W4).
+
+### 30.5 Phase 3 outcome: draw calls, CPU and stalls in the car world (2026-12-11, Mac and vivo measured, local)
+
+Report: `docs/audit/2026-12-11-phase3/PHASE3_REPORT.md`. Rollback: `docs/audit/2026-12-11-phase3/ROLLBACK.md`.
+- **Branch:** `perf/2026-12-11-phase3-drawcalls` (code `6c1e8bf`), from the Phase 2 candidate `e6fc4c8`.
+- **State:** local; not merged, not deployed.
+
+**Built** (each with a `?p3=-name` switch; `?p3=off` restores Phase 2):
+
+| Item | Switch | Measured on the vivo (ABBA) |
+|---|---|---|
+| W5 | `freeze`, `pvsmemo` | with W1 `shadowidle`: car frame 35.3 → 31.7 ms mean; matrices 6.0 → 3.9 ms; walk + sort 11.4 → 9.5 ms |
+| W1 | `shadowidle`, `shadowwalk` | shadow pass 2.0–2.7 ms → 0 in parked chapters; overview 42.5 → 34.5 ms |
+| W3a | `onepalette` (phone presets) | car frame 28.5 → 26.3 ms; normal pass: car chapter 19.1 → 21.3 fps, frames over 50 ms 372 → 243; **not pixel-identical on phones** (owner decision) |
+| W6 | `trailmerge` | overview draws 418 → 362 |
+| W2 | `instmerge` | street draws −21 to −136 per chapter (overview 498 → 362); frame time unchanged within noise. Mirror captures (`6c1e8bf`, Mac): 5,781 → 3,337 draws at equal triangles; before the fix they drew 24 % more triangles |
+| W7 | `ktenv`, `shadowdepth`, `desertwarm` | desert landing: program first uses 17 → 0; hand-off: wait at first use 2.0–3.0 s → 1.0–1.1 s |
+| W7 | `rtwarm` | dropped (default off, `d27f82d`): on the Mac 28 → 0 programs first used inside a capture, but on the vivo it linked and used each render-target program in one step, ahead of the background compile: first-use waits 0.9–1.2 → 2.3 s, worst frame 0.7–1.05 → 1.8–1.9 s |
+| W5 | `cellcull` | dropped (default off): it costs walk time in every chapter, and per-chapter switching cannot remove that cost |
+
+**Consolidated vivo ABBA against the Phase 2 candidate** (A1 B1 B2 A2; Medium preset; diagnostics builds):
+
+| Measure | Phase 2 | Phase 3 |
+|---|---|---|
+| car CPU per frame, fixed film frame | 33.6 ms | **22.4 ms** (−33 %) |
+| car draws, checkpoints | 356 | 237 |
+| car checkpoints | 19.4 fps | **24.3 fps** |
+| whole story, normal pass | 23.5 fps, p95 72 ms | **26.0 fps, p95 55 ms** |
+| car chapter, normal pass | 16.3 fps | **21.6 fps** |
+| frames over 50 / 100 ms | 778 / 15 | 313 / 8 |
+| long animation frames | 500 (3.9 s blocking) | 208 (1.2 s blocking) |
+
+- **GPU time:** not measurable on the vivo; no timer query is exposed.
+- **Scroll sync:** 0 ms in both phases.
+
+**Against the 30 fps target:** not reached. EV 31 fps, garage and paid 26 fps, overview 19 fps.
+
+**Against the W7 stall target** (nothing over 100 ms):
+- **not met at the landing:** a ~0.47 s GPU-bound first frame, the same in both phases;
+- **not met at the hand-off dwell:** worst frame 1.0–1.5 s → 0.7–1.05 s.
+
+**Same build, Phase 3 on against all off** (`?p3=off`): whole story 23.7 → 27.8 fps, car chapter 16.4 → 21.0 fps.
+
+**One regression, open:** the ~1.5 s desert → car cross-fade.
+- **Frame rate:** 21–25 → 15–16 fps.
+- **Worst frame there:** lower, 260–285 → 214–224 ms.
+- **Measured cause:** with every switch off, the desert's own frame drops to 8–9 ms in that window; with Phase 3 it keeps its usual 17–20 ms.
+- **Ruled out by single-switch ABBAs:** `ktenv`, `shadowdepth`, `desertwarm`, `instmerge`, `onepalette` and `rtwarm`.
+- **Next:** bisect `freeze`, `shadowidle`, `shadowwalk`, `pvsmemo` and `trailmerge` (report §5.3).
+
+**Visual:**
+- **Desktop Ultra:** identical to Phase 2, apart from one effect of the merged visibility table: 6 pixels of one distant detail in one desert frame.
+- **Phones:** differ only through `onepalette`. Window frames: a coplanar order change. Distance-limited batches: culled by combined bounds, so they are drawn slightly further out. Largest difference 0.49 % of a frame (phone landscape).
+- **Layout:** Arabic and English, every layout, identical; no DOM or CSS change.
+
+**Integrity** (P3-M1 at `18c2538`, P3-M2 at `6c1e8bf`): all 2,376 protected files and all 68 Blender files are unchanged; the only derived file is `public/data/pvs-car.json`.
+
+**Next** (measured, not started):
+- the desert → car cross-fade regression above: finish the switch bisect on the vivo;
+- the desert landing's ~0.5 s first frame is GPU-bound;
+- the sky's render-target program (0.45–0.48 s inside the first mirror face): link it in the car's compile step;
+- the mirror capture's last face (cube mipmaps) takes 319 ms; changing it needs owner OK;
+- a 1 s frame at P ≈ 0.21 from GSAP's scroll read after a DOM change, plus GC;
+- W3 texture arrays, W4 visibility per item, W8 GPU-side culling.

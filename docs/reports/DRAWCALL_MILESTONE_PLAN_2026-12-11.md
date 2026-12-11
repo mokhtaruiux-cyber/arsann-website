@@ -1,6 +1,6 @@
 # Draw-call and CPU milestone plan: car world at a sustained 30 fps on vivo-class phones (2026-12-11, proposal)
 
-Phase 3 of the device-adaptive rendering plan (master plan §30.4). Issue: ARS-122 (proposed). Nothing in this document is built yet. Every figure marked **measured** comes from the Phase 2 runs; every figure marked **projected** is an estimate to be confirmed by the ABBA runs of the item that claims it.
+Phase 3 of the device-adaptive rendering plan (master plan §30.4). Issue: ARS-122. **Status (2026-12-11):** W0, W1, W2, W5, W6, W7 and part of W3 (W3a) are built on `perf/2026-12-11-phase3-drawcalls` (local). Results: `docs/audit/2026-12-11-phase3/PHASE3_REPORT.md` and master plan §30.5. W3 texture arrays, W4 and W8 are not started. The text below is the original plan. Every figure marked **measured** comes from the Phase 2 runs; every figure marked **projected** is an estimate to be confirmed by the ABBA runs of the item that claims it.
 
 ## 1. Why this milestone
 
