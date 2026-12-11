@@ -57,3 +57,15 @@
 
 
 - Blender cross-check (RC1): 68 of 68 OK against `../2026-12-10-phase0/blender_checksums_after_phase0.sha256`. Tracked blob `export/scene01_export_copy.blend` = `cb07717d` in HEAD (`a9e9376`) and in the working tree; no `*.blend*` file in git status. Since production `fc277ec`, no GLB, Blender, model or texture file changed in git; the only changed file under `public/` is the derived `data/pvs-car.json` (DERIVATIVES.md).
+### 2026-12-11T17:46:16.490Z · RELEASE pre-push (candidate/2026-12-11-rc1 at 809b1b3, final export rc1-final) · PASS
+- re-hashed 2382 files in 3.6 s against asset_integrity_baseline.tsv (2376 files)
+- unchanged 2376, changed 0, missing 0, same content with a new timestamp 0, new files 6
+  - new [media] website/docs/audit/2026-12-11-phase2/screens/mac_phone_aa_today_msaa_none_fxaa.jpg (written 2026-12-11T17:45:29.034Z)
+  - new [media] website/docs/audit/2026-12-11-phase2/screens/mac_phone_today_medium_low_car.jpg (written 2026-12-11T17:45:29.050Z)
+  - new [media] website/docs/audit/2026-12-11-phase2/screens/mac_phone_today_medium_low_desert_earth.jpg (written 2026-12-11T17:45:29.060Z)
+  - new [media] website/docs/audit/2026-12-11-phase2/screens/vivo_final_today_vs_candidate.jpg (written 2026-12-11T17:45:29.079Z)
+  - new [media] website/docs/audit/2026-12-11-phase2/screens/vivo_today_vs_low.jpg (written 2026-12-11T17:45:29.095Z)
+  - new [public] website/public/data/pvs-car.json (written 2026-12-11T17:45:29.105Z)
+
+
+- Blender cross-check (RELEASE pre-push): 68 of 68 OK; blob `export/scene01_export_copy.blend` = `cb07717d` in HEAD (`809b1b3`) and in the working tree.

@@ -166,3 +166,31 @@ vivo, normal pass (90 s calm read). Fps is the page's frame rate within each cha
 | Phase 1 items | `?p1=-name`; [Phase 1 ROLLBACK.md](../2026-12-10-phase1/ROLLBACK.md) |
 | Whole phases | `git revert`, newest first, back to `e6fc4c8` (Phase 3) or `fc277ec` (Phases 2 and 3); reverting newest first does not conflict |
 | After a deployment | a switch default (one line) or `git revert` on `main`, pushed with the owner's approval; every push to `main` deploys |
+
+## 7. Release to production (2026-12-11)
+
+**Owner approval (2026-12-11):** RC1 approved for production, including Phases 1–3, the audio gate and `onepalette` on phones and tablets. Authorised: merge into `main`, push, tag and verify.
+
+**Rollback reference: production before this release is `fc277ec`** (`origin/main` at the time of the merge, verified by fetch).
+
+**Merge:** `candidate/2026-12-11-rc1` into `main` with a merge commit (`--no-ff`; `main` was its ancestor, so no conflicts), tagged `release-2026-12-11-rc1`. Pushed as a fast-forward of `origin/main`, no force. `release/daily-scenes` is left at `fc277ec`.
+
+**Checks before the push** (on `809b1b3`, this document's parent):
+
+| Check | Result |
+|---|---|
+| Remote state | `origin/main` = local `main` = `fc277ec`; the candidate fast-forwards it; nothing else pushed since |
+| Switch defaults | on: `handoff`, `workerbuild`, `pvs`, `freeze`, `shadowidle`, `shadowwalk`, `ktenv`, `shadowdepth`, `desertwarm`, `trailmerge`, `instmerge`, `pvsmemo`, `onepalette`, `audiogate`; off: `cellcull`, `rtwarm`; `?quality=auto`; 30 fps lock off in every preset; Phase 1 items 1 and 2 absent |
+| Typecheck | `tsc --noEmit`: 0 errors |
+| Lint | `src/`: 0 errors, 1 old warning. The 309 repo-wide errors are all in untracked local build folders (`.next-*`) and local `qa/` captures, none in a file this release changes |
+| Production export (`scripts/perf/build.sh rc1-final`) | builds; no diagnostics or Studio code (7 marker strings, 0 hits), no LAN address or personal path, no docs, scripts or Blender files; its static file set equals the previous production build's apart from the compiled code and pages |
+| Privacy scan of everything the release adds | no LAN address, personal path, e-mail, token or password |
+| Visual regression (golden frames, Studio builds of `fc277ec` and `809b1b3`, 14 frames) | desktop EN and AR: every frame that renders the same way twice matches production exactly, apart from the approved 6 pixels in `dive` (merged table). Phone with `?p3=-onepalette`: all car, desert and hand-off frames identical. Phone default: only the approved `onepalette` differences (at most 0.36 % of a frame). Earth arcs, clouds and network differ by the same amount between two runs of production itself (noise) |
+| Asset integrity | RELEASE pre-push: 2,376 of 2,376 unchanged, 68 of 68 Blender files OK, blob `cb07717d` |
+
+**Rollback after the deployment (each push to `main` deploys):**
+- **Whole release:** `git revert -m 1 <merge commit of release-2026-12-11-rc1>` on `main`, then push with the owner's approval. The site returns to `fc277ec` behaviour.
+- **One change:** set its default to `false` in `features.ts`, or the `quality.ts` default back to `'legacy'`, and push (§6).
+- **Per visit, no deployment:** `?p3=off`, `?quality=legacy`, `?p1=off`.
+
+The post-deployment verification is recorded in master plan §30.7 on the next development branch, so that `main` is not deployed a second time for documentation only.
