@@ -1,0 +1,88 @@
+# Remaining scenes: inventory and engine-compatibility matrix (2026-12-11)
+
+- **Milestone:** ARS-124, remaining scene integration and engine compatibility.
+- **Branch:** `feature/remaining-scenes-engine-integration`, cut from the released `main` `fdb71aa` (tag `release-2026-12-11-rc1`).
+- **Boundary:** development and testing on this branch only. Nothing is merged or deployed before engineering validation and the owner's final approval.
+
+**Sources:**
+- story order and lengths: `src/lib/story/scenes.ts`;
+- publication roadmap: master plan §29;
+- scene plan and placement: `docs/reports/SCENES_5_TO_15_PLAN_AND_21_DEC_SCHEDULE_2026-12-06.md` §3, §9, §12;
+- service beats and Figma nodes: master plan §27;
+- build history: the working branch `services/2026-12-07-batch-a` (ARS-077…118).
+
+No scene is invented and no approved narrative is changed. Order, places and lengths are the ones in `scenes.ts` and the plan.
+
+**Asset baseline for this milestone** (taken from the released `main`, before any work): `asset_integrity_baseline_rc1.tsv`.
+- **Files:** 2,382 — 72 Blender, 76 models, 362 shipped runtime and 1,872 media.
+- **Blender checksums:** `blender_checksums_rc1.sha256`, 68 files, paths relative to `~/ARSANN`; equal to the Phase 0 baseline. Verify with `cd ~/ARSANN && shasum -a 256 -c website/docs/audit/2026-12-11-scenes/blender_checksums_rc1.sha256`.
+- **Copies** in `~/ARSANN/_backups/2026-12-11-rc1-release/`.
+
+## 1. Inventory
+
+| # | Scene (`scenes.ts` id) | State | Where it lives |
+|---|---|---|---|
+| 01–04 | Earth, landing, horse, car | **published** | `main` |
+| 05–08 | Paid parking, hardware, ticketless, EV | **published** | `main` (Phases 1–3 measured on them) |
+| 09 | Valet (`valet`, 900 vh, batch B) | **built, not published** (ARS-098, 099) | code in `main` (`live: false`); export `public/models/scene09` only on the working branch |
+| 10 | On-street (`onstreet`, 850 vh, batch B) | **built, not published** (ARS-100, 101) | as 09; `public/models/scene10` |
+| 11 | Steam wash (`wash`, 800 vh, batch B) | **built, not published** (ARS-109, 110) | as 09; `public/models/scene11`; Arabic copy awaits owner/PM review (master plan §29) |
+| 12 | Digital layer and panels (`digital`, batch C) | **not built** | needs Blender batch C (night city) |
+| 13 | App (`app`, batch C) | **not built** | needs Blender batch C |
+| 14 | Scale (`scale`) | **not built** | plan: reuse Scene 01's Earth at night with counters; web only, no new Blender |
+| 15 | Sectors (`sectors`, batch D) | **not built** | needs Blender batch D |
+| 16 | Corridor (`corridor`, batch D) | **not built** | needs Blender batch D |
+| 17 | Final card, menu, free exploring (`final`) | **not built** | web only |
+
+**Facts behind the matrix:**
+- **Persistent world:** scenes 09–11 are not separate worlds. They are later stages of the one car world (`LATER_SCENES` in `src/lib/scene04/carFiles.ts`, loaded by `carScene.ts` only when `live`).
+  - Each is a small packed stage: 09 = 62 KB, 10 = 583 KB, 11 = 98 KB.
+  - They share the car renderer, the city, the materials, the lighting and the shader programs, and continue the same camera film: 09 = film frames 1201–1744, 10 = 1745–1984, 11 = from 1985.
+- **Same base world:** the base car world (`public/models/scene04`–`scene08`) is byte-identical on `main` and on the working branch. The 09–11 stages were packed against the world that is live now.
+- **Visibility table:** `public/data/pvs-car.json` covers film frames 0–1200, the end of EV. Its fingerprint hashes every piece id plus the film length (`pvs.ts`). Switching any of 09–11 on therefore makes the table not match. The site then falls back safely (the car draws everything, `[pvs] the table does not match this scene: off`), but the whole car world loses the Phase 1 speed-up until a new table is made.
+- **Copy and sound:**
+  - Copy for 09–11 is in `src/content/scene05.ts`, English and Arabic; the Arabic is drafted for owner/PM review.
+  - No scene-specific sound exists for 09–11. The car sound layer and the W9 audio gate already cover them.
+
+## 2. Engine compatibility: scenes 09–11 (built)
+
+✓ = shared automatically through the car world's build path (to be confirmed by measurement on each scene); **work** = engineering needed; — = not relevant to the scene.
+
+| System | 09 Valet | 10 On-street | 11 Steam wash |
+|---|---|---|---|
+| Renderer and scheduler (one car renderer, render order 30) | ✓ | ✓ | ✓ |
+| GSAP/ScrollTrigger timeline, Lenis, scroll gate | ✓ `storyProgress('valet')` | ✓ | ✓ |
+| Quality governor (Ultra desktop, Medium/Low weak phones, FXAA/MSAA policy) | ✓ per renderer, not per scene | ✓ | ✓ |
+| Geometry worker (`workerbuild`), batching, instancing (`instmerge`) | ✓ same stage loader | ✓ (street cells: check `instmerge` counts) | ✓ |
+| `onepalette` (phones), `freeze`, `shadowidle`, `shadowwalk`, `pvsmemo`, `trailmerge` | ✓, to confirm with draw counts | ✓, to confirm | ✓; steam is animated, so check `shadowidle`/`freeze` keep it moving |
+| **Visibility table (PVS)** | **work:** new versioned table covering frames 0 to the end of 11; old table kept for rollback | **work** (same table) | **work** (same table) |
+| Shader preparation (`desertwarm`/`shadowdepth`/car warm-up) | ✓ car warm-up covers stage materials; check first-use waits | ✓, check | **work?** check the steam material's first use |
+| Readiness gate, controlled preloading | ✓ later stages download in the background during the car scene | ✓ | ✓ |
+| Transitions | ✓ continuous film inside the car world | ✓ | ✓ |
+| Audio and suspended-context protection | ✓ car layer, audio gate | ✓ | ✓ |
+| Arabic/English | ✓ copy in `scene05.ts` (AR drafted) | ✓ (AR drafted) | **owner/PM Arabic review** |
+| Deterministic capture and golden frames | **work:** new references for 09–11, without replacing the approved ones; check that the existing references keep their shots once the story is longer | **work** | **work** |
+| Performance (vivo, Medium) | **work:** normal-pass measurement against the RC1 baseline | **work** | **work:** steam on weak phones |
+| Figma | check against `72:850` (valet) | check against `72:878` (street) and `72:906` (EV) | check against `72:934` (car wash) |
+
+## 3. Scenes 12–17 (not built)
+
+| # | What engineering can do | Blocked on |
+|---|---|---|
+| 12 Digital layer, 13 App | plan the night variant inside the same car world (lighting state and selective visibility, no second renderer); page UI panels as HTML, like the labels | Blender batch C (night city); any Blender work needs the owner's explicit approval (`website/CLAUDE.md` §2) |
+| 14 Scale | web only: Scene 01's Earth renderer at night with counters, no new renderer | Figma frame and copy for the scene |
+| 15 Sectors, 16 Corridor | plan reuse: the city overview (car world) and the desert road (desert world) | Blender batch D, with the owner's approval |
+| 17 Final card, menu, free exploring | web only (menu exists; final card is page UI) | Figma frame and copy |
+
+## 4. Order of work
+
+1. **09 Valet:**
+   - bring its export onto this branch, switch it on, generate the new versioned visibility table (old one kept);
+   - check every row in §2, add golden references, measure, verify integrity;
+   - commit it as its own reversible change.
+2. **10 On-street:** the same steps; the table is regenerated again for the longer film.
+3. **11 Steam wash:** the same steps; Arabic copy to the owner/PM.
+4. **Local preview of 09–11** for the owner's review.
+5. **12–17:** only after the Blender batches or Figma frames they depend on exist and are approved.
+
+Each scene can be reverted alone: `live: false` in `scenes.ts`, or reverting its commit. The released table stays in the merged file's `versions` list, so the published scenes keep their visibility data.

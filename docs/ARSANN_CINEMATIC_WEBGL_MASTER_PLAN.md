@@ -1569,3 +1569,39 @@ Document: `docs/audit/2026-12-11-rc1/RELEASE_CANDIDATE.md`.
   - **End to end against Phase 0 (indicative, across sessions):** whole story about 18 → 31 fps, car chapters about 10 → 20–29 fps, worst frame 1,078 → 374–574 ms.
 - **`onepalette` decided: kept on** (owner, 2026-12-11; phones only, ≤ 0.49 % of a frame). No code change; `?p3=-onepalette` still compares, and turning it off is one line.
 - **Integrity at RC1:** 2,376 of 2,376 protected files and 68 of 68 Blender files unchanged; since production, the only changed file under `public/` is the derived `pvs-car.json`.
+
+### 30.7 RC1 released to production (2026-12-11)
+
+- **Owner approval:** RC1 approved for production on 2026-12-11.
+- **Release:** merge commit `fdb71aa` on `main` (parents `fc277ec` and the candidate), tag `release-2026-12-11-rc1`, pushed as a fast-forward (no force). Pages run 48841365077 succeeded; `scripts/verify-deploy.mjs`: MATCH, live `fdb71aa`.
+- **Rollback reference:** `fc277ec`. Whole release: `git revert -m 1 fdb71aa` on `main`, pushed with the owner's approval. Single changes: switch defaults (`docs/audit/2026-12-11-rc1/RELEASE_CANDIDATE.md` §6–7).
+- **Pre-push gate:** RC document §7 — typecheck, lint, clean export, privacy scan, golden frames against a Studio build of `fc277ec`, and integrity (2,376 of 2,376; 68 of 68).
+
+**Checked on the public site** (https://mokhtaruiux-cyber.github.io/arsann-website/, 2026-12-11, Mac, Chrome):
+
+| Check | Result |
+|---|---|
+| Deployed build | `version.json` and the page's `arsann-build` meta = `fdb71aa`, `dirty: false`, built by the Pages run |
+| All published scenes, English | Earth, landing, horse, car, paid, hardware, ticketless and EV all render (screenshots); no failed request; console: only three.js `Clock` deprecation notices |
+| All published scenes, Arabic | `dir="rtl"`, `lang="ar"`; every chapter shows its Arabic label (٠١ … ٠٨); no failed request; no console error |
+| Visibility table | `[pvs] on: 2346 pieces controlled`. Fallback: with the table answered as missing, `[pvs] no visibility table in this build`, and the car world renders through to EV |
+| Desktop Ultra | no device benchmark (`pointer: coarse` false, no profile stored); car canvas at pixel ratio 1.5 (Ultra); the car draws 516 calls per frame with and without `?p3=-onepalette`, so `onepalette` is off on desktop |
+| Governor (emulated phone, 375×812, Android, touch) | benchmark ran once (0.34 s, score 0.18, tier `legacy` = today's phone rules, below the weak-phone range 6–60); `?quality=medium` gives the car pixel ratio 0.848 (Medium 0.85) |
+| `onepalette` on phones | car draws 383 calls per frame by default against 494 with `?p3=-onepalette`, so it is on for touch devices |
+| No diagnostic interface | `?hud=1` shows nothing; the export contains none of the diagnostics or Studio code |
+
+**Older public pages:** the seven "technical test routes" under `src/app/(tools)` (`/tools/`, `/scene01-test/`, `/scene01-compare/`, `/scene01-recon/`, `/scene01-scroll-test/`, `/scene01-visual-review/`, `/scene02-dive/`) are public, without `noindex`, since 2026-11-23. RC1 did not change them. Removing or hiding them is a separate owner decision.
+
+## 31. Milestone ARS-124: remaining scenes on the approved engine (2026-12-11, in progress)
+
+- **Branch:** `feature/remaining-scenes-engine-integration`, from `fdb71aa`. Development and testing only; no merge or deployment without the owner's final approval.
+- **Scope:** fit the remaining scenes of the roadmap to the engine built in Phases 0–3. This is not another general optimisation cycle.
+- **Inventory and matrix:** `docs/audit/2026-12-11-scenes/INTEGRATION_MATRIX.md`.
+  - 09 Valet, 10 On-street and 11 Steam wash are built: they are later stages of the one car world, and their code is in `main`, switched off.
+  - 12–17 are not built: 12, 13, 15 and 16 need Blender batches C and D (owner approval for any Blender work); 14 and 17 are web only and need their Figma frames and copy.
+- **Main engineering item:** a new versioned visibility table for the longer car film. The table's fingerprint changes as soon as a later scene goes live; the old table is kept for rollback.
+- **Baseline:** fresh asset and Blender checksums from the released `main`, in the milestone folder and in `~/ARSANN/_backups/2026-12-11-rc1-release/`.
+- **Rules:**
+  - each scene is its own reversible commit (`live: false` or a revert);
+  - Blender files and approved GLBs stay read-only;
+  - new golden references are added next to the approved ones, never replacing them.
