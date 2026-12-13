@@ -263,7 +263,7 @@ export function EarthScene(p: ReconProps & { tier: Tier; qualityRef: React.RefOb
     if (!o.fadeT0) o.fadeT0 = performance.now(); m.earth.uniforms.uFade.value = ss(0, 900, performance.now() - o.fadeT0); const st = stageRef.current; const prog = Math.min(1, Math.max(0, (p.progressRef ? p.progressRef.current : p.progress) ?? 0));
     drive(mixer, actions as never, prog, false, GLB_SECONDS);
     const v4 = v4Ref.current; if (o.cam && v4) applyV4Camera(o.cam, v4, prog);
-    if (v4 && variant === 'v3') { m.cloud.uniforms.uClear.value = at100(v4.clear, prog); const tall = size.width / size.height < 0.8 ? ss(0.855, 0.925, prog) : 0;   // portrait sees past the globe's edge: close the clouds earlier
+    if (v4 && variant === 'v3') { m.cloud.uniforms.uClear.value = at100(v4.clear, prog); const tall = size.width / size.height < 0.8 ? ss(0.945, 0.99, prog) : 0;   // portrait sees past the globe's edge: close the clouds earlier
       earthDeck.cover = st >= 6 && overrides.earthCloudCover ? Math.max(at100(v4.white, prog), tall) : 0; earthDeck.travel = (prog - 1) * 6; }
     const cam = o.cam; if (cam) { const f = prog * 100, i = Math.min(99, Math.floor(f)), t = f - i; const s2 = st >= 5 && shift.current ? shift.current[i] * (1 - t) + shift.current[i + 1] * t : 0; const portraitZoom = size.width / size.height < 0.8 && st >= 6 ? 1 + 1.1 * Math.min(1, Math.max(0.3, (size.height - 520) / 300)) * (1 - ss(0.1, 0.42, prog)) : 1; fitCamera(cam, size.width, size.height, s2, portraitZoom); }
     const hh = state.gl.getDrawingBufferSize(new THREE.Vector2()).y; const fov = THREE.MathUtils.degToRad(cam?.fov ?? 28.4);
