@@ -15,10 +15,10 @@ export type StoryScene = {
 };
 
 export const STORY: readonly StoryScene[] = [
-  // Owner 2026-12-05: Earth 560 (end clouds halved by EARTH_WARP), landing 150 (DIVE_WARP; 80 since 2026-12-13), horse 400, car 700 (885 since 2026-12-07).
+  // Owner 2026-12-05: Earth 560 (end clouds halved by EARTH_WARP), landing 150 (DIVE_WARP; 80 since 2026-12-13), horse 400 (280 since 2026-12-13), car 700 (885 since 2026-12-07).
   { id: 'earth', slug: 'earth', title: { en: 'From space' }, vh: 560, live: true },
   { id: 'landing', slug: 'landing', title: { en: 'Into the desert' }, vh: 80, live: true },
-  { id: 'horse', slug: 'heritage', title: { en: 'Where the horse walked' }, vh: 400, live: true },
+  { id: 'horse', slug: 'heritage', title: { en: 'Where the horse walked' }, vh: 280, live: true },
   // 700 -> 885 (owner 2026-12-07): the extra scroll goes only to the climb and the flight down to the garage (CAR_WARP in lib/scene01/warp.ts)
   { id: 'car', slug: 'journey', title: { en: 'The journey' }, vh: 885, live: true },
   { id: 'paid', slug: 'paid-parking', title: { en: 'Paid parking' }, vh: 400, live: true, batch: 'A' },
