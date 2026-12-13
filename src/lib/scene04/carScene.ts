@@ -810,11 +810,37 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         scene.fog = null; renderer.setRenderTarget(rt); const done = renderer.compileAsync(holder, camera, scene); renderer.setRenderTarget(before); scene.fog = fog;
         return done.finally(() => rt.dispose());
     };
+    // Owner 2026-12-13: the traffic's wheels turn, as our car's do. The sedan template arrives as parts per material (some merged with body
+    // parts), so wheels are picked by place: every triangle wholly inside a wheel's cylinder (axle along X at y = -/+AXLE_Y, z = AXLE_Z,
+    // radius WHEEL_R, outer part of the track) turns with that axle; the arches are wider than the cylinder and stay with the body.
+    const WHEEL_R = 0.325, AXLE_Y = 1.34, AXLE_Z = 0.31;
+    const axles = (g: THREE.BufferGeometry) => {
+        const pos = g.attributes.position, index = g.index!, keep: number[][] = [[], [], []];
+        const of = (v: number) => {
+            const y = pos.getY(v), x = Math.abs(pos.getX(v));
+            return x > 0.62 && x < 0.97 && Math.hypot(Math.abs(y) - AXLE_Y, pos.getZ(v) - AXLE_Z) <= WHEEL_R ? (y < 0 ? 1 : 2) : 0;
+        };
+        for (let i = 0; i < index.count; i += 3) {
+            const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2), k = of(a);
+            keep[k && of(b) === k && of(c) === k ? k : 0].push(a, b, c);
+        }
+        return [0, -AXLE_Y, AXLE_Y].flatMap((y, k) => {
+            if (!keep[k].length) return [];
+            const part = new THREE.BufferGeometry();
+            for (const [name, a] of Object.entries(g.attributes)) part.setAttribute(name, a);
+            part.setIndex(keep[k]); part.boundingSphere = g.boundingSphere;
+            geometries.push(part); finish(part);
+            return [{ geometry: part, y }];
+        });
+    };
     /** Add what build() made, after its shaders are ready so that nothing stutters when it appears. */
     const show = async (staged = false) => {
         let t = performance.now();
         openJunction(); slow('openJunction', t);
         const list = pending; pending = [];
+        // the split needs the CPU copy of the triangles, which is released when the warm-up uploads the template
+        for (const [mesh, group] of list)
+            if (/^traffic/.test(group)) mesh.userData.axles = axles(mesh.geometry);
         // ARS-111: compile() builds every new shader program at once (0.27 s for stage 1 on a phone); hand it ~80 meshes per task instead.
         // The programs then link in parallel (KHR_parallel_shader_compile) and are all waited for together.
         const ready: Promise<unknown>[] = [];
@@ -1075,18 +1101,20 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const lateReady = { trails: false, fleet: false };
     let fleet: { near: THREE.InstancedMesh[]; far: THREE.InstancedMesh[] } | null = null, trafficLive = false;
     const ZERO = new THREE.Matrix4().makeScale(0, 0, 0), tm = new THREE.Matrix4();
+    const wm = new THREE.Matrix4(), rx = new THREE.Matrix4(), back = new THREE.Matrix4();
     /** ARS-106: once the template sedan is built, one instanced mesh per part, a car per instance, each in its own paint. */
     const makeFleet = () => {
         if (fleet || !TRAFFIC || !groups.traffic.children.length || !groups.trafficFar.children.length) return;
         const n = TRAFFIC.cars.length, colour = new THREE.Color();
-        const instance = (key: string) => (groups[key].children as THREE.Mesh[]).map(m => {
-            const im = new THREE.InstancedMesh(m.geometry, m.material, n);
+        const instance = (key: string) => (groups[key].children as THREE.Mesh[]).flatMap(m => ((m.userData.axles as ReturnType<typeof axles> | undefined) ?? [{ geometry: m.geometry, y: 0 }]).map(({ geometry, y }) => {
+            const im = new THREE.InstancedMesh(geometry, m.material, n);
+            im.userData.axle = y;
             im.frustumCulled = false; im.castShadow = m.castShadow; im.receiveShadow = true; im.userData.vid = 'fleet'; im.userData.group = 'traffic';
             for (let k = 0; k < n; k++) im.setMatrixAt(k, ZERO);
             if (/^Sedan paint \| instanced/.test((m.material as THREE.Material).name))
                 TRAFFIC.cars.forEach((c, k) => im.setColorAt(k, colour.setRGB(TRAFFIC.paints[c[4]][0], TRAFFIC.paints[c[4]][1], TRAFFIC.paints[c[4]][2])));
             return im;
-        });
+        }));
         fleet = { near: instance('traffic'), far: instance('trafficFar') };
         const holder = new THREE.Group(); [...fleet.near, ...fleet.far].forEach(im => holder.add(im));   // ARS-112: compile first, as for the trails
         void Promise.all([renderer.compileAsync(holder, camera, scene), compileShadowDepth([...fleet.near, ...fleet.far])]).then(() => { lateReady.fleet = true; });
@@ -1108,8 +1136,14 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             const v = TRAFFIC.speed[dir > 0 ? 0 : 1], yy = ((((y - y0 + dir * v * time) % L) + L) % L) + y0;
             const clear = Math.hypot(x - carPos.x, yy + carPos.z) > 6, near = Math.hypot(x - cx, yy - cy, z - cz) < TRAFFIC.near;
             tm.makeRotationZ(dir > 0 ? Math.PI : 0).setPosition(x, yy, z);
-            for (const im of fleet!.near) im.setMatrixAt(k, clear && near ? tm : ZERO);
-            for (const im of fleet!.far) im.setMatrixAt(k, clear && !near ? tm : ZERO);
+            // wheels roll with the road covered: the sedan's front is its -Y, so forward rolling is a positive turn about X
+            const turn = (time * v / 0.315 + k) % (Math.PI * 2);
+            for (const [im, shown] of [...fleet!.near.map(m => [m, clear && near] as const), ...fleet!.far.map(m => [m, clear && !near] as const)]) {
+                const y = im.userData.axle as number;
+                if (!shown) im.setMatrixAt(k, ZERO);
+                else if (!y) im.setMatrixAt(k, tm);
+                else im.setMatrixAt(k, wm.makeTranslation(0, y, AXLE_Z).multiply(rx.makeRotationX(turn)).multiply(back.makeTranslation(0, -y, -AXLE_Z)).premultiply(tm));
+            }
             // the shadow box is 18 x 18 m around our car and reaches 30 m towards the sun and 30 m away from it (sun.shadow.camera):
             // a car centred further than 40 m from ours cannot touch it
             if (clear && Math.hypot(x - carPos.x, yy + carPos.z, z - carPos.y) < 40) trafficShadow.push(k * 2 + (near ? 1 : 0), yy);
