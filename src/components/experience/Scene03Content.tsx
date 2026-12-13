@@ -3,12 +3,16 @@ import { useEffect, useRef } from 'react';
 import { DICT, type Lang } from '@/content/scene01';
 import { SCENE3_EYEBROW, SCENE3_NUM, SCENE3_SHOTS, SCENE4_EYEBROW, SCENE4_NUM } from '@/content/scene03';
 import { scene03Progress, scene04Progress, storyProgress } from '@/lib/scene01/progress';
-import { SCENE5, SCENE5_EYEBROW, SCENE5_NUM, SCENE6, SCENE6_EYEBROW, SCENE6_NUM, SCENE7, SCENE7_EYEBROW, SCENE7_NUM, SCENE8, SCENE8_EYEBROW, SCENE8_NUM, SCENE9, SCENE9_EYEBROW, SCENE9_NUM, SCENE10, SCENE10_EYEBROW, SCENE10_NUM, SCENE11, SCENE11_EYEBROW, SCENE11_NUM } from '@/content/scene05';
+import { SCENE5, SCENE5_EYEBROW, SCENE5_NUM, SCENE6, SCENE6_EYEBROW, SCENE6_NUM, SCENE7, SCENE7_EYEBROW, SCENE7_NUM, SCENE8, SCENE8_EYEBROW, SCENE8_NUM, SCENE9, SCENE9_EYEBROW, SCENE9_NUM, SCENE10, SCENE10_EYEBROW, SCENE10_NUM, SCENE11, SCENE11_EYEBROW, SCENE11_NUM, SCENE12, SCENE12_EYEBROW, SCENE12_NUM } from '@/content/scene05';
 
-const paid = storyProgress('paid'), hardware = storyProgress('hardware'), ticketless = storyProgress('ticketless'), ev = storyProgress('ev'), valet = storyProgress('valet'), onstreet = storyProgress('onstreet'), wash = storyProgress('wash');
+const paid = storyProgress('paid'), hardware = storyProgress('hardware'), ticketless = storyProgress('ticketless'), ev = storyProgress('ev'), valet = storyProgress('valet'), onstreet = storyProgress('onstreet'), wash = storyProgress('wash'), digital = storyProgress('digital');
 import { Scene04, useCarMode } from './Scene04';
 import { RiseWords, riseController } from '@/lib/text/rise';
 
+/** '|' in a Scene 12 panel value is the Saudi riyal sign, drawn with the owner's IcoMoon riyal font (site.css .riyal); read aloud as the currency. */
+const riyal = (v: string, lang: Lang) => v.includes('|')
+  ? v.split(/(\|)/).map((x, i) => x === '|' ? <span key={i} className="riyal" role="img" aria-label={lang === 'ar' ? 'ريال سعودي' : 'Saudi riyals'}>|</span> : x)
+  : v;
 const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** Scene 03 + 04 text and car overlay. The shared desert canvas is mounted by Scene01Experience.
@@ -29,6 +33,8 @@ export function Scene03Content({ lang }: { lang: Lang }) {
     const s9 = el.querySelector<HTMLElement>('[data-shot9]'), steps9 = el.querySelector<HTMLElement>('[data-steps9]'), head9 = s9 ? riseController(s9, 'head') : null, sub9 = s9?.querySelector<HTMLElement>('[data-sub9]'), subC9 = sub9 ? riseController(sub9, 'sub') : null; let in9 = false;
     const s10 = el.querySelector<HTMLElement>('[data-shot10]'), list10 = el.querySelector<HTMLElement>('[data-list10]'), head10 = s10 ? riseController(s10, 'all') : null; let in10 = false;
     const s11 = el.querySelector<HTMLElement>('[data-shot11]'), head11 = s11 ? riseController(s11, 'head') : null, sub11 = s11?.querySelector<HTMLElement>('[data-sub11]'), subC11 = sub11 ? riseController(sub11, 'sub') : null; let in11 = false;
+    const s12 = el.querySelector<HTMLElement>('[data-shot12]'), head12 = s12 ? riseController(s12, 'head') : null, sub12 = s12?.querySelector<HTMLElement>('[data-sub12]'), subC12 = sub12 ? riseController(sub12, 'sub') : null; let in12 = false;
+    const panels12 = el.querySelector<HTMLElement>('[data-panels12]'), faces12 = Array.from(el.querySelectorAll<HTMLElement>('[data-face12]'));
     const step9 = Array.from(el.querySelectorAll<HTMLElement>('[data-step9]'));
     const step7 = Array.from(el.querySelectorAll<HTMLElement>('[data-step7]'));
     const scrim = el.querySelector<HTMLElement>('[data-scrim]'); const sun = el.querySelector<HTMLElement>('[data-sun]'); const ui = el.querySelector<HTMLElement>('[data-ui]');
@@ -49,7 +55,13 @@ export function Scene03Content({ lang }: { lang: Lang }) {
       const p8 = ev.ref.current, [a8, b8, c8, e8] = SCENE8.at, v8 = ss(a8, b8, p8) * (1 - ss(c8, e8, p8)) * (1 - ss(0, 0.04, valet.ref.current));
       const p9 = valet.ref.current, [a9, b9, c9, e9] = SCENE9.at, v9 = ss(a9, b9, p9) * (1 - ss(c9, e9, p9)) * (1 - ss(0, 0.04, onstreet.ref.current));
       const p10 = onstreet.ref.current, [a10, b10, c10, e10] = SCENE10.at, v10 = ss(a10, b10, p10) * (1 - ss(c10, e10, p10)) * (1 - ss(0, 0.04, wash.ref.current));
-      const p11 = wash.ref.current, [a11, b11, c11, e11] = SCENE11.at, v11 = ss(a11, b11, p11) * (1 - ss(c11, e11, p11));
+      const p11 = wash.ref.current, [a11, b11, c11, e11] = SCENE11.at, v11 = ss(a11, b11, p11) * (1 - ss(c11, e11, p11)) * (1 - ss(0, 0.04, digital.ref.current));
+      const p12 = digital.ref.current, [a12, b12, c12, e12] = SCENE12.at, v12 = ss(a12, b12, p12) * (1 - ss(c12, e12, p12));
+      if (s12) { s12.style.opacity = String(v12); s12.style.visibility = v12 > 0.01 ? 'visible' : 'hidden'; head12?.set(v12 > 0.01); s12.style.transform = `translate3d(0, ${((1 - ss(a12, b12, p12)) * 18).toFixed(1)}px, 0)`; textOpacity = Math.max(textOpacity, v12); }
+      if (sub12) { const so = ss(SCENE12.subAt[0], SCENE12.subAt[1], p12); sub12.style.opacity = String(so); subC12?.set(so > 0.01 && v12 > 0.01); sub12.style.transform = `translate3d(0, ${((1 - so) * 12).toFixed(1)}px, 0)`; }
+      if (panels12) { const po = ss(SCENE12.panelsAt[0], SCENE12.panelsAt[1], p12) * (1 - ss(c12, e12, p12)), sw = ss(SCENE12.swapAt[0], SCENE12.swapAt[1], p12);
+        panels12.style.opacity = String(po); panels12.style.visibility = po > 0.01 ? 'visible' : 'hidden'; panels12.style.transform = `translate3d(0, ${((1 - po) * 12).toFixed(1)}px, 0)`;
+        faces12.forEach(f => { const second = f.dataset.face12 === '1', o = second ? sw : 1 - sw; f.style.opacity = String(o); f.style.transform = `translate3d(0, ${((second ? 1 - sw : -sw) * 8).toFixed(1)}px, 0)`; }); }
       if (s11) { s11.style.opacity = String(v11); s11.style.visibility = v11 > 0.01 ? 'visible' : 'hidden'; head11?.set(v11 > 0.01); s11.style.transform = `translate3d(0, ${((1 - ss(a11, b11, p11)) * 18).toFixed(1)}px, 0)`; textOpacity = Math.max(textOpacity, v11); }
       if (sub11) { const so = ss(SCENE11.subAt[0], SCENE11.subAt[1], p11); sub11.style.opacity = String(so); subC11?.set(so > 0.01 && v11 > 0.01); sub11.style.transform = `translate3d(0, ${((1 - so) * 12).toFixed(1)}px, 0)`; }
       if (s10) { s10.style.opacity = String(v10); s10.style.visibility = v10 > 0.01 ? 'visible' : 'hidden'; head10?.set(v10 > 0.01); s10.style.transform = `translate3d(0, ${((1 - ss(a10, b10, p10)) * 18).toFixed(1)}px, 0)`; textOpacity = Math.max(textOpacity, v10); }
@@ -72,13 +84,14 @@ export function Scene03Content({ lang }: { lang: Lang }) {
       if (num && (p9 > 0) !== in9) { in9 = p9 > 0; inCar = null; }
       if (num && (p10 > 0) !== in10) { in10 = p10 > 0; inCar = null; }
       if (num && (p11 > 0) !== in11) { in11 = p11 > 0; inCar = null; }
-      const car = p4 > 0; if (car !== inCar) { inCar = car; brows.forEach(b => { b.textContent = (car ? SCENE4_EYEBROW : SCENE3_EYEBROW)[lang]; }); if (num) num.textContent = (in11 ? SCENE11_NUM : in10 ? SCENE10_NUM : in9 ? SCENE9_NUM : in8 ? SCENE8_NUM : in7 ? SCENE7_NUM : in6 ? SCENE6_NUM : in5 ? SCENE5_NUM : car ? SCENE4_NUM : SCENE3_NUM)[lang]; }   // the car drive is scene 04
+      if (num && (p12 > 0) !== in12) { in12 = p12 > 0; inCar = null; }
+      const car = p4 > 0; if (car !== inCar) { inCar = car; brows.forEach(b => { b.textContent = (car ? SCENE4_EYEBROW : SCENE3_EYEBROW)[lang]; }); if (num) num.textContent = (in12 ? SCENE12_NUM : in11 ? SCENE11_NUM : in10 ? SCENE10_NUM : in9 ? SCENE9_NUM : in8 ? SCENE8_NUM : in7 ? SCENE7_NUM : in6 ? SCENE6_NUM : in5 ? SCENE5_NUM : car ? SCENE4_NUM : SCENE3_NUM)[lang]; }   // the car drive is scene 04
       el.dataset.car = p4 > 0 ? 'true' : 'false'; if (scrim) scrim.style.opacity = String(textOpacity * (0.64 - .30*ss(0,.08,p4)));
       if (sun) sun.style.opacity = String(ss(0, 0.1, p4) * (1 - ss(0.58, 0.68, p4)));   // warm midday sun over the daylight part of the drive, gone inside the garage
       let cur = 0; SCENE3_SHOTS.forEach((sh, i) => { const p = sh.scene === 3 ? p3 : p4; if (p >= sh.at[0] && (sh.scene === 3 || p4 > 0)) cur = i; }); ticks.forEach((t, i) => { t.dataset.active = String(i === cur); });
       if (ui) ui.style.opacity = String(ss(0.0, 0.08, p3));
     };
-    apply(); const o1 = scene03Progress.subscribe(apply), o2 = scene04Progress.subscribe(apply), o5 = paid.subscribe(apply), o6 = hardware.subscribe(apply), o7 = ticketless.subscribe(apply), o8 = ev.subscribe(apply), o9 = valet.subscribe(apply), o10 = onstreet.subscribe(apply), o11 = wash.subscribe(apply); return () => { o1(); o2(); o5(); o6(); o7(); o8(); o9(); o10(); o11(); head10?.kill(); head11?.kill(); subC11?.kill(); head5?.kill(); head6?.kill(); head7?.kill(); head8?.kill(); head9?.kill(); subC9?.kill(); heads.forEach(h => h.kill()); subs.forEach(h => h?.kill()); };
+    apply(); const o1 = scene03Progress.subscribe(apply), o2 = scene04Progress.subscribe(apply), o5 = paid.subscribe(apply), o6 = hardware.subscribe(apply), o7 = ticketless.subscribe(apply), o8 = ev.subscribe(apply), o9 = valet.subscribe(apply), o10 = onstreet.subscribe(apply), o11 = wash.subscribe(apply), o12 = digital.subscribe(apply); return () => { o1(); o2(); o5(); o6(); o7(); o8(); o9(); o10(); o11(); o12(); head10?.kill(); head11?.kill(); subC11?.kill(); head12?.kill(); subC12?.kill(); head5?.kill(); head6?.kill(); head7?.kill(); head8?.kill(); head9?.kill(); subC9?.kill(); heads.forEach(h => h.kill()); subs.forEach(h => h?.kill()); };
   }, [lang]);
   return (
     <div ref={root} className="s03-root" data-car-mode={carMode} dir={d.dir} lang={lang} style={{ visibility: 'hidden' }}>
@@ -130,6 +143,21 @@ export function Scene03Content({ lang }: { lang: Lang }) {
         <h2 className="t-h1"><RiseWords text={SCENE11[lang].head} /></h2>
         <p className="t-body s01-body" data-sub11="" style={{ opacity: 0 }}><RiseWords text={SCENE11[lang].sub} part="sub" /></p>
       </section>
+      <section data-shot12="" className="s03-block s05-block" style={{ opacity: 0, visibility: 'hidden' }}>
+        <p className="t-caption s01-eyebrow">{SCENE12_EYEBROW[lang]}</p>
+        <h2 className="t-h1"><RiseWords text={SCENE12[lang].head} /></h2>
+        <p className="t-body s01-body" data-sub12="" style={{ opacity: 0 }}><RiseWords text={SCENE12[lang].sub} part="sub" /></p>
+      </section>
+      <div data-panels12="" className="s12-panels" aria-hidden="true" style={{ opacity: 0, visibility: 'hidden' }}>
+        {[0, 1, 2, 3].map(i => (
+          <div key={i} className="s12-panel">
+            {[0, 1].map(page => { const [k, v, sub] = SCENE12[lang].panels[page * 4 + i]; return (
+              <div key={page} data-face12={page} className="s12-face" style={{ opacity: page ? 0 : 1 }}>
+                <span className="t-caption s12-k">{k}</span><span className="s12-v">{riyal(v, lang)}</span><span className="s12-s">{sub}</span>
+              </div>); })}
+          </div>
+        ))}
+      </div>
       <nav data-ui className="s03-ui" aria-hidden="true"><span className="s01-progress-num" data-num="">{SCENE3_NUM[lang]}</span><div className="s03-ticks">{SCENE3_SHOTS.map(s => <i key={s.id} data-tick={s.id} data-active="false" />)}</div></nav>
     </div>
   );

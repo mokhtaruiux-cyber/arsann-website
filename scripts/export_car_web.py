@@ -658,6 +658,13 @@ steam = [{"name": o.name, "kind": "vent" if o.name.startswith("steam vent") else
           "d": [round(v, 4) for v in (o.matrix_world.to_3x3() @ Vector((0, 0, -1))).normalized()], "reach": round(float(o.get("reach", 1.0)), 3)}
          for o in S.objects if o.type == "EMPTY" and o.name.startswith(("steam jet |", "steam vent |")) and (not ONLY or in_only(o))]
 print("WEB steam emitters", len(steam))
+# Scene 12 data layer (ARS-143): empties "data path | …" carry our car's route as a polyline ("pts": x, y, z, …; "f0"/"f1": the film frames it was
+# driven) and "data ring | …" a service site ("r": radius); the page draws them as blue lines and pulsing rings over the night city
+paths = [{"name": o.name.split("|", 1)[1].strip(), "pts": [round(float(v), 2) for v in o["pts"]], "f": [int(o.get("f0", 0)), int(o.get("f1", 0))]}
+         for o in S.objects if o.type == "EMPTY" and o.name.startswith("data path |") and (not ONLY or in_only(o))]
+rings = [{"name": o.name.split("|", 1)[1].strip(), "p": [round(v, 3) for v in o.matrix_world.translation], "r": round(float(o.get("r", 5.0)), 2)}
+         for o in S.objects if o.type == "EMPTY" and o.name.startswith("data ring |") and (not ONLY or in_only(o))]
+print("WEB data paths", len(paths), "points", sum(len(p["pts"]) // 3 for p in paths), "rings", len(rings))
 # label anchors: empties named "label | <text>" (in ARS_ONLY when set); the page draws its labels at these points
 labels = [{"name": o.name.split("|", 1)[1].strip(), "p": [round(v, 3) for v in o.matrix_world.translation]}
           for o in S.objects if o.type == "EMPTY" and o.name.startswith("label |") and (not ONLY or in_only(o))]
@@ -681,6 +688,7 @@ for d in materials:
     if d["name"] == FLOOR:
         d["c"], d["r"] = [0.042, 0.042, 0.045], 0.42
 doc = json.dumps({**({"traffic": traffic} if traffic else {}), "materials": materials, "geoms": geoms, "instances": inst, "horizon": horizon, "palms": palms, "frames": frames, "vis": vis, "labels": labels, **({"steam": steam} if steam else {}),
+                  **({"paths": paths} if paths else {}), **({"rings": rings} if rings else {}),
                   "sun": {"dir": sun_dir, "color": sun_col}, "fps": S.render.fps}, separators=(",", ":")).encode()
 json_gz = write("car.json.gz", gzip.compress(doc, 9))
 tex = {f: os.path.getsize(os.path.join(TEX, f)) for f in os.listdir(TEX)}

@@ -82,3 +82,36 @@ export const SCENE11 = {
 };
 export const SCENE11_EYEBROW: Record<Lang, string> = { en: '11 — STEAM WASH', ar: '١١ — الغسيل بالبخار' };
 export const SCENE11_NUM: Record<Lang, string> = { en: '11', ar: '١١' };
+
+/** Scene 12 One operating system (plan §1 s10, batch C; owner 2026-12-13: night city + blue data layer). Night falls as the camera rises out of the
+ *  wash (film 2790–2920 of 2750–3109 ≈ 0.11–0.47), our car's route draws itself in blue (≈ 0.42–0.69), rings pulse over the five service sites
+ *  (≈ 0.54–0.74). Four data panels (page UI) then show the plan's eight sets as two pages of four. Panel figures are the reference's demo
+ *  values, not live data; PM/ARSANN own the final copy. Driven by storyProgress('digital'). Arabic drafted for review. */
+export const SCENE12 = {
+  at: [0.12, 0.22, 1.2, 1.3] as [number, number, number, number],
+  subAt: [0.45, 0.52] as [number, number],
+  panelsAt: [0.6, 0.68] as [number, number],
+  swapAt: [0.8, 0.85] as [number, number],   // first page of four → second page
+  en: {
+    head: 'One operating system. Every movement.', sub: 'The physical city, as the Arsann Parking OS sees it.',
+    panels: [
+      ['Live occupancy · Site 042', '1,284 / 1,520', 'B1 412 · B2 498 · B3 374'], ['ANPR · Entry 02', '3.1 s', 'average entry · RUH 4821 read'],
+      ['Valet operations · Hotel', '38', 'vehicles in custody'], ['EV charging · Level 1', '6 / 8', 'chargers in use'],
+      ['Revenue · Site 042', '| 18,420', 'today'], ['Device health · All sites', '212 / 214', 'devices online'],
+      ['Parking duration · Street', '1 h 42 m', 'average stay'], ['Steam wash · Active bay', '27', 'washes today'],
+    ] as [string, string, string][],
+  },
+  ar: {
+    head: 'نظام تشغيل واحد. كل حركة.', sub: 'المدينة كما يراها نظام أرسان لإدارة المواقف.',
+    panels: [
+      ['الإشغال المباشر · الموقع ٠٤٢', '١٬٢٨٤ / ١٬٥٢٠', 'B1 ٤١٢ · B2 ٤٩٨ · B3 ٣٧٤'], ['قراءة اللوحات · المدخل ٠٢', '٣٫١ ث', 'متوسط الدخول · قراءة RUH 4821'],
+      ['صفّ السيارات · الفندق', '٣٨', 'مركبة في العهدة'], ['شحن المركبات · الطابق ١', '٦ / ٨', 'شواحن قيد الاستخدام'],
+      ['الإيرادات · الموقع ٠٤٢', '١٨٬٤٢٠ |', 'اليوم'], ['سلامة الأجهزة · جميع المواقع', '٢١٢ / ٢١٤', 'جهاز متصل'],
+      ['مدة الوقوف · الشارع', '١ س ٤٢ د', 'متوسط المدة'], ['الغسيل بالبخار · الموقف النشط', '٢٧', 'غسلة اليوم'],
+    ] as [string, string, string][],
+  },
+};
+// '|' in a panel value is the Saudi riyal sign: the page draws it with the owner's IcoMoon riyal font (public/fonts/ArsannRiyal-icomoon.ttf),
+// to the left of the amount in both languages.
+export const SCENE12_EYEBROW: Record<Lang, string> = { en: '12 — OPERATING SYSTEM', ar: '١٢ — نظام التشغيل' };
+export const SCENE12_NUM: Record<Lang, string> = { en: '12', ar: '١٢' };

@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { createFxaa } from '@/lib/engine/fxaa';
 import { carFiles, LATER_SCENES } from './carFiles';
 import { createSteam } from './steam';
+import { createDataLayer, type DataPath, type DataRing } from './dataLayer';
 import { decodeStageAsync, bakeStageAsync, dropStage, kept as keptByWorker, type Decoded } from './unpack';
 import { STORY } from '@/lib/story/scenes';
 import { createTrails, type TrailPath } from './lightTrails';
@@ -41,6 +42,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const laterStages: [number, ArrayBuffer][] = [];
     data.points = [] as { name: string; p: number[]; from: number; near: number }[];
     const steamPts: { name: string; kind: 'jet' | 'vent'; p: number[]; d: number[]; reach: number }[] = [...(data.steam ?? [])];   // ARS-109
+    const dataPaths: DataPath[] = [], dataRings: DataRing[] = [];   // ARS-143: Scene 12's data layer (route lines, service rings)
     const segments: { id: string; from: number; to: number }[] = [];   // film frames of each later scene
     // ARS-125 (?p4=-lookahead: one file after another, as before): every live later scene's files are asked for at once (shared with the
     // look-ahead's downloads, or read from the store); they are still unpacked and merged one scene after another, in the same order
@@ -61,8 +63,9 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         data.frames.push(...d.frames);
         await breathe();
         segments.push({ id: L.id, from, to: data.frames.length - 1 });
-        data.points.push(...(d.labels ?? []).map((l: any) => ({ ...l, from, near: L.near ?? 16 })));
+        data.points.push(...(d.labels ?? []).map((l: any) => ({ ...l, from: from + (L.labelAt ?? 0), near: L.near ?? 16 })));
         steamPts.push(...(d.steam ?? []));
+        dataPaths.push(...(d.paths ?? [])); dataRings.push(...(d.rings ?? []));
         for (const st of [1, 2, 3]) laterStages.push([st + base, await unzip(`s${st}.bin.gz`)]);
     }
     const q = quality().car;   // ARS-121: pixel ratio, MSAA and shadow size come from the quality preset (?quality=legacy: as before)
@@ -934,7 +937,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         const s = near[1].boundingSphere!;
         palmCells.push({ near, farOnes, centre: s.center.clone().applyMatrix4(Z_UP), radius: s.radius });
     }
-    scene.add(new THREE.HemisphereLight(0xb9c4ee, 0x8a6246, 0.35));
+    const hemi = new THREE.HemisphereLight(0xb9c4ee, 0x8a6246, 0.35);
+    scene.add(hemi);
     const sun = new THREE.DirectionalLight(new THREE.Color().setRGB(1.0, 0.55, 0.24), 7.5);
     const sunDir = new THREE.Vector3(...(data.sun.dir as [number, number, number])).applyMatrix4(Z_UP).normalize();
     sun.castShadow = true;
@@ -1085,6 +1089,53 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     // steam of the wash scene (ARS-109): drawn from the exported nozzle points, on/off from their vis tracks
     const steam = steamPts.length ? createSteam(steamPts.map(e => ({ ...e, vis: data.vis[e.name] ?? [] }))) : null;
     if (steam) { steam.group.userData.perf = 'steam'; world.add(steam.group); }
+    // ---- Scene 12 (ARS-143, owner 2026-12-13: night city + blue data layer): night falls while the camera rises out of the wash, then our
+    // car's route draws itself in blue along the streets it drove and a ring pulses over each service site. Only shader values change (light
+    // intensities and colours, exposure, fog, sky-reflection strength), so nothing recompiles. Night 0 leaves everything exactly as before.
+    const digital = segments.find(s => s.id === 'digital');
+    const dataLayer = digital && (dataPaths.length || dataRings.length) ? createDataLayer(dataPaths, dataRings) : null;
+    if (dataLayer) { dataLayer.group.userData.perf = 'datalayer'; world.add(dataLayer.group); }
+    const sstep = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };
+    /** film frames into Scene 12 (360 frames): night 40-170, route 150-250, rings 195-265 */
+    const nightAt = (frame: number) => digital ? sstep((frame - digital.from - 40) / 130) : 0;
+    const fogDay = scene.fog as THREE.Fog;
+    const DAY = { exposure: renderer.toneMappingExposure, env: scene.environmentIntensity, hemi: hemi.intensity, hemiSky: hemi.color.clone(), hemiGround: hemi.groundColor.clone(),
+        sun: sun.intensity, sunColor: sun.color.clone(), fog: fogDay.color.clone(), fogNear: fogDay.near, fogFar: fogDay.far };
+    const NIGHT = { exposure: 1.2, env: 0.1, hemi: 0.2, hemiSky: new THREE.Color(0.2, 0.28, 0.55), hemiGround: new THREE.Color(0.035, 0.035, 0.05),
+        sun: 0.45, sunColor: new THREE.Color(0.55, 0.66, 1.0), fog: new THREE.Color(0.02, 0.03, 0.07), fogNear: 300, fogFar: 5200, envScale: 0.12 };
+    // the night sky: a dome round the camera, navy at the zenith to a faint blue haze at the horizon, over the day sky (which it hides at full night)
+    const domeGeo = new THREE.SphereGeometry(12000, 32, 16);
+    { const pos = domeGeo.getAttribute('position'), col = new Float32Array(pos.count * 3), zen = new THREE.Color(0.002, 0.004, 0.016), hor = new THREE.Color(0.03, 0.045, 0.1), c = new THREE.Color();
+      for (let i = 0; i < pos.count; i++) { const up = Math.max(0, pos.getY(i) / 12000); c.copy(hor).lerp(zen, Math.pow(up, 0.45)); col.set([c.r, c.g, c.b], i * 3); }
+      domeGeo.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
+    const domeMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, transparent: true, opacity: 0, depthWrite: false, fog: false });
+    const dome = new THREE.Mesh(domeGeo, domeMat); dome.visible = false; dome.renderOrder = -1; dome.frustumCulled = false; scene.add(dome);
+    geometries.push(domeGeo); materials.push(domeMat);
+    const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+    let nightNow = 0;
+    const setNight = (k: number) => {
+        if (k === nightNow) return;
+        nightNow = k;
+        renderer.toneMappingExposure = lerp(DAY.exposure, NIGHT.exposure, k);
+        scene.environmentIntensity = lerp(DAY.env, NIGHT.env, k);
+        hemi.intensity = lerp(DAY.hemi, NIGHT.hemi, k); hemi.color.copy(DAY.hemiSky).lerp(NIGHT.hemiSky, k); hemi.groundColor.copy(DAY.hemiGround).lerp(NIGHT.hemiGround, k);
+        sun.intensity = lerp(DAY.sun, NIGHT.sun, k); sun.color.copy(DAY.sunColor).lerp(NIGHT.sunColor, k);
+        fogDay.color.copy(DAY.fog).lerp(NIGHT.fog, k); fogDay.near = lerp(DAY.fogNear, NIGHT.fogNear, k); fogDay.far = lerp(DAY.fogFar, NIGHT.fogFar, k);
+        // materials that carry the sky as their own reflection map do not follow scene.environmentIntensity
+        for (const m of materials as any[]) {
+            if (!m.envMap || (m.envMap !== env.texture && m.envMap !== skyTex)) continue;
+            m.userData.dayEnv ??= m.envMapIntensity;
+            m.envMapIntensity = m.userData.dayEnv * lerp(1, NIGHT.envScale, k);
+        }
+        dome.visible = k > 0; domeMat.opacity = k;
+    };
+    let dataLive = false;
+    if (dataLayer) {   // compile the layer and the sky dome now, not in the first frame they show (as for the light trails, ARS-112)
+        dataLayer.group.visible = true; dome.visible = true;
+        void renderer.compileAsync(dataLayer.group, camera, scene).catch(() => {});
+        void renderer.compileAsync(dome, camera, scene).catch(() => {});
+        dataLayer.group.visible = false; dome.visible = false;
+    }
     const makeTrails = () => {
         const park = markers.get('CAR PARK');
         if (trails || !park || arcs.size < 4 || markers.size < 5) return;
@@ -1164,6 +1215,12 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             trailsLive = trails ? trails.update(frame, time, buffer.x, buffer.y, renderer.getPixelRatio()) : false;
             steamLive = steam ? steam.update(frame, time, buffer.y, camera.fov) : false;
         }
+        if (digital) {
+            setNight(nightAt(frame));
+            if (dome.visible) dome.position.copy(camera.position);
+            const f = frame - digital.from;
+            if (dataLayer && !frozen) dataLive = dataLayer.update(sstep((f - 150) / 100), sstep((f - 195) / 70), sstep((f - 140) / 25), time, buffer.x, buffer.y, renderer.getPixelRatio());
+        }
         if (trails) trails.group.visible = lateReady.trails;
         if (fleet && !lateReady.fleet) for (const im of [...fleet.near, ...fleet.far]) im.visible = false;
         culled = cull ? cull.hide(frame) : 0;   // ARS-120 item 5 (proof of concept, ?p1=+pvs): pieces that cannot be seen from this film frame
@@ -1172,7 +1229,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         cull?.restore();
     };
     /** true while light trails or the boulevard traffic are on screen: they move on their own, so the page keeps drawing */
-    const animating = () => trailsLive || trafficLive || steamLive;
+    const animating = () => trailsLive || trafficLive || steamLive || dataLive;
     const tBuilt = performance.now();
     resize(canvas.clientWidth || 1280, canvas.clientHeight || 720);
     apply(0);
@@ -1217,10 +1274,12 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
                     const t = performance.now();
                     if (f === 5) rt.texture.mipmapsAutoUpdate = auto;   // the last face makes the mipmaps, as CubeCamera.update() does
                     apply(frame); cam.position.copy(carPos).add(new THREE.Vector3(0, 1.05, 0));
+                    const nightWas = nightNow, layerWas = dataLayer?.group.visible ?? false;   // ARS-143: the mirrors always capture the day
+                    setNight(0); if (dataLayer) dataLayer.group.visible = false;
                     groups.car.visible = false; neon.visible = false; scene.add(cam); scene.updateMatrixWorld();
                     const before = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), level = renderer.getActiveMipmapLevel();
                     renderer.setRenderTarget(rt, f); renderer.render(scene, faces[f]); renderer.setRenderTarget(before, face, level);
-                    scene.remove(cam); groups.car.visible = true; apply(lastFrame);
+                    scene.remove(cam); groups.car.visible = true; setNight(nightWas); if (dataLayer) dataLayer.group.visible = layerWas; apply(lastFrame);
                     slow(`mirror face ${f}`, t);
                     await breathe(); signal.throwIfAborted();
                 }
@@ -1230,7 +1289,9 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             const road = make();
             await compileStandIns(scene, new THREE.PerspectiveCamera(90, 1, 0.05, 900), road, 'compile cube');
             mirrorRoad = await capture(40, road);
-            mirrorGarage = await capture(last);
+            // ARS-143: captured at the drive's last frame as before Scene 12 existed (the night scene is appended after it), so the mirrors of
+            // Scenes 04-11 keep exactly the picture they had; capturing Scene 12's last frame changed 46 pixels of a parked car's mirror in 07
+            mirrorGarage = await capture(digital ? digital.from - 1 : last);
             // mirror glass samples the captured place directly (sharp, unlit), slightly darker than a perfect mirror
             const glass = new Map<THREE.Material, THREE.MeshBasicMaterial>();
             scene.traverse(o => {
@@ -1338,7 +1399,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         geometries.forEach(g => g.dispose());
         materials.forEach(m => m.dispose());
         textures.forEach(t => t.dispose());
-        skyTex.dispose(); groundMap.dispose(); trails?.dispose(); steam?.dispose(); mirrorRoad?.dispose(); mirrorGarage?.dispose();
+        skyTex.dispose(); groundMap.dispose(); trails?.dispose(); steam?.dispose(); dataLayer?.dispose(); mirrorRoad?.dispose(); mirrorGarage?.dispose();
         env.dispose();
         depthMats.forEach(m => m.dispose());   // kept until now: disposing them would release the shadow programs they compiled
         sun.shadow.map?.dispose();

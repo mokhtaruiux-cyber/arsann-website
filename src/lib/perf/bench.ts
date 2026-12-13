@@ -34,6 +34,8 @@ export const CHECKPOINTS: Checkpoint[] = [
   { id: 'valet-podium', scene: 'valet', prog: 0.9, label: 'Valet: hotel podium, digital ticket', renderer: 'car' },
   { id: 'onstreet', scene: 'onstreet', prog: 0.6, label: 'On-street: bays and guidance', renderer: 'car' },
   { id: 'wash', scene: 'wash', prog: 0.5, label: 'Steam wash', renderer: 'car' },
+  { id: 'digital-dusk', scene: 'digital', prog: 0.3, label: 'Operating system: rising into the night', renderer: 'car' },
+  { id: 'digital', scene: 'digital', prog: 0.9, label: 'Operating system: night city, data layer, panels', renderer: 'car' },
 ];
 export const QUICK = ['earth-cities', 'handoff-earth-desert', 'landing-madinah', 'horse-close', 'handoff-desert-car', 'car-drive', 'car-overview', 'car-garage', 'paid', 'ev'];
 const WARPS: Record<string, Warp> = { earth: EARTH_WARP, landing: DIVE_WARP, car: CAR_WARP };

@@ -26,6 +26,7 @@ const FRAMES: RefFrame[] = [
   { id: 'valet-podium', label: 'S9 Valet — hotel podium, digital ticket', scene: 'valet', at: 0.9 },
   { id: 'onstreet-bays', label: 'S10 On-street — bays and guidance', scene: 'onstreet', at: 0.6 },
   { id: 'wash-steam', label: 'S11 Steam wash', scene: 'wash', at: 0.5 },
+  { id: 'digital-night', label: 'S12 Operating system — night city, data layer, panels', scene: 'digital', at: 0.9 },
 ];
 
 /** ARS-124: the live scenes when the approved references were taken (RC1, production fdb71aa: scenes 01–08). Story spans are proportional

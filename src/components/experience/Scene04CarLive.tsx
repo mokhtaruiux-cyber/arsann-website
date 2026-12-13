@@ -42,7 +42,16 @@ const CAR_LABELS: Record<string, { en: string; ar: string }> = {
   'Steam bay': { en: 'Steam wash', ar: 'الغسيل بالبخار' },
   'Steam unit': { en: 'Steam unit', ar: 'وحدة البخار' },
   'Wash status': { en: 'Wash status', ar: 'حالة الغسيل' },
+  // Scene 12 One operating system: the service sites under the data layer's rings (ARS-143; Arabic drafted, awaits owner/PM review)
+  'Paid parking': { en: 'Paid parking', ar: 'المواقف المدفوعة' },
+  'EV charging': { en: 'EV charging', ar: 'شحن المركبات' },
+  'Valet': { en: 'Valet', ar: 'صفّ السيارات' },
+  'On-street': { en: 'On-street', ar: 'المواقف على الشارع' },
+  'Steam wash': { en: 'Steam wash', ar: 'الغسيل بالبخار' },
 };
+/** Scene 12 site labels sit close together under the panels: each has a preferred side and takes the other one when its side is taken.
+ *  Labels not listed keep the earlier rule (right, or left at the screen edge), so Scenes 04-11 place their labels exactly as before. */
+const SIDE: Record<string, 'L' | 'R'> = { 'Paid parking': 'R', 'EV charging': 'R', 'Valet': 'R', 'On-street': 'L', 'Steam wash': 'R' };
 const paid = storyProgress('paid');
 const laterProgress = (id: string) => storyProgress(id).ref.current;
 type R = { l: number; t: number; r: number; b: number };
@@ -90,14 +99,19 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
     const placeLabels = () => {
       if (!car) return;
       const W = el.clientWidth, H = el.clientHeight;
-      if ((tick++ & 3) === 0) { excl = []; document.querySelectorAll('.s01-header, .s03-ui, .s03-block[style*="visible"] > *').forEach(n => { const b = n.getBoundingClientRect(); if (b.width) excl.push({ l: b.left - 8, t: b.top - 8, r: b.right + 8, b: b.bottom + 8 }); }); }
+      if ((tick++ & 3) === 0) { excl = []; document.querySelectorAll('.s01-header, .s03-ui, .s03-block[style*="visible"] > *, .s12-panels[style*="visible"] > *').forEach(n => { const b = n.getBoundingClientRect(); if (b.width) excl.push({ l: b.left - 8, t: b.top - 8, r: b.right + 8, b: b.bottom + 8 }); }); }
       const placed: R[] = [];
       for (const p of car.labels(W, H)) {
         const e = tags.get(p.name); if (!e) continue;
         const span = e.querySelector('span') as HTMLElement; const w = span.offsetWidth + 22, h = span.offsetHeight;
-        const left = p.x + w > W - 12; e.dataset.side = left ? 'L' : 'R';
-        const r: R = left ? { l: p.x - w, r: p.x + 4, t: p.y - h / 2, b: p.y + h / 2 } : { l: p.x - 4, r: p.x + w, t: p.y - h / 2, b: p.y + h / 2 };
-        const ok = p.on > 0 && p.x > 8 && p.x < W - 8 && p.y > 8 && p.y < H - 8 && !placed.some(q => hit(q, r)) && !excl.some(q => hit(q, r));
+        const box = (L: boolean): R => L ? { l: p.x - w, r: p.x + 4, t: p.y - h / 2, b: p.y + h / 2 } : { l: p.x - 4, r: p.x + w, t: p.y - h / 2, b: p.y + h / 2 };
+        const free = (q: R) => !placed.some(o => hit(o, q)) && !excl.some(o => hit(o, q));
+        const fits = (L: boolean) => L ? p.x - w >= 12 : p.x + w <= W - 12, pref = SIDE[p.name];
+        let left = pref ? (pref === 'L' ? fits(true) : !fits(false)) : p.x + w > W - 12, r = box(left);
+        const seen = p.on > 0 && p.x > 8 && p.x < W - 8 && p.y > 8 && p.y < H - 8;
+        let ok = seen && free(r);
+        if (!ok && seen && pref && fits(!left) && free(box(!left))) { left = !left; r = box(left); ok = true; }
+        e.dataset.side = left ? 'L' : 'R';
         if (ok) { placed.push(r); e.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0)`; }
         e.style.opacity = ok ? String(p.on) : '0';
       }
@@ -152,7 +166,7 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
     const early = () => { background(); if (scene02Progress.ref.current > 0.6 || scene03Progress.ref.current > 0) void load(); };
     const onP4 = (p: number) => { q = p; dirty = true; if (p > 0) { void load(); void standIn(); } show(); };
     const offReady = readiness.subscribe(early);
-    const offLater = ['paid', 'hardware', 'ticketless', 'ev', 'valet', 'onstreet', 'wash'].map(id => storyProgress(id).subscribe(() => { dirty = true; })); const offPaid = () => offLater.forEach(o => o());
+    const offLater = ['paid', 'hardware', 'ticketless', 'ev', 'valet', 'onstreet', 'wash', 'digital'].map(id => storyProgress(id).subscribe(() => { dirty = true; })); const offPaid = () => offLater.forEach(o => o());
     const off1 = scene04Progress.subscribe(onP4), off2 = scene02Progress.subscribe(early), off3 = scene03Progress.subscribe(early); onP4(q); early();
     return () => { abort.abort(); handoff.carFading = false; delete root.dataset.carCover; offReady(); readiness.unmark('car'); offRegistry(); offFrame(); offPaid(); off1(); off2(); off3(); ro.disconnect(); canvas.removeEventListener('webglcontextlost', lost); (car ?? built)?.dispose(); canvas.remove(); still.remove(); stills.forEach(u => URL.revokeObjectURL(u)); };
   }, [onError]);

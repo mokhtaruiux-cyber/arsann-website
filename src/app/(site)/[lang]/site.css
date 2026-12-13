@@ -5,6 +5,7 @@
 @font-face{ font-family:"Zarid Sans AL"; src:url(../../../../public/fonts/ZaridSansAL-Regular.ttf) format("truetype"); font-weight:400; font-style:normal; font-display:swap; unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F,U+066A-066D; }
 @font-face{ font-family:"Zarid Sans AL"; src:url(../../../../public/fonts/ZaridSansAL-Medium.ttf) format("truetype"); font-weight:500; font-style:normal; font-display:swap; unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F,U+066A-066D; }
 @font-face{ font-family:"Zarid Sans AL"; src:url(../../../../public/fonts/ZaridSansAL-SemiBold.ttf) format("truetype"); font-weight:600; font-style:normal; font-display:swap; unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F,U+066A-066D; }
+@font-face{ font-family:"Arsann Riyal"; src:url(../../../../public/fonts/ArsannRiyal-icomoon.ttf) format("truetype"); font-weight:400 700; font-style:normal; font-display:block; unicode-range:U+007C; }   /* the Saudi riyal sign on "|" (owner's IcoMoon font) */
 /* ARSANN Scene 01 — layout. Brand tokens come from globals.css (Brand Guidelines V1.0).
    TEMPORARY TYPOGRAPHY: General Sans and 29LT Zarid Slab are not bundled (files/licence pending) — system stacks stand in and are flagged on screen. */
 :root{
@@ -251,6 +252,22 @@ html.lenis, html.lenis body{ height:auto; }
 [dir="rtl"] .s07-steps li::before, [dir="rtl"] .s07-steps li::after{ left:auto; right:0; }
 .s07-steps li[data-on="true"]{ opacity:1; }
 .s07-k{ letter-spacing:.08em; text-transform:uppercase; }
+/* Scene 12 data panels (ARS-143): the night city's four readouts, two pages of four. No backdrop blur (a blur over the 3D canvas is a GPU cost on phones). */
+.s12-panels{ position:absolute; top:calc(max(clamp(24px, 2.7vw, 52px), env(safe-area-inset-top)) + clamp(64px, 5vw, 96px)); inset-inline-end:var(--m); display:grid; grid-template-columns:repeat(2, clamp(190px, 14vw, 250px)); gap:12px; will-change:transform,opacity; }
+.s12-panel{ position:relative; display:grid; min-height:clamp(104px, 7.4vw, 132px); border:1px solid rgba(110, 160, 255, .34); border-radius:10px; background:linear-gradient(180deg, rgba(10, 22, 52, .72), rgba(4, 9, 24, .66)); box-shadow:0 0 24px rgba(40, 110, 255, .12) inset; overflow:hidden; }
+.s12-panel::before{ content:''; position:absolute; inset:0 0 auto 0; height:2px; background:linear-gradient(90deg, rgba(60, 130, 255, 0), rgba(90, 160, 255, .9), rgba(60, 130, 255, 0)); }
+.s12-face{ grid-area:1 / 1; display:flex; flex-direction:column; justify-content:space-between; gap:8px; padding:clamp(18px, 1.35vw, 24px) clamp(20px, 1.5vw, 26px) clamp(16px, 1.2vw, 22px); will-change:transform,opacity; }   /* both faces share one cell: the card grows to the taller face */
+.s12-v .riyal{ font-family:"Arsann Riyal"; font-weight:400; }
+.s12-k{ color:#9cc2ff; opacity:1; font-size:clamp(11px, .68vw, 13px); }
+.s12-v{ font-weight:500; font-size:clamp(22px, 1.7vw, 32px); line-height:1.05; letter-spacing:-.01em; color:var(--arsann-stone); font-variant-numeric:tabular-nums; }
+.s12-s{ font-size:clamp(12px, .73vw, 14px); line-height:1.3; color:var(--arsann-stone); opacity:.7; }
+@media (max-aspect-ratio: 3/2){ .s12-panel:nth-child(n+3){ display:none; } }   /* screens narrower than 3:2 (4:3 laptops, tablets, phones) keep one row of cards: the site labels sit beside the second row's place */
+@media (max-width:640px){
+  .s12-panels{ top:calc(max(24px, env(safe-area-inset-top)) + 56px); inset-inline:var(--m); grid-template-columns:1fr 1fr; gap:8px; }
+  .s12-panel{ min-height:88px; border-radius:8px; }
+  .s12-face{ padding:14px 15px 12px; gap:5px; }
+  .s12-k{ font-size:10px; letter-spacing:.06em; } .s12-v{ font-size:19px; } .s12-s{ font-size:11px; }
+}
 
 /* Car scene, daylight part: no milky white veil - a light warm scrim just under the copy, plus sunlight from the upper right (screen blend) so the clear-sky daytime of the render survives */
 html[data-sky="day"] .s03-root[data-car="true"] .s03-scrim{ --scrim: 255,238,208; }
