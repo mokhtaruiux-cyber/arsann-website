@@ -112,14 +112,15 @@ export function createDataLayer(paths: DataPath[], rings: DataRing[]) {
   return {
     group,
     /** draw: 0 … 1 of the journey drawn; ringsOn: 0 … 1, the rings come in one after another; fade: 0 … 1 for the whole layer;
-     *  time: seconds; width/height: drawing buffer pixels; scale: device pixel ratio. Returns true while the layer is on screen (it moves by itself). */
-    update(draw: number, ringsOn: number, fade: number, time: number, width: number, height: number, scale: number) {
+     *  time: seconds; width/height: drawing buffer pixels; scale: device pixel ratio; focus: 0 … 1, every ring but ring `chosen` dims to a
+     *  quarter (Scene 13: the site the app picked). Returns true while the layer is on screen (it moves by itself). */
+    update(draw: number, ringsOn: number, fade: number, time: number, width: number, height: number, scale: number, focus = 0, chosen = 0) {
       group.visible = fade > 0.001;
       if (!group.visible) return false;
       res.set(width, height);
       lineMat.uniforms.uDraw.value = draw * (total + 8); lineMat.uniforms.uTime.value = time; lineMat.uniforms.uFade.value = fade; lineMat.uniforms.uScale.value = scale;
       const on = ringMat.uniforms.uOn.value as number[], n = Math.max(1, Math.min(8, rings.length));
-      for (let s = 0; s < n; s++) { const t = Math.min(1, Math.max(0, ringsOn * (n + 1.5) - s)); on[s] = t * t * (3 - 2 * t) * fade; }
+      for (let s = 0; s < n; s++) { const t = Math.min(1, Math.max(0, ringsOn * (n + 1.5) - s)); on[s] = t * t * (3 - 2 * t) * fade * (s === chosen ? 1 : 1 - 0.75 * focus); }
       ringMat.uniforms.uTime.value = time;
       return true;
     },

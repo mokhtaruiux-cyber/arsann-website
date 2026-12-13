@@ -27,8 +27,8 @@ No scene is invented and no approved narrative is changed. Order, places and len
 | 09 | Valet (`valet`, 900 vh, batch B) | **built, not published** (ARS-098, 099) | code in `main` (`live: false`); export `public/models/scene09` only on the working branch |
 | 10 | On-street (`onstreet`, 850 vh, batch B) | **built, not published** (ARS-100, 101) | as 09; `public/models/scene10` |
 | 11 | Steam wash (`wash`, 800 vh, batch B) | **built, not published** (ARS-109, 110) | as 09; `public/models/scene11`; Arabic copy awaits owner/PM review (master plan §29) |
-| 12 | Digital layer and panels (`digital`, batch C) | **not built** | needs Blender batch C (night city) |
-| 13 | App (`app`, batch C) | **not built** | needs Blender batch C |
+| 12 | Digital layer and panels (`digital`, 400 vh, batch C) | **built, not published** (ARS-143) | night as a lighting state, data layer (route lines, rings), 4 cards × 2 faces; `public/models/scene12`; Arabic copy awaits owner/PM review (master plan §38) |
+| 13 | App (`app`, 350 vh, batch C) | **built, not published** (ARS-144) | the app (page UI) picks Al Andalus Tower · P2, the camera flies down to its entrance at night; `public/models/scene13`; Arabic copy awaits owner/PM review (master plan §39) |
 | 14 | Scale (`scale`) | **not built** | plan: reuse Scene 01's Earth at night with counters; web only, no new Blender |
 | 15 | Sectors (`sectors`, batch D) | **not built** | needs Blender batch D |
 | 16 | Corridor (`corridor`, batch D) | **not built** | needs Blender batch D |

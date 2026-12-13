@@ -40,7 +40,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     // ---- later scenes in the same city (Scene 05 …): their new pieces, camera frames and label points continue the car film
     const carFrames = data.frames.length;
     const laterStages: [number, ArrayBuffer][] = [];
-    data.points = [] as { name: string; p: number[]; from: number; near: number }[];
+    data.points = [] as { name: string; p: number[]; from: number; to: number; near: number }[];
     const steamPts: { name: string; kind: 'jet' | 'vent'; p: number[]; d: number[]; reach: number }[] = [...(data.steam ?? [])];   // ARS-109
     const dataPaths: DataPath[] = [], dataRings: DataRing[] = [];   // ARS-143: Scene 12's data layer (route lines, service rings)
     const segments: { id: string; from: number; to: number }[] = [];   // film frames of each later scene
@@ -63,7 +63,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         data.frames.push(...d.frames);
         await breathe();
         segments.push({ id: L.id, from, to: data.frames.length - 1 });
-        data.points.push(...(d.labels ?? []).map((l: any) => ({ ...l, from: from + (L.labelAt ?? 0), near: L.near ?? 16 })));
+        data.points.push(...(d.labels ?? []).map((l: any) => ({ ...l, from: from + (L.labelAt ?? 0), to: L.labelTo == null ? Infinity : from + L.labelTo, near: L.near ?? 16 })));
         steamPts.push(...(d.steam ?? []));
         dataPaths.push(...(d.paths ?? [])); dataRings.push(...(d.rings ?? []));
         for (const st of [1, 2, 3]) laterStages.push([st + base, await unzip(`s${st}.bin.gz`)]);
@@ -1073,11 +1073,12 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             on = top.z < 1 ? on / 7 : 0;
             out.push({ name, x: (top.x + 1) / 2 * w, y: (1 - top.y) / 2 * h, on });
         }
-        // label points of later scenes: shown from their first frame on, faded by distance (they name devices close to the camera)
+        // label points of later scenes: shown from their first frame on, faded by distance (they name devices close to the camera);
+        // a scene with labelTo (Scene 12's site names, seen from 900 m) lets them go over the 12 frames after that, as the next scene starts
         for (const pt of data.points) {
-            if (f < pt.from) { out.push({ name: pt.name, x: 0, y: 0, on: 0 }); continue; }
+            if (f < pt.from || f > pt.to + 12) { out.push({ name: pt.name, x: 0, y: 0, on: 0 }); continue; }
             top.set(pt.p[0], pt.p[2], -pt.p[1]);   // Blender Z-up to three.js Y-up
-            const dist = camera.position.distanceTo(top), enter = Math.min(1, (lastFrame - pt.from) / 12);
+            const dist = camera.position.distanceTo(top), enter = Math.min(1, (lastFrame - pt.from) / 12) * Math.min(1, (pt.to + 12 - lastFrame) / 12);
             top.project(camera);
             out.push({ name: pt.name, x: (top.x + 1) / 2 * w, y: (1 - top.y) / 2 * h, on: top.z < 1 ? Math.max(0, Math.min(1, (pt.near - dist) / 5)) * enter : 0 });
         }
@@ -1093,6 +1094,9 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     // car's route draws itself in blue along the streets it drove and a ring pulses over each service site. Only shader values change (light
     // intensities and colours, exposure, fog, sky-reflection strength), so nothing recompiles. Night 0 leaves everything exactly as before.
     const digital = segments.find(s => s.id === 'digital');
+    // Scene 13 (ARS-144, owner 2026-12-13): the app picks Al Andalus Tower · P2; night stays, the route stays, and every ring but the paid-parking
+    // ring over that garage's entrance dims while the camera flies down to it
+    const app = segments.find(s => s.id === 'app'), chosen = Math.max(0, dataRings.findIndex(r => r.name === 'Paid parking'));
     const dataLayer = digital && (dataPaths.length || dataRings.length) ? createDataLayer(dataPaths, dataRings) : null;
     if (dataLayer) { dataLayer.group.userData.perf = 'datalayer'; world.add(dataLayer.group); }
     const sstep = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };
@@ -1219,7 +1223,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             setNight(nightAt(frame));
             if (dome.visible) dome.position.copy(camera.position);
             const f = frame - digital.from;
-            if (dataLayer && !frozen) dataLive = dataLayer.update(sstep((f - 150) / 100), sstep((f - 195) / 70), sstep((f - 140) / 25), time, buffer.x, buffer.y, renderer.getPixelRatio());
+            if (dataLayer && !frozen) dataLive = dataLayer.update(sstep((f - 150) / 100), sstep((f - 195) / 70), sstep((f - 140) / 25), time, buffer.x, buffer.y, renderer.getPixelRatio(),
+                app ? sstep((frame - app.from - 40) / 30) : 0, chosen);
         }
         if (trails) trails.group.visible = lateReady.trails;
         if (fleet && !lateReady.fleet) for (const im of [...fleet.near, ...fleet.far]) im.visible = false;

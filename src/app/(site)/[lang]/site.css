@@ -145,6 +145,8 @@ html[dir="rtl"] .s01-block[data-zone="safe"]{ inset-inline-start:auto; left:var(
 .s01-labels li i{ position:absolute; top:0; width:18px; height:1px; background:var(--arsann-light-gold); }
 .s01-labels li[data-side="R"] span{ left:20px; } .s01-labels li[data-side="R"] i{ left:2px; }
 .s01-labels li[data-side="L"] span{ right:20px; } .s01-labels li[data-side="L"] i{ right:2px; }
+.s04-l2{ font-weight:inherit; } .s04-l2 em{ font-style:normal; }   /* ARS-144: a label whose second part drops to its own line on phones */
+@media (max-width:640px){ .s04-l2{ display:block; } .s04-l2 em{ display:none; } }
 
 .s01-labels[data-variant="v3"] li span{ background:transparent; padding:2px 4px; color:#ffd978; font-weight:600; text-shadow:0 0 2px rgba(70,40,0,.95), 0 1px 3px rgba(70,40,0,.9), 0 0 8px rgba(120,75,0,.6), 0 0 16px rgba(255,200,70,.55); }
 .s01-labels[data-variant="v3"] li i{ background:#e9b84a; box-shadow:0 0 6px #c98a10, 0 0 14px rgba(201,138,16,.8); }
@@ -267,6 +269,36 @@ html.lenis, html.lenis body{ height:auto; }
   .s12-panel{ min-height:88px; border-radius:8px; }
   .s12-face{ padding:14px 15px 12px; gap:5px; }
   .s12-k{ font-size:10px; letter-spacing:.06em; } .s12-v{ font-size:19px; } .s12-s{ font-size:11px; }
+}
+/* Scene 13 App (ARS-144): the app as a glass phone over the night city, on the right (the copy is on the left in both languages); the first
+   row is chosen and "Navigate" pressed as the camera starts to fly. Page UI, like the Scene 12 cards. */
+.s13-phone{ position:absolute; top:0; bottom:0; right:var(--m); margin-block:auto; height:fit-content; width:clamp(232px, 16.5vw, 292px); box-sizing:border-box; padding:12px 14px 10px;
+  border:1px solid rgba(110, 160, 255, .38); border-radius:32px; background:linear-gradient(180deg, rgba(10, 22, 52, .8), rgba(4, 9, 24, .74)); color:var(--arsann-stone);
+  box-shadow:0 0 0 5px rgba(6, 12, 30, .55), 0 0 0 6px rgba(110, 160, 255, .18), 0 24px 60px rgba(0, 4, 20, .5), 0 0 30px rgba(40, 110, 255, .14) inset; will-change:transform,opacity; }
+.s13-phone::before{ content:''; display:block; width:34%; height:5px; border-radius:3px; background:rgba(255, 255, 255, .16); margin:2px auto 10px; }
+.s13-status{ display:flex; justify-content:space-between; align-items:center; font-size:clamp(10px, .72vw, 12px); opacity:.78; padding:0 4px 10px; font-variant-numeric:tabular-nums; }
+.s13-battery{ width:18px; height:9px; border:1px solid currentColor; border-radius:2.5px; box-sizing:border-box; background:linear-gradient(90deg, currentColor 70%, transparent 70%) content-box; padding:1px; opacity:.8; }
+.s13-head{ display:flex; justify-content:space-between; align-items:baseline; padding:0 4px 8px; }
+.s13-title{ font-size:clamp(15px, 1.1vw, 19px); font-weight:600; letter-spacing:-.01em; }
+.s13-free{ color:#9cc2ff; font-size:10px; }
+.s13-rows{ list-style:none; margin:0; padding:0; display:grid; gap:6px; }
+.s13-rows li{ display:flex; justify-content:space-between; align-items:center; gap:8px; padding:clamp(8px, .62vw, 11px) 10px; border-radius:12px; background:rgba(255, 255, 255, .045); transition:background .35s, box-shadow .35s; }
+.s13-rows li[data-on="true"]{ background:rgba(60, 130, 255, .22); box-shadow:0 0 0 1px rgba(120, 175, 255, .75) inset, 0 0 18px rgba(60, 130, 255, .35); }
+.s13-name{ display:flex; flex-direction:column; gap:2px; font-size:clamp(11.5px, .82vw, 14px); line-height:1.2; min-width:0; }
+.s13-name small{ font-size:.78em; opacity:.62; }
+.s13-n{ font-size:clamp(14px, 1.02vw, 18px); font-weight:600; color:#9cc2ff; font-variant-numeric:tabular-nums; }
+.s13-actions{ display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:10px; }
+.s13-btn{ text-align:center; padding:9px 4px; border-radius:999px; font-size:clamp(10.5px, .76vw, 13px); border:1px solid rgba(110, 160, 255, .4); white-space:nowrap; transition:background .3s, box-shadow .3s, transform .3s; }
+.s13-go{ background:rgba(50, 115, 245, .7); border-color:rgba(130, 180, 255, .8); color:#fff; }
+.s13-go[data-on="true"]{ background:rgba(70, 140, 255, .95); box-shadow:0 0 22px rgba(70, 140, 255, .6); transform:scale(.97); }
+.s13-tabs{ display:flex; justify-content:space-around; margin-top:12px; padding-top:9px; border-top:1px solid rgba(255, 255, 255, .08); font-size:clamp(9.5px, .68vw, 11.5px); }
+.s13-tabs span{ opacity:.5; } .s13-tabs span[data-on="true"]{ opacity:1; color:#9cc2ff; }
+@media (max-width:640px){
+  .s13-phone{ top:calc(max(24px, env(safe-area-inset-top)) + 68px); bottom:auto; left:0; right:0; margin:0 auto; width:198px; padding:10px 11px 8px; border-radius:26px; }
+  .s13-phone::before{ margin-bottom:8px; }
+  .s13-status{ padding-bottom:7px; } .s13-head{ padding-bottom:6px; } .s13-title{ font-size:14px; }
+  .s13-rows{ gap:5px; } .s13-rows li{ padding:6px 8px; border-radius:10px; } .s13-name{ font-size:11px; } .s13-n{ font-size:13px; }
+  .s13-actions{ margin-top:8px; } .s13-btn{ padding:7px 2px; font-size:10px; } .s13-tabs{ margin-top:8px; padding-top:7px; font-size:9px; }
 }
 
 /* Car scene, daylight part: no milky white veil - a light warm scrim just under the copy, plus sunlight from the upper right (screen blend) so the clear-sky daytime of the render survives */

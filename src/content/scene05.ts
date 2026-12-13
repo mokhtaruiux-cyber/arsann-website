@@ -115,3 +115,30 @@ export const SCENE12 = {
 // to the left of the amount in both languages.
 export const SCENE12_EYEBROW: Record<Lang, string> = { en: '12 — OPERATING SYSTEM', ar: '١٢ — نظام التشغيل' };
 export const SCENE12_NUM: Record<Lang, string> = { en: '12', ar: '١٢' };
+
+/** Scene 13 App (ARS-144, owner 2026-12-13): the app picks Al Andalus Tower · P2 and the camera flies there through the night city; the phone
+ *  shows Riyadh · 21:40 (owner's choice, our landing city at night). Copy and list from the reference; Arabic drafted, awaits owner/PM review. */
+export const SCENE13 = {
+  at: [0.04, 0.12, 1.2, 1.3] as [number, number, number, number],
+  subAt: [0.3, 0.38] as [number, number],
+  phoneAt: [0.02, 0.1] as [number, number],
+  pickAt: 0.18,                                         // the first row is chosen (the camera starts to lean toward the garage)
+  goAt: 0.24,                                           // "Navigate" pressed: the flight
+  phoneOut: [0.6, 0.68] as [number, number],            // phones only: the mock-up leaves so the garage label has the screen
+  en: {
+    head: 'The city in your hand.', sub: 'Find. Enter. Pay. Request. Charge.',
+    status: 'Riyadh · 21:40', title: 'Nearby', free: 'Free',
+    rows: [['Al Andalus Tower', 'P2', '118'], ['Mall car park', 'L1', '236'], ['The Hotel', 'Valet', '38'], ['King Abdulaziz Rd', 'Street', '3']] as [string, string, string][],
+    actions: ['Navigate', 'Request valet'] as [string, string],
+    tabs: ['Find', 'Pay', 'Charge', 'History'],
+  },
+  ar: {
+    head: 'المدينة في يدك.', sub: 'ابحث. ادخل. ادفع. اطلب. اشحن.',
+    status: 'الرياض · ٢١:٤٠', title: 'بالقرب منك', free: 'متاح',
+    rows: [['برج الأندلس', 'P2', '١١٨'], ['موقف المول', 'L1', '٢٣٦'], ['الفندق', 'صفّ السيارات', '٣٨'], ['طريق الملك عبدالعزيز', 'الشارع', '٣']] as [string, string, string][],
+    actions: ['ابدأ الملاحة', 'اطلب سيارتك'] as [string, string],
+    tabs: ['ابحث', 'ادفع', 'اشحن', 'السجل'],
+  },
+};
+export const SCENE13_EYEBROW: Record<Lang, string> = { en: '13 — APP', ar: '١٣ — التطبيق' };
+export const SCENE13_NUM: Record<Lang, string> = { en: '13', ar: '١٣' };

@@ -14,7 +14,7 @@ import { handoff } from '@/lib/engine/handoff';
 import { feature } from '@/lib/engine/features';
 
 /** Overview labels, drawn as page text over the 3D city (same look as the Earth's city labels). Arabic wording awaits owner review. */
-const CAR_LABELS: Record<string, { en: string; ar: string }> = {
+const CAR_LABELS: Record<string, { en: string; ar: string; wrap?: boolean }> = {
   'OFFICE TOWER': { en: 'Office tower', ar: 'برج المكاتب' },
   'HOTEL VALET': { en: 'Hotel valet', ar: 'صفّ سيارات الفندق' },
   'HOSPITAL': { en: 'Hospital', ar: 'المستشفى' },
@@ -48,10 +48,12 @@ const CAR_LABELS: Record<string, { en: string; ar: string }> = {
   'Valet': { en: 'Valet', ar: 'صفّ السيارات' },
   'On-street': { en: 'On-street', ar: 'المواقف على الشارع' },
   'Steam wash': { en: 'Steam wash', ar: 'الغسيل بالبخار' },
+  // Scene 13 App: the garage the app picks (ARS-144; Arabic drafted, awaits owner/PM review)
+  'Al Andalus Tower P2': { en: 'Al Andalus Tower · P2', ar: 'برج الأندلس · P2', wrap: true },   // phones: the level on a second line (site.css .s04-l2)
 };
 /** Scene 12 site labels sit close together under the panels: each has a preferred side and takes the other one when its side is taken.
  *  Labels not listed keep the earlier rule (right, or left at the screen edge), so Scenes 04-11 place their labels exactly as before. */
-const SIDE: Record<string, 'L' | 'R'> = { 'Paid parking': 'R', 'EV charging': 'R', 'Valet': 'R', 'On-street': 'L', 'Steam wash': 'R' };
+const SIDE: Record<string, 'L' | 'R'> = { 'Paid parking': 'R', 'EV charging': 'R', 'Valet': 'R', 'On-street': 'L', 'Steam wash': 'R', 'Al Andalus Tower P2': 'L' };
 const paid = storyProgress('paid');
 const laterProgress = (id: string) => storyProgress(id).ref.current;
 type R = { l: number; t: number; r: number; b: number };
@@ -99,7 +101,7 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
     const placeLabels = () => {
       if (!car) return;
       const W = el.clientWidth, H = el.clientHeight;
-      if ((tick++ & 3) === 0) { excl = []; document.querySelectorAll('.s01-header, .s03-ui, .s03-block[style*="visible"] > *, .s12-panels[style*="visible"] > *').forEach(n => { const b = n.getBoundingClientRect(); if (b.width) excl.push({ l: b.left - 8, t: b.top - 8, r: b.right + 8, b: b.bottom + 8 }); }); }
+      if ((tick++ & 3) === 0) { excl = []; document.querySelectorAll('.s01-header, .s03-ui, .s03-block[style*="visible"] > *, .s12-panels[style*="visible"] > *, .s13-phone[style*="visible"]').forEach(n => { const b = n.getBoundingClientRect(); if (b.width) excl.push({ l: b.left - 8, t: b.top - 8, r: b.right + 8, b: b.bottom + 8 }); }); }
       const placed: R[] = [];
       for (const p of car.labels(W, H)) {
         const e = tags.get(p.name); if (!e) continue;
@@ -107,7 +109,7 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
         const box = (L: boolean): R => L ? { l: p.x - w, r: p.x + 4, t: p.y - h / 2, b: p.y + h / 2 } : { l: p.x - 4, r: p.x + w, t: p.y - h / 2, b: p.y + h / 2 };
         const free = (q: R) => !placed.some(o => hit(o, q)) && !excl.some(o => hit(o, q));
         const fits = (L: boolean) => L ? p.x - w >= 12 : p.x + w <= W - 12, pref = SIDE[p.name];
-        let left = pref ? (pref === 'L' ? fits(true) : !fits(false)) : p.x + w > W - 12, r = box(left);
+        let left = pref ? (fits(pref === 'L') ? pref === 'L' : fits(pref !== 'L') ? pref !== 'L' : p.x > W - p.x) : p.x + w > W - 12, r = box(left);   // neither side fits: the side with more room
         const seen = p.on > 0 && p.x > 8 && p.x < W - 8 && p.y > 8 && p.y < H - 8;
         let ok = seen && free(r);
         if (!ok && seen && pref && fits(!left) && free(box(!left))) { left = !left; r = box(left); ok = true; }
@@ -173,7 +175,7 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
   return (
     <div ref={box} className="s04-car" aria-hidden="true" style={{ opacity: 0, visibility: 'hidden' }}>
       <ul ref={list} className="s01-labels s04-labels" data-variant="v3" lang={lang}>
-        {Object.entries(CAR_LABELS).map(([id, t]) => <li key={id} data-place={id} data-side="R" dir={lang === 'ar' ? 'rtl' : 'ltr'} style={{ opacity: 0 }}><i aria-hidden="true" /><span>{t[lang]}</span></li>)}
+        {Object.entries(CAR_LABELS).map(([id, t]) => <li key={id} data-place={id} data-side="R" dir={lang === 'ar' ? 'rtl' : 'ltr'} style={{ opacity: 0 }}><i aria-hidden="true" /><span>{t.wrap ? (([x, y]) => <>{x}<b className="s04-l2"><em> · </em>{y}</b></>)(t[lang].split(' · ')) : t[lang]}</span></li>)}
       </ul>
     </div>
   );
