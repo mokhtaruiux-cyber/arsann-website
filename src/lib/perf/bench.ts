@@ -17,7 +17,7 @@ export const CHECKPOINTS: Checkpoint[] = [
   { id: 'earth-cities', scene: 'earth', prog: 0.8, label: 'Earth: arcs + city labels', renderer: 'earth' },
   { id: 'earth-clouds', scene: 'earth', prog: 0.93, label: 'Earth: cloud cover', renderer: 'earth' },
   { id: 'handoff-earth-desert', scene: 'landing', prog: 0.03, label: 'Hand-off Earth → desert renderer', renderer: 'desert', handoff: true },
-  { id: 'landing-madinah', scene: 'landing', prog: 0.5, label: 'Landing: MADINAH marker', renderer: 'desert' },
+  { id: 'landing-madinah', scene: 'landing', prog: 0.5, label: 'Landing: RIYADH marker', renderer: 'desert' },
   { id: 'horse-wide', scene: 'horse', prog: 0.2, label: 'Horse: wide orbit', renderer: 'desert' },
   { id: 'horse-close', scene: 'horse', prog: 0.6, label: 'Horse: head close-up', renderer: 'desert' },
   { id: 'horse-rein', scene: 'horse', prog: 0.92, label: 'Horse: rein and gold link', renderer: 'desert' },

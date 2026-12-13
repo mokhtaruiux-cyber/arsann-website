@@ -9,7 +9,11 @@ export type EarthV4 = {
   white: number[];     // final white-out
   puffs: number[][];   // [x, y, z, size (negative = mirrored), tile, appearsAt, fullAt, opacity]
 };
-export const loadEarthV4 = (signal?: AbortSignal): Promise<EarthV4> => fetch(asset('/data/scene01_v4.json'), { signal }).then(r => { if (!r.ok) throw new Error(`scene01_v4 ${r.status}`); return r.json(); });
+/** Owner 2026-12-13: no clouds while the planet is still seen from space; they start as we enter it. In the approved file the fly-through
+ *  puffs appear at 86-94 % of the scene, with the globe's edge and black space still in frame; that window is moved to CLOUDS_IN .. 99 %. */
+export const CLOUDS_IN = 94;
+const lateClouds = (v4: EarthV4): EarthV4 => { const k = (99 - CLOUDS_IN) / 8, at = (v: number) => CLOUDS_IN + (v - 86) * k; return { ...v4, puffs: v4.puffs.map(p => [p[0], p[1], p[2], p[3], p[4], at(p[5]), at(p[6]), p[7]]) }; };
+export const loadEarthV4 = (signal?: AbortSignal): Promise<EarthV4> => fetch(asset('/data/scene01_v4.json'), { signal }).then(r => { if (!r.ok) throw new Error(`scene01_v4 ${r.status}`); return r.json(); }).then(lateClouds);
 
 /** Sample a 0..100 curve at story progress 0..1. */
 export const at100 = (curve: number[], progress: number) => { const f = Math.min(1, Math.max(0, progress)) * 100, i = Math.min(99, Math.floor(f)); return curve[i] + (curve[i + 1] - curve[i]) * (f - i); };
