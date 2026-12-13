@@ -349,7 +349,7 @@ export function Scene03HorseCanvas({ diveProgressRef = scene02Progress.ref, heri
       let lens: number;
       if (dive < 1 && u === 0) {
         const start = VIEWS[0], descent = smooth((dive - .05) / .95), approach = smooth((dive - .43) / .57);
-        // Start vertically above Madinah, then descend to the exact position and viewing direction of the first heritage shot.
+        // Start vertically above Riyadh, then descend to the exact position and viewing direction of the first heritage shot.
         desired.set(mix(.01, start.p.x, approach), start.p.y + (12000 - start.p.y) * Math.pow(1 - descent, 2.7), mix(.01, start.p.z, approach));
         target.set(start.target.x * approach, start.target.y * approach, start.target.z * approach);
         lens = mix(24, start.lens, smooth((dive - .58) / .42));
@@ -404,7 +404,7 @@ export function Scene03HorseCanvas({ diveProgressRef = scene02Progress.ref, heri
     <div ref={host} className="s03-horse-canvas" style={{ position: 'absolute', inset: 0 }} />
     <div ref={label} style={{ position: 'absolute', left: 0, top: 0, opacity: 0, pointerEvents: 'none', willChange: 'transform' }}>
       <i style={{ position: 'absolute', left: -4, top: -4, width: 8, height: 8, borderRadius: 8, background: '#fff0c2', boxShadow: '0 0 6px #c98a10, 0 0 14px #c98a10' }} />
-      <span style={{ position: 'absolute', left: 16, top: 0, transform: 'translateY(-50%)', whiteSpace: 'nowrap', fontWeight: 600, fontSize: 18, letterSpacing: '.14em', color: '#ffd978', textShadow: '0 0 2px rgba(70,40,0,.95), 0 1px 3px rgba(70,40,0,.9), 0 0 8px rgba(120,75,0,.6), 0 0 16px rgba(255,200,70,.55)' }}>MADINAH</span>
+      <span style={{ position: 'absolute', left: 16, top: 0, transform: 'translateY(-50%)', whiteSpace: 'nowrap', fontWeight: 600, fontSize: 18, letterSpacing: '.14em', color: '#ffd978', textShadow: '0 0 2px rgba(70,40,0,.95), 0 1px 3px rgba(70,40,0,.9), 0 0 8px rgba(120,75,0,.6), 0 0 16px rgba(255,200,70,.55)' }}>RIYADH</span>
     </div>
   </div>;
 }

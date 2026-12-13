@@ -69,7 +69,7 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
     const sun = new THREE.DirectionalLight(0xfff1d6, 3.2); sun.position.set(-8, 9, 6); sun.castShadow = true; const shadowSize = Math.min(q.shadow, renderer.capabilities.maxTextureSize); sun.shadow.mapSize.set(shadowSize, shadowSize);
     Object.assign(sun.shadow.camera, { left: -4.2, right: 4.2, top: 4.2, bottom: -4.2, near: 1, far: 40 }); sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.007; sun.target.position.copy(C); scene.add(sun, sun.target);
     const camera = new THREE.PerspectiveCamera(35, 1, .03, 1000);
-    scene.add(camera); const atmosphere = makeDesertDiveAtmosphere(scene, camera);   // the dive's clouds, arcs and MADINAH marker live over this same desert
+    scene.add(camera); const atmosphere = makeDesertDiveAtmosphere(scene, camera);   // the dive's clouds, arcs and RIYADH marker live over this same desert
     let mixer: THREE.AnimationMixer | null = null, deck: CloudDeck | null = null, ground: THREE.Object3D | null = null, gold: ReturnType<typeof createGoldLink> = null, tracks: ReturnType<typeof createSandTracks> | null = null, plants: ReturnType<typeof createDesertPlants> | null = null, ready = false, dead = false; const clock = new THREE.Clock();
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const fetchModel = async () => { for (let attempt = 0; ; attempt++) { try { return await loader.loadAsync(asset('/models/scene03/heritage-blender.glb') + '?v=20261205a'); } catch (e) { if (dead || attempt >= 2) throw e; await new Promise(r => setTimeout(r, 800 * (attempt + 1))); } } };
@@ -100,7 +100,7 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
       const az = o.az * Math.PI / 180, el_ = o.el * Math.PI / 180;
       const dir = back.clone().multiplyScalar(Math.cos(az)).addScaledVector(right, Math.sin(az)).multiplyScalar(Math.cos(el_)).addScaledVector(up, Math.sin(el_));
       camera.position.copy(o.T).addScaledVector(dir, o.R);
-      // The whole dive happens over this desert: start 12 km above Madinah (north up) and descend to the rail's first view.
+      // The whole dive happens over this desert: start 12 km above Riyadh (north up) and descend to the rail's first view.
       let fov = o.fov * Math.max(1, 1.3 / camera.aspect); target.copy(o.T);
       if (!standalone && dive < 1 && p === 0) {
         const descent = sm((dive - .05) / .95), approach = sm((dive - .43) / .57);
@@ -200,6 +200,6 @@ export function Scene03BlenderCanvas({ diveProgressRef = scene02Progress.ref, he
   }, [diveProgressRef, heritageProgressRef, standalone]);
   return <div style={{ position: 'absolute', inset: 0 }} aria-hidden="true">
     <div ref={host} className="s03-horse-canvas" style={{ position: 'absolute', inset: 0 }} />
-    <div ref={label} className="s02-marker"><i /><span>MADINAH</span></div>
+    <div ref={label} className="s02-marker"><i /><span>RIYADH</span></div>
   </div>;
 }

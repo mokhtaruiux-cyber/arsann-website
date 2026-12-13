@@ -8,7 +8,8 @@ void main(){ float grow = clamp((uProg - vStart) / 0.117, 0.0, 1.0); if (vUv.x >
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`;
-const cities = [[36.57,28.38],[37.92,26.62],[38.06,24.09],[39.17,21.54],[39.83,21.42],[46.68,24.71],[42.5,18.22]];
+// owner 2026-12-13: the landing is over Riyadh; the gold arcs start there and Madinah joins the cities they reach
+const cities = [[36.57,28.38],[37.92,26.62],[38.06,24.09],[39.17,21.54],[39.83,21.42],[39.61,24.47],[42.5,18.22]];
 const ss = (a: number, b: number, p: number) => THREE.MathUtils.smoothstep(p, a, b);
 
 /** The aerial overlays live in the same world as the actors; they never switch the sand or camera. */
@@ -23,7 +24,7 @@ export function makeDesertDiveAtmosphere(scene: THREE.Scene, camera: THREE.Persp
   const core = new THREE.ShaderMaterial({ vertexShader: arcVert, fragmentShader: arcFrag, transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uProg: { value: 0 }, uGlow: { value: 0 }, uFade: { value: 1 } } });
   const glow = core.clone(); glow.uniforms = { ...core.uniforms, uGlow: { value: 1 } };
   cities.forEach(([lo, la], k) => {
-    const dx = (lo - 39.61) * Math.cos(24.5 * Math.PI / 180), dy = la - 24.47, n = Math.hypot(dx, dy);
+    const dx = (lo - 46.68) * Math.cos(24.5 * Math.PI / 180), dy = la - 24.71, n = Math.hypot(dx, dy);
     const points = Array.from({ length: 48 }, (_, i) => { const t = i / 47; return new THREE.Vector3(dx / n * 7600 * t, 12 + 380 * Math.sin(Math.PI * t * .9), -dy / n * 7600 * t); });
     const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
     for (const [mat, radius] of [[glow, 36], [core, 9]] as const) {
