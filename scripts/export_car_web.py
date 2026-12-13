@@ -156,11 +156,17 @@ parked = {o.data for o in bpy.data.objects if o.type == "MESH" and o.data.name.s
 
 
 def decimated(me, ratio):
-    """A lighter copy of a car mesh. Mirror-symmetric collapse (owner 2026-12-07, ARS-106: the far cars looked dented and blotchy at 10 %)."""
-    tmp = bpy.data.objects.new("lod tmp", me); S.collection.objects.link(tmp)
+    """A lighter copy of a car mesh. Mirror-symmetric collapse (owner 2026-12-07, ARS-106: the far cars looked dented and blotchy at 10 %).
+    Owner 2026-12-13: the collapse tore the panels into shards, because the imported model has split vertices along every seam; they are
+    welded first (in a throwaway copy of the mesh; the .blend is never saved) and the normals smoothed again."""
+    src = me.copy()
+    bm = bmesh.new(); bm.from_mesh(src); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.001); bm.to_mesh(src); bm.free()
+    tmp = bpy.data.objects.new("lod tmp", src); S.collection.objects.link(tmp)
     md = tmp.modifiers.new("d", "DECIMATE"); md.ratio = ratio; md.use_symmetry = True; md.symmetry_axis = "X"
     out = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-    bpy.data.objects.remove(tmp)
+    bpy.data.objects.remove(tmp); bpy.data.meshes.remove(src)
+    out.set_sharp_from_angle(angle=math.radians(35))
+    out.polygons.foreach_set("use_smooth", [True] * len(out.polygons))
     return out
 
 
@@ -274,7 +280,7 @@ if TRAFFIC:
     t0 = TRAFFIC[0]
     _, _, sca = t0.matrix_world.decompose()
     TRAFFIC_REL = Matrix.Diagonal((*sca, 1.0))
-    TRAFFIC_NEAR, TRAFFIC_FAR = decimated(t0.data, 0.2), decimated(t0.data, 0.05)
+    TRAFFIC_NEAR, TRAFFIC_FAR = decimated(t0.data, 0.35), decimated(t0.data, 0.2)
     cars = []
     for k, o in enumerate(TRAFFIC):
         p = o.matrix_world.translation
