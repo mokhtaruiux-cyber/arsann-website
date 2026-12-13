@@ -29,7 +29,7 @@ No scene is invented and no approved narrative is changed. Order, places and len
 | 11 | Steam wash (`wash`, 800 vh, batch B) | **built, not published** (ARS-109, 110) | as 09; `public/models/scene11`; Arabic copy awaits owner/PM review (master plan §29) |
 | 12 | Digital layer and panels (`digital`, 400 vh, batch C) | **built, not published** (ARS-143) | night as a lighting state, data layer (route lines, rings), 4 cards × 2 faces; `public/models/scene12`; Arabic copy awaits owner/PM review (master plan §38) |
 | 13 | App (`app`, 350 vh, batch C) | **built, not published** (ARS-144) | the app (page UI) picks Al Andalus Tower · P2, the camera flies down to its entrance at night; `public/models/scene13`; Arabic copy awaits owner/PM review (master plan §39) |
-| 14 | Scale (`scale`) | **not built** | plan: reuse Scene 01's Earth at night with counters; web only, no new Blender |
+| 14 | Scale (`scale`, 300 vh, batch C) | **built, not published** (ARS-145) | Scene 13's garage fades to dark, our Scene 01 Earth comes up over the Kingdom at night (sun moved, city lights, gold border, labels, arcs) with four counters; no new asset; counter figures and Arabic await owner review (master plan §40) |
 | 15 | Sectors (`sectors`, batch D) | **not built** | needs Blender batch D |
 | 16 | Corridor (`corridor`, batch D) | **not built** | needs Blender batch D |
 | 17 | Final card, menu, free exploring (`final`) | **not built** | web only |

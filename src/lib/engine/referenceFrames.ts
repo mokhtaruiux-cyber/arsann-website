@@ -28,6 +28,7 @@ const FRAMES: RefFrame[] = [
   { id: 'wash-steam', label: 'S11 Steam wash', scene: 'wash', at: 0.5 },
   { id: 'digital-night', label: 'S12 Operating system — night city, data layer, panels', scene: 'digital', at: 0.9 },
   { id: 'app-garage', label: 'S13 App — phone picks P2, camera at the garage entrance', scene: 'app', at: 0.95 },
+  { id: 'scale-night', label: 'S14 Scale — the Kingdom at night, counters', scene: 'scale', at: 0.9 },
 ];
 
 /** ARS-124: the live scenes when the approved references were taken (RC1, production fdb71aa: scenes 01–08). Story spans are proportional

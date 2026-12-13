@@ -30,7 +30,7 @@ export const STORY: readonly StoryScene[] = [
   { id: 'wash', slug: 'steam-wash', title: { en: 'Steam wash' }, vh: 800, live: true, batch: 'B' },
   { id: 'digital', slug: 'operating-system', title: { en: 'One operating system' }, vh: 400, live: true, batch: 'C' },
   { id: 'app', slug: 'app', title: { en: 'Find. Enter. Pay. Request. Charge.' }, vh: 350, live: true, batch: 'C' },
-  { id: 'scale', slug: 'scale', title: { en: 'Scale' }, vh: 300, live: false },
+  { id: 'scale', slug: 'scale', title: { en: 'Across the Kingdom' }, vh: 300, live: true },
   { id: 'sectors', slug: 'sectors', title: { en: 'Sectors' }, vh: 500, live: false, batch: 'D' },
   { id: 'corridor', slug: 'corridor', title: { en: 'The corridor' }, vh: 300, live: false, batch: 'D' },
   { id: 'final', slug: 'explore', title: { en: 'Explore' }, vh: 150, live: false },

@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { CITIES } from '@/lib/recon/config';
 import { DICT, type Lang } from '@/content/scene01';
-import { scene01Progress } from '@/lib/scene01/progress';
+import { earthProgress } from '@/lib/scene01/scale';
 import { scheduler } from '@/lib/engine/scheduler';
 import type { ProjectedCity } from './EarthScene';
 import type { Variant } from '@/lib/recon/variant';
@@ -23,10 +23,10 @@ export function SceneLabels({ projection, lang, variant = 'v3' }: { projection: 
       const label = e.querySelector('span');
       if (label) size.set(id, { w: label.offsetWidth + (window.innerWidth <= 640 ? 12 : 20), h: label.offsetHeight });
     }); };
-    const collect = () => { const sel = ['.s01-header', '.s01-progress', '.s01-block[data-state="85"] > *']; excl = []; sel.forEach(s => document.querySelectorAll(s).forEach(n => { const b = n.getBoundingClientRect(); if (b.width > 0) excl.push({ l: b.left - 8, t: b.top - 8, r: b.right + 8, b: b.bottom + 8 }); })); };
+    const collect = () => { const sel = ['.s01-header', '.s01-progress', '.s01-block[data-state="85"] > *', '.s14-ui[style*="visible"] > *']; excl = []; sel.forEach(s => document.querySelectorAll(s).forEach(n => { const b = n.getBoundingClientRect(); if (b.width > 0) excl.push({ l: b.left - 8, t: b.top - 8, r: b.right + 8, b: b.bottom + 8 }); })); };
     measure(); collect(); document.fonts?.ready.then(() => { measure(); }); const onResize = () => { measure(); collect(); }; window.addEventListener('resize', onResize);
     const loop = () => {
-      const p = scene01Progress.ref.current; const a = variant === 'v3' ? ss(0.64, 0.72, p) * (1 - ss(0.86, 0.95, p)) : ss(0.80, 0.87, p) * (1 - ss(0.93, 0.97, p)); const proj = projection.current;
+      const p = earthProgress.current; const a = variant === 'v3' ? ss(0.64, 0.72, p) * (1 - ss(0.86, 0.95, p)) : ss(0.80, 0.87, p) * (1 - ss(0.93, 0.97, p)); const proj = projection.current;
       if (a < 0.01 || !proj.length) { if (shown.size) els.forEach(e => { e.style.opacity = '0'; }); shown.clear(); tick = 0; return; }
       if ((tick++ & 3) === 0) collect();
       const W = window.innerWidth, H = window.innerHeight; const placed: R[] = []; const vis = new Map<string, number>();

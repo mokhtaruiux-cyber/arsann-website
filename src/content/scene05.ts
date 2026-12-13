@@ -142,3 +142,22 @@ export const SCENE13 = {
 };
 export const SCENE13_EYEBROW: Record<Lang, string> = { en: '13 — APP', ar: '١٣ — التطبيق' };
 export const SCENE13_NUM: Record<Lang, string> = { en: '13', ar: '١٣' };
+
+/** Scene 14 Scale (ARS-145, owner 2026-12-14): our Earth over the Kingdom at night, reached through the dark from Scene 13's garage.
+ *  Counters from the reference (owner: use them now, to be confirmed); each counts up in turn. Arabic drafted, awaits owner/PM review. */
+export type Counter = { to: number; suf: string; label: string; still?: boolean };   // still: shown whole, not counted (24/7)
+export const SCENE14 = {
+  at: [0.2, 0.3, 1.2, 1.3] as [number, number, number, number],
+  countersAt: [0.3, 0.38] as [number, number],
+  count: [0.34, 0.56] as [number, number],   // the first counter counts over this window, each next one 0.05 later
+  en: {
+    head: 'Across the Kingdom.',
+    counters: [{ to: 100, suf: '+', label: 'Locations' }, { to: 10, suf: 'M+', label: 'Vehicle interactions a year' }, { to: 8, suf: '', label: 'Saudi cities' }, { to: 24, suf: '/7', label: 'Operations', still: true }] as Counter[],
+  },
+  ar: {
+    head: 'في أنحاء المملكة.',
+    counters: [{ to: 100, suf: '+', label: 'موقع' }, { to: 10, suf: ' مليون+', label: 'تفاعل مركبة سنوياً' }, { to: 8, suf: '', label: 'مدن سعودية' }, { to: 24, suf: '/٧', label: 'تشغيل على مدار الساعة', still: true }] as Counter[],
+  },
+};
+export const SCENE14_EYEBROW: Record<Lang, string> = { en: '14 — SCALE', ar: '١٤ — الانتشار' };
+export const SCENE14_NUM: Record<Lang, string> = { en: '14', ar: '١٤' };

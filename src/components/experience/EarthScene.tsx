@@ -7,7 +7,7 @@ import type { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { acquireKTX2 } from '@/lib/engine/ktx2';
 import { perf } from '@/lib/perf/flags';
 import { COL, CITIES, CAMERA_JSON, GLB_SECONDS, NOTEX_GLB, NOTEX_GLB_V3, R, REGION, REGION_V4, TEX_BASE, TIER_SETS_KTX2, TIER_SETS_V4, TIER_SETS_WEBP, lonLatToVec3, type Tier } from '@/lib/recon/config';
-import { ATMO_FRAG, BORDER_FRAG, BORDER_VERT, CLOUD_BAKE_FRAG, CLOUD_BAKE_VERT, CLOUD_FRAG, CLOUD_REAL_FRAG, EARTH_FRAG, NIGHT_FRAG, OCEAN_FRAG, SHELL_FRAG, VERT } from '@/lib/recon/shaders';
+import { ATMO_FRAG, BORDER_FRAG, BORDER_VERT, CLOUD_BAKE_FRAG, CLOUD_BAKE_VERT, CLOUD_FRAG, CLOUD_REAL_FRAG, EARTH_FRAG, EARTH_NIGHT_FRAG, NIGHT_FRAG, OCEAN_FRAG, SHELL_FRAG, VERT } from '@/lib/recon/shaders';
 import { drive, fitCamera, playAll } from '@/lib/glbOps';
 import { createV3Effects, type V3Fx } from './v3Effects';
 import { scheduler } from '@/lib/engine/scheduler';
@@ -27,13 +27,14 @@ declare global { interface Window { __recon?: { stats: () => ReconStats | null; 
 export type ProjectedCity = { id: string; x: number; y: number; facing: number; inFront: boolean };
 export type ReconProps = {
   stage?: number; tier?: string | null; format?: string | null; progress?: number | null; progressRef?: React.RefObject<number>; still?: boolean; progressive?: boolean; exposure?: number; /** the planet shell is on screen (before any texture is ready) */ onShell?: () => void; /** stop rendering (Scene 02 fully covers the Earth canvas) */ paused?: boolean;
-  registry?: React.RefObject<Map<string, HTMLElement>>; /** New: raw projection output for the HTML label layer. */ projection?: React.RefObject<ProjectedCity[]>; onContextLost?: () => void; onAssetError?: () => void; onReady?: () => void; onStatus?: (s: string) => void; onStats?: (s: ReconStats) => void; sunI?: number; /** Look variant: v3 (default) or legacy fallback. */ variant?: Variant; /** the opening's warm sun glow, drawn in the final pass */ sunGlow?: boolean;
+  registry?: React.RefObject<Map<string, HTMLElement>>; /** ARS-145: 0 day … 1 night (Scene 14 turns the Kingdom to the night side; only the sun's direction changes) */ nightRef?: React.RefObject<number>; /** New: raw projection output for the HTML label layer. */ projection?: React.RefObject<ProjectedCity[]>; onContextLost?: () => void; onAssetError?: () => void; onReady?: () => void; onStatus?: (s: string) => void; onStats?: (s: ReconStats) => void; sunI?: number; /** Look variant: v3 (default) or legacy fallback. */ variant?: Variant; /** the opening's warm sun glow, drawn in the final pass */ sunGlow?: boolean;
 };
 const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Mutation helper (kept outside components so refs passed down as props can be updated). */
 function setRef<T>(r: { current: T }, v: T) { r.current = v; }
 function setUniform(m: THREE.ShaderMaterial, k: string, v: unknown) { m.uniforms[k].value = v; }
 export const sceneInfo = { calls: 0, triangles: 0 };
+const nightTmp = { a: new THREE.Vector3(), c: new THREE.Vector3(), t: new THREE.Vector3(), n: new THREE.Vector3() };
 function renderHdr(gl: THREE.WebGLRenderer, rt: THREE.WebGLRenderTarget, scene: THREE.Scene, camera: THREE.Camera, pass: { mat: THREE.ShaderMaterial; sc: THREE.Scene; cam: THREE.Camera }) {
   gl.info.autoReset = false; gl.info.reset(); gl.setRenderTarget(rt); gl.render(scene, camera); sceneInfo.calls = gl.info.render.calls; sceneInfo.triangles = gl.info.render.triangles; gl.setRenderTarget(null); setUniform(pass.mat, 'tDiffuse', rt.texture); gl.render(pass.sc, pass.cam);
 }
@@ -84,7 +85,7 @@ export function EarthScene(p: ReconProps & { tier: Tier; qualityRef: React.RefOb
   const variant: Variant = p.variant ?? 'v3'; const glbUrl = variant === 'legacy' ? NOTEX_GLB : NOTEX_GLB_V3; const gltf = useGLTF(glbUrl); const { actions, mixer, names } = useAnimations(gltf.animations, gltf.scene);
   const gl = useThree(s => s.gl); const scene = useThree(s => s.scene); const set = useThree(s => s.set); const size = useThree(s => s.size); const camState = useThree(s => s.camera);
   const [assets, setAssets] = useState<Assets | null>(null); const mats = useRef<Record<string, THREE.ShaderMaterial>>({}); const shift = useRef<number[] | null>(null);
-  const objs = useRef<{ clouds?: THREE.Mesh; border?: THREE.Mesh; outline?: THREE.Mesh; markers?: THREE.Points; sunDir: THREE.Vector3; cam?: THREE.PerspectiveCamera; markerPos: THREE.Vector3[]; fx?: V3Fx; shell?: THREE.ShaderMaterial; fadeT0?: number }>({ sunDir: new THREE.Vector3(0, 0, 1), markerPos: [] });
+  const objs = useRef<{ sunDay?: THREE.Vector3; nightOn?: boolean; surface?: THREE.Mesh; clouds?: THREE.Mesh; border?: THREE.Mesh; outline?: THREE.Mesh; markers?: THREE.Points; sunDir: THREE.Vector3; cam?: THREE.PerspectiveCamera; markerPos: THREE.Vector3[]; fx?: V3Fx; shell?: THREE.ShaderMaterial; fadeT0?: number }>({ sunDir: new THREE.Vector3(0, 0, 1), markerPos: [] });
   const v4Ref = useRef<EarthV4 | null>(null); const [sprites, setSprites] = useState<{ data: EarthV4; atlas: THREE.Texture } | null>(null); const stageRef = useRef(6); const stageProp = p.stage ?? 6; useEffect(() => { setRef(stageRef, stageProp); }, [stageProp]); const timings = useRef<Record<string, number>>({});
   const origCam = useRef<THREE.Camera | null>(null); const [legacyLoop] = useState(() => scheduler.legacy);
   const { onAssetError, onReady, format, progressive, qualityRef, tier } = p;
@@ -149,11 +150,14 @@ export function EarthScene(p: ReconProps & { tier: Tier; qualityRef: React.RefOb
   useEffect(() => {
     if (!assets) return; const g = gltf.scene; const o = objs.current; const find = (n: string) => g.getObjectByName(n) as THREE.Mesh | undefined;
     const sun = g.getObjectByName('SUN'); if (sun) { sun.updateWorldMatrix(true, false); o.sunDir.set(0, 0, 1).applyQuaternion(sun.getWorldQuaternion(new THREE.Quaternion())).normalize(); sun.traverse(x => { const l = x as THREE.DirectionalLight; if (l.isLight) l.intensity = 0; }); }
+    o.sunDay = o.sunDir.clone(); o.nightOn = false;
     const common = { uSunDir: { value: o.sunDir }, uSunI: { value: p.sunI ?? 1.0 } };
     const atmoI = variant === 'v3' ? 1.4 : 2.3;   // the v4 render keeps a thinner limb
     if (!mats.current.earth) {
       const box = variant === 'v3' ? REGION_V4 : REGION; const rb = [box.lon0, box.lon1, box.lat0, box.lat1].map(THREE.MathUtils.degToRad);
       mats.current.earth = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: EARTH_FRAG, uniforms: { ...common, uFade: { value: 0 }, uDay: { value: assets.day }, uRegion: { value: assets.region ?? assets.day }, uStage: { value: 6 }, uRegionMix: { value: 0 }, uRegionBox: { value: new THREE.Vector4(...rb) }, uV4: { value: variant === 'v3' ? 1 : 0 } } });
+      // ARS-145: Scene 14's night variant shares every uniform object with the day material (textures, sun, region), plus its own fill strength
+      mats.current.earthNight = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: EARTH_NIGHT_FRAG, uniforms: { ...mats.current.earth.uniforms, uNightFill: { value: 1 } } });
       mats.current.night = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: NIGHT_FRAG, transparent: true, depthWrite: false, uniforms: { ...common, uNight: { value: assets.night }, uTint: { value: COL.gold.clone() }, uStrength: { value: 2.2 } } });
       mats.current.ocean = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: OCEAN_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...common, uMask: { value: assets.mask }, uRough: { value: 0.12 }, uStrength: { value: 0.6 } } });
       mats.current.cloud = variant === 'v3'
@@ -190,6 +194,9 @@ export function EarthScene(p: ReconProps & { tier: Tier; qualityRef: React.RefOb
         window.__recon.ready = true;
       }
       onReady?.();
+      // ARS-145: build Scene 14's night program now, off the critical path, so the first night frame does not stall on a shader link
+      const surf = find('EARTH_SURFACE'), nm = mats.current.earthNight;
+      if (surf && nm && surf.material === mats.current.earth) { try { const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }); const prev = gl.getRenderTarget(); gl.setRenderTarget(rt); surf.material = nm; const pn = gl.compileAsync(surf, camState, scene); surf.material = mats.current.earth; gl.setRenderTarget(prev); await pn; rt.dispose(); } catch { /* compiled on first use */ } }
     })();
     return () => { active = false; };
   }, [assets, gltf, gl, scene, camState]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -263,6 +270,24 @@ export function EarthScene(p: ReconProps & { tier: Tier; qualityRef: React.RefOb
     if (!o.fadeT0) o.fadeT0 = performance.now(); m.earth.uniforms.uFade.value = ss(0, 900, performance.now() - o.fadeT0); const st = stageRef.current; const prog = Math.min(1, Math.max(0, (p.progressRef ? p.progressRef.current : p.progress) ?? 0));
     drive(mixer, actions as never, prog, false, GLB_SECONDS);
     const v4 = v4Ref.current; if (o.cam && v4) applyV4Camera(o.cam, v4, prog);
+    // ARS-145 Scene 14: night over the Kingdom. The sun moves to the far side of the globe from Arabia (41° short of straight behind, towards
+    // where the day sun stood), so the Kingdom is dark, its real city lights glow gold and a thin lit crescent stays at the limb. Night 0: the
+    // approved sun, untouched.
+    const night = p.nightRef?.current ?? 0;
+    if ((night > 0 || o.nightOn) && o.sunDay) {
+      o.nightOn = night > 0;
+      if (night > 0) {
+        const root = gltf.scene.getObjectByName('EARTH_GLOBE_ROOT');
+        if (root) {
+          const c = root.getWorldPosition(nightTmp.c), nA = root.localToWorld(lonLatToVec3(44, 23.5, 1, nightTmp.a)).sub(c).normalize();
+          const t = nightTmp.t.copy(o.sunDay).addScaledVector(nA, -o.sunDay.dot(nA)); if (t.lengthSq() < 1e-6) t.set(0, 1, 0); t.normalize();
+          nightTmp.n.copy(nA).multiplyScalar(-0.75).addScaledVector(t, 0.66).normalize();
+          o.sunDir.copy(o.sunDay).lerp(nightTmp.n, night).normalize();
+          m.earthNight.uniforms.uNightFill.value = 1 - 0.7 * night;   // the shadow side keeps 0.3 of its daylight fill: the night side reads dark
+          const surf = o.surface ??= gltf.scene.getObjectByName('EARTH_SURFACE') as THREE.Mesh | undefined; if (surf && surf.material === m.earth) surf.material = m.earthNight;
+        }
+      } else { o.sunDir.copy(o.sunDay); const surf = o.surface; if (surf && surf.material === m.earthNight) surf.material = m.earth; }
+    }
     if (v4 && variant === 'v3') { m.cloud.uniforms.uClear.value = at100(v4.clear, prog); const tall = size.width / size.height < 0.8 ? ss(0.945, 0.99, prog) : 0;   // portrait sees past the globe's edge: close the clouds earlier
       earthDeck.cover = st >= 6 && overrides.earthCloudCover ? Math.max(at100(v4.white, prog), tall) : 0; earthDeck.travel = (prog - 1) * 6; }
     const cam = o.cam; if (cam) { const f = prog * 100, i = Math.min(99, Math.floor(f)), t = f - i; const s2 = st >= 5 && shift.current ? shift.current[i] * (1 - t) + shift.current[i + 1] * t : 0; const portraitZoom = size.width / size.height < 0.8 && st >= 6 ? 1 + 1.1 * Math.min(1, Math.max(0.3, (size.height - 520) / 300)) * (1 - ss(0.1, 0.42, prog)) : 1; fitCamera(cam, size.width, size.height, s2, portraitZoom); }
@@ -296,7 +321,7 @@ const SUN_GLOW_GLSL = `if (uGlow > 0.0) { vec2 q = vec2((vUv.x - 0.62) / 0.30, (
   vec3 c0 = vec3(1.0, 0.839, 0.549) * 0.20, c1 = vec3(1.0, 0.804, 0.471) * 0.09;
   vec3 g = d < 0.45 ? mix(c0, c1, d / 0.45) : mix(c1, vec3(0.0), clamp((d - 0.45) / 0.33, 0.0, 1.0));
   gl_FragColor.rgb += g * uGlow * (1.0 - gl_FragColor.rgb); }`;
-export function Composer({ exposure, samples, glow = false }: { exposure: number; samples: number; /** draw the opening's sun glow in this pass */ glow?: boolean }) {
+export function Composer({ exposure, samples, glow = false, nightRef }: { exposure: number; samples: number; /** draw the opening's sun glow in this pass */ glow?: boolean; /** ARS-145: the glow goes as night falls (Scene 14) */ nightRef?: React.RefObject<number> }) {
   const gl = useThree(s => s.gl); const size = useThree(s => s.size); const dpr = useThree(s => s.viewport.dpr);
   const rt = useMemo(() => new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples, depthBuffer: true, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }), [samples]);
   const pass = useMemo(() => { const mat = new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: null as THREE.Texture | null }, uExp: { value: 1 }, uGlow: { value: 0 } }, depthTest: false, depthWrite: false,
@@ -308,7 +333,8 @@ export function Composer({ exposure, samples, glow = false }: { exposure: number
   useEffect(() => { setUniform(pass.mat, 'uGlow', glow ? 1 : 0); }, [pass, glow]);
   useEffect(() => () => { rt.dispose(); pass.mat.dispose(); pass.sc.children.forEach(c => (c as THREE.Mesh).geometry.dispose()); }, [rt, pass]);
   const tm = useRef(true);
-  useFrame(({ scene, camera }) => { if (perf.off('post')) { gl.setRenderTarget(null); gl.render(scene, camera); drawDeck(gl, size.width / size.height); return; }   // Phase 0 switch: no HDR target, no final pass
+  useFrame(({ scene, camera }) => { if (glow && nightRef) setUniform(pass.mat, 'uGlow', 1 - (nightRef.current ?? 0));
+    if (perf.off('post')) { gl.setRenderTarget(null); gl.render(scene, camera); drawDeck(gl, size.width / size.height); return; }   // Phase 0 switch: no HDR target, no final pass
     applyComposerOverrides(gl, pass.mat, exposure, tm); renderHdr(gl, rt, scene, camera, pass); drawDeck(gl, size.width / size.height); }, 1);
   return null;
 }

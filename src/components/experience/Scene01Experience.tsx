@@ -15,6 +15,7 @@ import { scene01Progress, scene02Progress, scene04Progress } from '@/lib/scene01
 import { Scene03Content } from './Scene03Content';
 import { Scene02Content } from './Scene02Content';
 import { CAR_WARP, DIVE_WARP, EARTH_WARP } from '@/lib/scene01/warp';
+import { SCALE, carGone, earthNight, earthProgress, scale } from '@/lib/scene01/scale';
 import { Scene03HorseCanvas } from './Scene03HorseCanvas';
 import { Scene03BlenderCanvas } from './Scene03BlenderCanvas';
 import { readVariant } from '@/lib/recon/variant';
@@ -70,7 +71,7 @@ export function Scene01Experience({ lang }: { lang: Lang }) {
 }
 
 function Scene01Live({ lang, enabled, onFallback }: { lang: Lang; enabled: boolean; onFallback: (reason: FallbackReason) => void }) {
-  const compact = useSyncExternalStore(subscribeCompact, isCompact, () => true); const L = lengths(compact); const later = useMemo(() => LATER(L.spans), [L.spans]); const [ready, setReady] = useState(false); const [shell, setShell] = useState(false); const [earthPaused, setEarthPaused] = useState(false); const [variant] = useState(() => readVariant());
+  const compact = useSyncExternalStore(subscribeCompact, isCompact, () => true); const L = lengths(compact); const later = useMemo(() => LATER(L.spans), [L.spans]); const [ready, setReady] = useState(false); const [shell, setShell] = useState(false); const [earthPaused, setEarthPaused] = useState(false); const [scaleOn, setScaleOn] = useState(false); const [variant] = useState(() => readVariant());
   const projection = useRef<ProjectedCity[]>([]); const lowFps = useRef(0);
   const onStats = useCallback((s: ReconStats) => {
     if (!document.hidden && s.quality === 'low' && s.tier === 'low' && s.frames >= 30 && s.fps < 20) {
@@ -147,11 +148,17 @@ function Scene01Live({ lang, enabled, onFallback }: { lang: Lang; enabled: boole
     const root = document.documentElement; root.dataset.sky = 'space';
     const offPause = scene02Progress.subscribe(p => setEarthPaused(prev => { const next = p > 0.06; return prev === next ? prev : next; }));
     const updSky = () => { const next = scene04Progress.ref.current > 0.66 ? 'space' : scene01Progress.ref.current > 0.9 || scene02Progress.ref.current > 0.02 ? 'day' : 'space'; /* the last third of the car drive is the dark Smart Parking garage: light text again */ if (root.dataset.sky !== next) root.dataset.sky = next; };   // header flips to daylight tokens as the clouds fill the frame
-    const labFade = (p: number) => { const t = Math.min(1, Math.max(0, (p - 0.86) / 0.09)); root.style.setProperty('--labels-o', String(1 - t * t * (3 - 2 * t))); };   // city labels fade out as the clouds cover the globe
+    const labFade = () => { const s = scale.ref.current; if (s > 0) { root.style.setProperty('--labels-o', String(ss_(SCALE.labels[0], SCALE.labels[1], s))); return; }   // ARS-145: back with the Earth in Scene 14
+      const t = Math.min(1, Math.max(0, (scene01Progress.ref.current - 0.86) / 0.09)); root.style.setProperty('--labels-o', String(1 - t * t * (3 - 2 * t))); };   // city labels fade out as the clouds cover the globe
     const offLab = scene01Progress.subscribe(labFade);
+    const offScale = scale.subscribe(p => { labFade(); const on = p >= SCALE.wake; setScaleOn(prev => prev === on ? prev : on); });   // the Earth draws again just before the car hands over to it
     const offSky1 = scene01Progress.subscribe(updSky), offSky2 = scene02Progress.subscribe(updSky), offSky3 = scene04Progress.subscribe(updSky); const offSky = () => { offSky1(); offSky2(); offSky3(); };
-    const off2 = scene02Progress.subscribe(p => { const el = s2box.current; if (!el) return; const shown = ss_(0, 0.05, p); el.style.opacity = String(shown); el.style.visibility = p > 0 ? 'visible' : 'hidden'; const b = s3box.current; if (b) { b.style.opacity = String(shown); b.style.visibility = p > 0 ? 'visible' : 'hidden'; }   /* one desert from the dive to the walk */ const st = el.parentElement; st?.setAttribute('data-s2', String(p > 0)); st?.style.setProperty('--s2-scrim', String(1 - ss_(0.02, 0.40, p))); st?.style.setProperty('--s2-text', String(1 - ss_(0, 0.06, p))); });
-    return () => { off2(); offSky(); offLab(); root.style.removeProperty('--labels-o'); offPause(); delete root.dataset.sky; };
+    // ARS-145: in Scene 14 the deserts stay hidden once the car has gone (the Earth is back on top), so they neither show nor render
+    const deserts = (p: number) => { const el = s2box.current; if (!el) return; const gone = carGone(), shown = gone ? 0 : ss_(0, 0.05, p), on = p > 0 && !gone; el.parentElement?.setAttribute('data-s14', String(gone)); el.style.opacity = String(shown); el.style.visibility = on ? 'visible' : 'hidden'; const b = s3box.current; if (b) { b.style.opacity = String(shown); b.style.visibility = on ? 'visible' : 'hidden'; }   /* one desert from the dive to the walk */ const st = el.parentElement; st?.setAttribute('data-s2', String(p > 0)); st?.style.setProperty('--s2-scrim', String(1 - ss_(0.02, 0.40, p))); st?.style.setProperty('--s2-text', String(1 - ss_(0, 0.06, p))); };
+    const off2a = scene02Progress.subscribe(deserts);
+    const off2b = scale.subscribe(() => deserts(scene02Progress.ref.current));
+    const off2 = () => { off2a(); off2b(); };
+    return () => { off2(); offSky(); offLab(); offScale(); root.style.removeProperty('--labels-o'); offPause(); delete root.dataset.sky; };
   }, [enabled, blender]);
   return (
     <>
@@ -159,7 +166,7 @@ function Scene01Live({ lang, enabled, onFallback }: { lang: Lang; enabled: boole
     <ScrollController gate={enabled ? gate : undefined} lengthVh={L.total} split={L.split} split2={L.split2} split3={L.split3} later={later} warp4={CAR_WARP} warp1={EARTH_WARP} warp2={DIVE_WARP} touch={compact} locked={loading}>
       <div className="s01-poster" data-hidden={ready} aria-hidden="true" />
       <div className="s01-canvas" data-ready={ready} data-shell={shell}>
-        {enabled && <CanvasBoundary onError={onAssetError}><ExperienceCanvas sunGlow onShell={onShell} paused={earthPaused} variant={variant} progressRef={scene01Progress.ref} projection={projection} onReady={onReady} onContextLost={onLost} onAssetError={onAssetError} onStats={onStats} /></CanvasBoundary>}
+        {enabled && <CanvasBoundary onError={onAssetError}><ExperienceCanvas sunGlow onShell={onShell} paused={earthPaused && !scaleOn} variant={variant} progressRef={earthProgress} nightRef={earthNight} projection={projection} onReady={onReady} onContextLost={onLost} onAssetError={onAssetError} onStats={onStats} /></CanvasBoundary>}
       </div>
       <div className="s01-sun" aria-hidden="true" />
       {enabled && <div ref={s2box} className="s02-canvas" aria-hidden="true">{mount2 && !blender && <Scene03HorseCanvas />}</div>}

@@ -52,6 +52,12 @@ void main(){
   gl_FragColor = vec4(col, 1.0);${TAIL}
 }`;
 
+/** ARS-145 Scene 14 (the Kingdom at night): the same Earth shader with the shadow side's daylight fill scaled by uNightFill. A separate program
+ *  that only Scene 14 uses, so Scene 01's program stays byte-for-byte the approved one. */
+export const EARTH_NIGHT_FRAG = EARTH_FRAG.replace('uniform float uV4;', 'uniform float uV4;\nuniform float uNightFill;')
+  .replace('(1.0 - 0.5 * ss(0.0, 0.5, ndl)); // daylight', '(1.0 - 0.5 * ss(0.0, 0.5, ndl)) * uNightFill; // daylight');
+
+
 /** Night lights shell: NASA Black Marble tinted Light Gold, only on the unlit hemisphere, alpha = light intensity. */
 export const NIGHT_FRAG = /* glsl */ `
 uniform sampler2D uNight; uniform vec3 uSunDir; uniform vec3 uTint; uniform float uStrength;

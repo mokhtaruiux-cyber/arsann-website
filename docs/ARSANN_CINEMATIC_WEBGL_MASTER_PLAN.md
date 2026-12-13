@@ -1667,3 +1667,50 @@ Report: `docs/audit/2026-12-11-loading/LOADING_REPORT.md`. Harness and the V30 L
   - Noise note: with the table off, Scene 13's `app-fly` frame differs by 19 px at 1/255 between the build before and after the table change (same code chunks, the table is not loaded with `-pvs`); a repeat on the same build is identical. Rounding-level, Scene 13 only.
 - **Blender integrity:** 66/68 files unchanged against the after-Scene-12 list; only the services work copy (`6327a863…`) and its backup (`8ab8dc87…`, the Scene 12 state) changed (`~/ARSANN/_backups/2026-12-13-batch-c/blender_checksums_after_scene13.sha256`).
 - **Owner review needed:** the flight and its timing; the phone mock-up's look and placement (on desktop it covers the "ARSANN Smart Parking" sign at street level); the app's names and numbers (from the reference, illustrative); the Arabic wording; whether to add the reference's 8-item feature list (Find parking, Navigate, Enter, Pay, Request valet vehicle, Manage sessions, EV charging, Receipts · history), which is not on the page.
+
+## 40. ARS-145: Scene 14 "Across the Kingdom" (2026-12-14, batch C, local)
+
+- **Owner choices (2026-12-14):**
+  - Look: **the Kingdom at night** on our Scene 01 Earth. Only the sun's direction changes. The gold border, the 8 city labels and the gold arcs stay.
+  - Transition: **through the dark to the Earth.** Scene 13's garage fades to the night sky, then the Earth comes up over the Kingdom with a slow pull-back.
+  - Counters: **the reference figures** 100+, 10M+, 8 and 24/7, to be confirmed.
+- **No Blender work, no new asset.** The Earth canvas has stayed mounted (paused) since the dive, so Scene 14 only makes it draw again. The car film ends with Scene 13, so the visibility table is unchanged.
+- **Page:**
+  - **`lib/scene01/scale.ts` (new)** holds Scene 14's timings. The dark layer goes from 0 to 1 over 0–0.10 and lifts over 0.10–0.22. The city labels return over 0.14–0.26. The Earth canvas wakes at 0.06, under the car, so the two renderers overlap only for 0.04 of the scene (12 vh).
+    - The Earth renders Scene 01's progress 0.855 (the Kingdom close-up) and pulls back to 0.80 ("Every place, connected"), so the border, markers and arcs are Scene 01's own.
+    - It exports `earthProgress` and `earthNight`. With Scene 14 at 0 they return Scene 01's progress and 0, so Scene 01 reads exactly what it read before.
+  - **`EarthScene.tsx`, night.** With `nightRef` > 0 the shared `uSunDir` moves to the far side of the globe from Arabia (lon 44°, lat 23.5°).
+    - It sits 41° short of straight behind, toward where the day sun stood. The Kingdom is dark, its real city lights (the NIGHT layer) glow, and a thin lit crescent stays at the limb.
+    - At night the Earth surface uses a separate program, `EARTH_NIGHT_FRAG` (`shaders.ts`). It is the Earth shader with the shadow side's "daylight fill" scaled by `uNightFill` (0.3 at night) and shares every uniform with the day material.
+      - Scene 01's program is the committed text, byte for byte. A first version with the uniform inside the day shader moved 5–29 pixels per frame by 1/255 (compiler rounding), so it was split out.
+      - The night program is built once after the Earth is ready, off the critical path, so the first night frame doesn't wait on a shader link.
+    - The opening's warm sun glow in the composer is off at night.
+    - At 0 the approved day sun is restored exactly (`sunDay`).
+  - **`Scene01Experience.tsx`:** the Earth canvas is unpaused from Scene 14's wake point, with `progressRef={earthProgress}` and `nightRef={earthNight}`. Once the car has gone (`carGone`, Scene 14 ≥ 0.10), the deserts stay hidden and don't render. `data-s14` lets the city labels come back (`--labels-o`).
+  - **`Scene04CarLive.tsx`:** the car hides once the dark layer covers it. That also clears `data-car-cover`, so the car stops drawing. Its labels fade into the dark with the garage.
+  - **`Scene03Content.tsx` + `scene05.ts` SCENE14:**
+    - The dark layer is `.s14-dark` (#03050c), above the car and below the text. Scene 13's heading, sub and phone fade out over Scene 14's first 4 %.
+    - Eyebrow "14 — SCALE" / "١٤ — الانتشار"; heading "Across the Kingdom." / "في أنحاء المملكة.". The heading is from the reference and is also Scene 01's 65 % line.
+    - Four counters count up in turn from 0.34 (Arabic-Indic digits in Arabic): 100+ Locations, 10M+ Vehicle interactions a year, 8 Saudi cities, and 24/7 Operations, which is shown whole and not counted. The screen-reader text is the final value.
+    - Desktop: one row under the heading. Phone: two by two.
+  - **`SceneLabels.tsx`** follows `earthProgress`, and the Scene 14 text is a no-label zone. `scenes.ts`: `scale` is live (300 vh).
+  - Checkpoints: bench `scale` (0.7, Earth renderer); reference frame `scale-night` (0.9).
+- **Checked on the page (dev server):**
+  - 800×600 desktop (EN) at Scene 14's 0.05 (garage half dark), 0.17 (the Earth coming out of the dark) and 0.7 (night Kingdom, 8 labels, arcs, counters at 100+ / 10M+ / 8 / 24/7). 375×812 phone (AR) at 0.7: two-by-two counters in Arabic-Indic digits, the city labels clear of the text.
+  - Scroll back to Scene 13: the car, the phone and the garage label return and the dark layer is off. Scroll back to Scene 01: the day Earth, sun restored.
+  - No console errors from this change.
+- **Scene 01 unchanged** (Studio builds, ambient clock frozen, Scene 01 progress 0.3, 0.5, 0.62, 0.7, 0.75, 0.8, 0.84, 0.855 and 0.9, before = `e73a136`):
+  - Phone: 9/9 identical. Desktop: 8/9 identical.
+  - Desktop 0.9 (cloud cover) differs by 6,878 px at up to 16/255. The before build differs from itself on a repeat by the same amount (6,878 px, 16/255), so this is that frame's run-to-run noise.
+  - The golden harness's `earth-arcs` and `earth-network` frames now land in the horse and car scenes (they are mapped from the RC1 layout). There, the before build differs from itself by up to 18.6 %, so they were replaced by the direct Scene 01 positions above.
+- **Scenes 04–13 unchanged** (`car-identity`, every car checkpoint, against the Scene 13 build, table off): 16/16 identical on desktop and on phone, including Scene 13's `app-fly` and `app`. The visibility table is unchanged (Scene 14 adds no car frames).
+- **Frame time** (diagnostics build, desktop 1512×982 @2×, uncapped):
+  - `scale`: p50 4.7 ms, p95 19.4 ms, no frame over 33 ms. Only the Earth draws (GPU p50 7.9 ms); the car and desert draw nothing.
+  - Scene 01's `earth-cities` is p50 4.0 / p95 19.2 ms (GPU 7.8 ms); Scene 13's `app` is p50 5.7 / p95 8.2 ms.
+- **Blender integrity:** 68/68 files unchanged against `~/ARSANN/_backups/2026-12-13-batch-c/blender_checksums_after_scene13.sha256`.
+- **Owner review needed:**
+  - The counter figures (from the reference, "to confirm").
+  - The Arabic eyebrow and heading.
+  - The heading repeats Scene 01's 65 % line ("Across the Kingdom.").
+  - The dark hand-over's length (10 % of the scene in, 12 % out) and the pull-back.
+  - Sound: the car and city layer (`lib/sound/carLayer.ts`) stays on after the car scene, so Scene 13's garage ambience carries on over the Earth. It is unchanged here; a fade-out with the dark (or a quiet space bed) is a choice for the owner.

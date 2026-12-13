@@ -38,6 +38,8 @@ export const CHECKPOINTS: Checkpoint[] = [
   { id: 'digital', scene: 'digital', prog: 0.9, label: 'Operating system: night city, data layer, panels', renderer: 'car' },
   { id: 'app-fly', scene: 'app', prog: 0.55, label: 'App: flying down to the chosen garage', renderer: 'car' },
   { id: 'app', scene: 'app', prog: 0.95, label: 'App: street level at the garage entrance, night', renderer: 'car' },
+  // ARS-145: Scene 14 draws our Scene 01 Earth again (the car is hidden)
+  { id: 'scale', scene: 'scale', prog: 0.7, label: 'Scale: the Kingdom at night, counters', renderer: 'earth' },
 ];
 export const QUICK = ['earth-cities', 'handoff-earth-desert', 'landing-madinah', 'horse-close', 'handoff-desert-car', 'car-drive', 'car-overview', 'car-garage', 'paid', 'ev'];
 const WARPS: Record<string, Warp> = { earth: EARTH_WARP, landing: DIVE_WARP, car: CAR_WARP };
