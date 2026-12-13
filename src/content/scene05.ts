@@ -78,7 +78,7 @@ export const SCENE11 = {
   at: [0.04, 0.12, 1.2, 1.3] as [number, number, number, number],
   subAt: [0.7, 0.77] as [number, number],   // once the steam starts (film 2603 of 2262–2749)
   en: { head: 'Steam. Not water.', sub: 'A premium amenity inside the journey.' },
-  ar: { head: 'بخار. لا ماء.', sub: 'خدمة متميّزة ضمن الرحلة.' },
+  ar: { head: 'بالبخار، لا بالماء.', sub: 'خدمة متميّزة ضمن الرحلة.' },
 };
 export const SCENE11_EYEBROW: Record<Lang, string> = { en: '11 — STEAM WASH', ar: '١١ — الغسيل بالبخار' };
 export const SCENE11_NUM: Record<Lang, string> = { en: '11', ar: '١١' };
