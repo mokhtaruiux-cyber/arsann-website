@@ -18,9 +18,10 @@ export const IDENTITY: Warp = { f: x => x, inv: x => x };
 
 /** Scene 01: the Earth part keeps 90 % of the scroll, and the white cloud cover at the end (84 % .. 100 %) passes in the last 10 %, about half its previous distance. */
 export const EARTH_WARP = warp([[0, 0], [0.9, 0.84], [1, 1]]);
-/** Scene 02, the landing over Madinah: the clouds break quickly, the MADINAH marker and its gold lines keep most of the scroll,
- *  then a short descent straight to the horse (it reads as one desert, not two). */
-export const DIVE_WARP = warp([[0, 0], [0.1, 0.17], [0.77, 0.69], [1, 1]]);
+/** Scene 02, the landing over Riyadh. Owner 2026-12-13: keep the clouds, pass the bare high desert quickly and arrive at the horse and man.
+ *  The landing shrank from 150 to 80 vh (lib/story/scenes.ts): the clouds keep about their scroll, the stretch between them and the horse
+ *  (marker and gold arcs over empty sand) goes from 100 vh to 18, the final descent to the horse keeps about 40. */
+export const DIVE_WARP = warp([[0, 0], [0.28, 0.25], [0.5, 0.75], [1, 1]]);
 /** Scene 04, the car film (owner 2026-12-07: "camera feeling fix", the flight to the garage gentle, nothing else changed). Measured from the
  *  live camera: the climb to the city view (film frames ~70-100) and the drop to the garage (~140-190) change height by up to 40 % per frame.
  *  Those passages get more scroll (weight 1 + 3 x height-change rate, smoothed over ±10 frames, height changes below 4 m ignored); the drive's

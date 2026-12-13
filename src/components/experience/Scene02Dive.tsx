@@ -138,7 +138,7 @@ export function Scene02Dive({ progressRef, activeRef, onReady }: { progressRef: 
       <div ref={host} style={{ position: 'absolute', inset: 0 }} />
       <div ref={label} style={{ position: 'absolute', left: 0, top: 0, opacity: 0, pointerEvents: 'none', willChange: 'transform' }}>
         <i style={{ position: 'absolute', left: -4, top: -4, width: 8, height: 8, borderRadius: 8, background: '#fff0c2', boxShadow: '0 0 6px #c98a10, 0 0 14px #c98a10' }} />
-        <span style={{ position: 'absolute', left: 16, top: 0, transform: 'translateY(-50%)', whiteSpace: 'nowrap', fontWeight: 600, fontSize: 18, letterSpacing: '.14em', color: '#ffd978', textShadow: '0 0 2px rgba(70,40,0,.95), 0 1px 3px rgba(70,40,0,.9), 0 0 8px rgba(120,75,0,.6), 0 0 16px rgba(255,200,70,.55)' }}>MADINAH</span>
+        <span style={{ position: 'absolute', left: 16, top: 0, transform: 'translateY(-50%)', whiteSpace: 'nowrap', fontWeight: 600, fontSize: 18, letterSpacing: '.14em', color: '#ffd978', textShadow: '0 0 2px rgba(70,40,0,.95), 0 1px 3px rgba(70,40,0,.9), 0 0 8px rgba(120,75,0,.6), 0 0 16px rgba(255,200,70,.55)' }}>RIYADH</span>
       </div>
     </div>
   );
