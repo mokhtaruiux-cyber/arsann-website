@@ -45,9 +45,8 @@ void main(){
 }`;
 const FRAG = `
 varying float vAlpha; varying vec4 vSeed; varying float vAge;
-float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }
+uniform sampler2D uNoise;   // value noise, 32 cells a side, baked once (working it out per pixel took the wash from 23 to 11 fps on a vivo V23e)
+float n(vec2 p){ return texture2D(uNoise, p / 32.0).r; }
 void main(){
   vec2 q = gl_PointCoord - 0.5; float r = length(q) * 2.0;
   if (r > 1.0) discard;
@@ -57,6 +56,20 @@ void main(){
   if (a < 0.004) discard;
   gl_FragColor = vec4(vec3(0.9, 0.915, 0.93) * (0.92 + 0.12 * cloud), a);
 }`;
+
+/** The same value noise the shader used to work out for every pixel: hashed lattice values, smoothstep between them; 8 texels a cell, repeating every 32. */
+function noiseTexture() {
+  const CELLS = 32, SIZE = 256, h = (x: number, y: number) => { const v = Math.sin((x % CELLS) * 127.1 + (y % CELLS) * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const data = new Uint8Array(SIZE * SIZE * 4);
+  for (let j = 0, k = 0; j < SIZE; j++) for (let i = 0; i < SIZE; i++, k += 4) {
+    const x = (i + 0.5) * CELLS / SIZE, y = (j + 0.5) * CELLS / SIZE, x0 = Math.floor(x), y0 = Math.floor(y);
+    const fx = (x - x0) * (x - x0) * (3 - 2 * (x - x0)), fy = (y - y0) * (y - y0) * (3 - 2 * (y - y0));
+    data[k] = Math.round(255 * THREE.MathUtils.lerp(THREE.MathUtils.lerp(h(x0, y0), h(x0 + 1, y0), fx), THREE.MathUtils.lerp(h(x0, y0 + 1), h(x0 + 1, y0 + 1), fx), fy));
+  }
+  const t = new THREE.DataTexture(data, SIZE, SIZE);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+  return t;
+}
 
 export function createSteam(emitters: SteamEmitter[]) {
   const list = emitters.slice(0, MAX);
@@ -82,7 +95,7 @@ export function createSteam(emitters: SteamEmitter[]) {
   const on = new Float32Array(MAX);
   const mat = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, toneMapped: false, fog: false,
-    uniforms: { uTime: { value: 0 }, uOn: { value: on }, uScale: { value: 800 } },
+    uniforms: { uTime: { value: 0 }, uOn: { value: on }, uScale: { value: 800 }, uNoise: { value: noiseTexture() } },
   });
   const points = new THREE.Points(geo, mat); points.frustumCulled = true; points.renderOrder = 5;
   const group = new THREE.Group(); group.add(points); group.visible = false;
@@ -103,6 +116,6 @@ export function createSteam(emitters: SteamEmitter[]) {
     mat.uniforms.uScale.value = height / (2 * Math.tan(THREE.MathUtils.degToRad(fov) / 2));
     return any;
   };
-  const dispose = () => { geo.dispose(); mat.dispose(); };
+  const dispose = () => { geo.dispose(); mat.uniforms.uNoise.value.dispose(); mat.dispose(); };
   return { group, update, dispose };
 }
