@@ -161,3 +161,36 @@ export const SCENE14 = {
 };
 export const SCENE14_EYEBROW: Record<Lang, string> = { en: '14 — SCALE', ar: '١٤ — الانتشار' };
 export const SCENE14_NUM: Record<Lang, string> = { en: '14', ar: '١٤' };
+
+/** Scene 15 Sectors (ARS-146, owner 2026-12-14): the city again by day, from a high three-quarter view gliding up the boulevard and slowing
+ *  over one existing place per sector, in route order (south to north). A card per sector with a counter (01 / 08) and a dash row; names and
+ *  lines from the reference, no heading of our own. Arabic drafted, awaits owner/PM review. Timings are FILM frames into Scene 15
+ *  (550 frames; the camera stops at 70 + 60 * i, Blender script a15_scene15_sectors.py), so the card follows the camera exactly. */
+export const SCENE15 = {
+  frames: 550,
+  stops: [70, 130, 190, 250, 310, 370, 430, 490],
+  in: [46, 58] as [number, number],       // the eyebrow, counter, dash row and first card come in as the dark finishes lifting
+  swap: 8,                                  // a card goes over the 8 frames before the midpoint between two stops, the next comes in over the 8 after it
+  en: [
+    { name: 'Entertainment', line: 'Large-scale traffic management.' },
+    { name: 'Business districts', line: 'Ticketless every morning.' },
+    { name: 'Public parking', line: 'Smart meters, fair streets.' },
+    { name: 'Healthcare', line: 'High-throughput parking.' },
+    { name: 'Residential', line: 'Permits without paper.' },
+    { name: 'Hospitality', line: 'Valet, engineered.' },
+    { name: 'Retail', line: 'Guidance to the last bay.' },
+    { name: 'Events', line: 'Arrival at scale.' },
+  ],
+  ar: [
+    { name: 'الترفيه', line: 'إدارة حركة على نطاق واسع.' },
+    { name: 'مناطق الأعمال', line: 'بلا تذاكر كل صباح.' },
+    { name: 'المواقف العامة', line: 'عدادات ذكية وشوارع عادلة.' },
+    { name: 'الرعاية الصحية', line: 'مواقف عالية الاستيعاب.' },
+    { name: 'السكنية', line: 'تصاريح بلا ورق.' },
+    { name: 'الضيافة', line: 'صفّ السيارات، بهندسة دقيقة.' },
+    { name: 'التجزئة', line: 'إرشاد حتى آخر موقف.' },
+    { name: 'الفعاليات', line: 'وصول على نطاق واسع.' },
+  ],
+};
+export const SCENE15_EYEBROW: Record<Lang, string> = { en: '15 — SECTORS', ar: '١٥ — القطاعات' };
+export const SCENE15_NUM: Record<Lang, string> = { en: '15', ar: '١٥' };

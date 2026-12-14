@@ -278,6 +278,12 @@ html.lenis, html.lenis body{ height:auto; }
 .s14-v{ margin:0; font-weight:500; font-size:clamp(28px, 2.6vw, 48px); line-height:1; letter-spacing:-.01em; color:var(--arsann-stone); font-variant-numeric:tabular-nums; }
 .s14-k{ color:var(--arsann-light-gold); max-width:16ch; line-height:1.3; }
 @media (max-width:640px){ .s14-counters{ grid-template-columns:repeat(2, auto); gap:14px 26px; } .s14-v{ font-size:28px; } }
+/* Scene 15 Sectors (ARS-146): the counter (01 / 08) and dash row over one card per sector; the cards share one grid cell and swap between stops */
+.s15-count{ display:flex; align-items:center; gap:clamp(12px, 1.2vw, 20px); color:var(--arsann-stone); }
+.s15-n{ font-weight:500; font-size:clamp(14px, 1vw, 18px); letter-spacing:.04em; font-variant-numeric:tabular-nums; } .s15-n > span{ color:var(--arsann-light-gold); }
+.s15-dashes{ display:flex; gap:6px; align-items:center; } .s15-dashes i{ display:block; width:22px; height:2px; background:rgba(var(--edge),.35); transition:width .3s ease, background .3s ease; } .s15-dashes i[data-active="true"]{ width:44px; background:var(--arsann-light-gold); }
+.s15-cards{ display:grid; } .s15-card{ grid-area:1 / 1; display:flex; flex-direction:column; gap:clamp(12px,1.2vw,24px); will-change:opacity; }
+@media (max-width:640px){ .s15-dashes i{ width:14px; } .s15-dashes i[data-active="true"]{ width:28px; } }
 /* Scene 13 App (ARS-144): the app as a glass phone over the night city, on the right (the copy is on the left in both languages); the first
    row is chosen and "Navigate" pressed as the camera starts to fly. Page UI, like the Scene 12 cards. */
 .s13-phone{ position:absolute; top:0; bottom:0; right:var(--m); margin-block:auto; height:fit-content; width:clamp(232px, 16.5vw, 292px); box-sizing:border-box; padding:12px 14px 10px;

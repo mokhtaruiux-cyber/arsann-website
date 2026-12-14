@@ -40,6 +40,8 @@ export const CHECKPOINTS: Checkpoint[] = [
   { id: 'app', scene: 'app', prog: 0.95, label: 'App: street level at the garage entrance, night', renderer: 'car' },
   // ARS-145: Scene 14 draws our Scene 01 Earth again (the car is hidden)
   { id: 'scale', scene: 'scale', prog: 0.7, label: 'Scale: the Kingdom at night, counters', renderer: 'earth' },
+  { id: 'sectors-high', scene: 'sectors', prog: 0.09, label: 'Sectors: the whole city from high above as the dark lifts', renderer: 'car' },
+  { id: 'sectors', scene: 'sectors', prog: 0.784, label: 'Sectors: Retail, Kingdom Centre from the south-east, day', renderer: 'car' },
 ];
 export const QUICK = ['earth-cities', 'handoff-earth-desert', 'landing-madinah', 'horse-close', 'handoff-desert-car', 'car-drive', 'car-overview', 'car-garage', 'paid', 'ev'];
 const WARPS: Record<string, Warp> = { earth: EARTH_WARP, landing: DIVE_WARP, car: CAR_WARP };

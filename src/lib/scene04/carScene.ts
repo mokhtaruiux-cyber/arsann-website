@@ -63,7 +63,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         data.frames.push(...d.frames);
         await breathe();
         segments.push({ id: L.id, from, to: data.frames.length - 1 });
-        data.points.push(...(d.labels ?? []).map((l: any) => ({ ...l, from: from + (L.labelAt ?? 0), to: L.labelTo == null ? Infinity : from + L.labelTo, near: L.near ?? 16 })));
+        // ARS-146: a label with its own window (f0/f1, film frames into its scene: Scene 15's sector names) is shown only then
+        data.points.push(...(d.labels ?? []).map((l: any) => ({ ...l, from: from + (l.f0 ?? L.labelAt ?? 0), to: l.f1 != null ? from + l.f1 : L.labelTo == null ? Infinity : from + L.labelTo, near: L.near ?? 16 })));
         steamPts.push(...(d.steam ?? []));
         dataPaths.push(...(d.paths ?? [])); dataRings.push(...(d.rings ?? []));
         for (const st of [1, 2, 3]) laterStages.push([st + base, await unzip(`s${st}.bin.gz`)]);
@@ -1100,8 +1101,10 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const dataLayer = digital && (dataPaths.length || dataRings.length) ? createDataLayer(dataPaths, dataRings) : null;
     if (dataLayer) { dataLayer.group.userData.perf = 'datalayer'; world.add(dataLayer.group); }
     const sstep = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };
+    // Scene 15 (ARS-146, owner 2026-12-14): the day look of Scenes 04-11 again (the page cuts to it through the dark), without the data layer
+    const sectors = segments.find(s => s.id === 'sectors'), day = (frame: number) => !!sectors && frame > sectors.from - 1;
     /** film frames into Scene 12 (360 frames): night 40-170, route 150-250, rings 195-265 */
-    const nightAt = (frame: number) => digital ? sstep((frame - digital.from - 40) / 130) : 0;
+    const nightAt = (frame: number) => day(frame) ? 0 : digital ? sstep((frame - digital.from - 40) / 130) : 0;
     const fogDay = scene.fog as THREE.Fog;
     const DAY = { exposure: renderer.toneMappingExposure, env: scene.environmentIntensity, hemi: hemi.intensity, hemiSky: hemi.color.clone(), hemiGround: hemi.groundColor.clone(),
         sun: sun.intensity, sunColor: sun.color.clone(), fog: fogDay.color.clone(), fogNear: fogDay.near, fogFar: fogDay.far };
@@ -1223,8 +1226,9 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             setNight(nightAt(frame));
             if (dome.visible) dome.position.copy(camera.position);
             const f = frame - digital.from;
-            if (dataLayer && !frozen) dataLive = dataLayer.update(sstep((f - 150) / 100), sstep((f - 195) / 70), sstep((f - 140) / 25), time, buffer.x, buffer.y, renderer.getPixelRatio(),
+            if (dataLayer && !frozen) dataLive = dataLayer.update(sstep((f - 150) / 100), sstep((f - 195) / 70), day(frame) ? 0 : sstep((f - 140) / 25), time, buffer.x, buffer.y, renderer.getPixelRatio(),
                 app ? sstep((frame - app.from - 40) / 30) : 0, chosen);
+            if (dataLayer && day(frame)) { dataLayer.group.visible = false; dataLive = false; }   // also while the studio clock is frozen
         }
         if (trails) trails.group.visible = lateReady.trails;
         if (fleet && !lateReady.fleet) for (const im of [...fleet.near, ...fleet.far]) im.visible = false;

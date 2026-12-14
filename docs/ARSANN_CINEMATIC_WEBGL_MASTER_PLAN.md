@@ -1714,3 +1714,72 @@ Report: `docs/audit/2026-12-11-loading/LOADING_REPORT.md`. Harness and the V30 L
   - The heading repeats Scene 01's 65 % line ("Across the Kingdom.").
   - The dark hand-over's length (10 % of the scene in, 12 % out) and the pull-back.
   - Sound: the car and city layer (`lib/sound/carLayer.ts`) stays on after the car scene, so Scene 13's garage ambience carries on over the Earth. It is unchanged here; a fade-out with the dark (or a quiet space bed) is a choice for the owner.
+
+## 41. ARS-146: Scene 15 "Sectors" (2026-12-14, batch D, local)
+
+- **Owner choices (2026-12-14):**
+  - Placement: **existing buildings, in route order.** The camera goes south to north up the boulevard, and the cards follow the route, not the reference order:
+    1. Entertainment: the park at the south end of the boulevard (-88, -290)
+    2. Business districts: Desert Edge Financial Tower (-90, -125)
+    3. Public parking: our garage, Al Andalus Tower P2 (the parking deck, 98, -12)
+    4. Healthcare: the hospital with the helipad (-80, 8)
+    5. Residential: Garden Court Residences (-125, 52)
+    6. Hospitality: Scene 09's valet hotel (72, 143)
+    7. Retail: Kingdom Centre (the mall podium, 0, 266)
+    8. Events: the square north of Kingdom Centre (0, 405)
+  - Hand-over: **through the dark, from above.** The Earth goes dark, then the city comes up out of the dark, seen from high above, and the camera settles toward the first stop.
+  - Camera: **glide and pause, high view.** A high three-quarter view glides up the boulevard and slows over each place. Each place gets a gold label and a sector card (counter 01 / 08 and a dash row; copy from the reference).
+  - Light: **the day look of Scenes 04–11.** The night of Scenes 12–14 lifts; there is no new lighting state.
+- **Blender (services work copy, owner-approved lane):** `scenes/scene-05-our-services/blender/scripts/a15_scene15_sectors.py`, film frames 3470–4019 (550 frames) after Scene 13. Scene 14 adds no film frames.
+  - Collection `25 | Scene 15 sectors (Claude)`: `Services camera | scene 15` and 8 label points, `label | <sector>`. Each point sits a few metres above the first surface seen from the sky at its place: a tree in the park, the tower's elevator penthouse, our garage's top deck (`Parking deck slab.003`), the roof of the helipad building (its penthouse is named `Boulevard retail west | elevator penthouse` in the city file), Garden Court's penthouse, the hotel's limestone podium, Kingdom Centre's podium coping, and the road surface north of Kingdom Centre (`Horizon connector boulevard`).
+  - Each label carries its own film window (`f0`/`f1`, film frames into the scene: from 28 frames before its stop to 28 after; Events to the end).
+  - Camera: a 70-frame descent from 820 m above the south of the city to the first stop, then 60 frames per stop. The path is a Catmull-Rom curve through one pose per stop: 150 m south of the place, 160 m up, lens 24 mm. Retail is seen from the south-east at 175 m (lens 22 mm) and Events from the east at 200 m. Between stops the camera creeps through the stop for 12 frames on each side, then glides (smootherstep) to the next.
+  - Checks, all passed (0 problems): no move through geometry, nothing within 25 m of the lens in any axis direction (lowest clearance below the camera 84.6 m), and every label, ±16 frames around its stop, on screen, clear of the page header, outside the card (bottom left) and not hidden behind a building. The check uses the page camera model on 16:9, 16:10, 4:3 and a 375×812 phone.
+  - Dry run first (no save). The save ran with the backup first: work copy `9e8a14c5…`, backup `6327a863…` (the state after Scene 13). Stills of every stop were rendered from an unsaved copy in memory.
+- **Export:** `export_car_web.py` now writes a label's `f0`/`f1` when the empty has them (ARS_ONLY run, never saves). `public/models/scene15/` (scene.json.gz 24.6 KB; 550 frames, 8 labels, no geometry).
+- **Page:**
+  - **`lib/scene01/scale.ts`:** `sectors` progress and `SECTORS` timings. The dark comes over the Earth over Scene 15's 0–0.03, then the car film shows under it (`carGone` is false again, `earthOn` pauses the Earth) and the dark lifts over 0.035–0.08 (film frames ~18–43, while the camera is still high). With Scene 15 at 0, `carGone`, `darkness` and the Earth read exactly as in Scene 14.
+  - **`carScene.ts`:** in Scene 15's frames the night is 0 (the approved day values, exactly) and the data layer is hidden, also while the Studio clock is frozen. A label with its own window is shown only then.
+  - **`carFiles.ts`:** `sectors` → `/models/scene15/` (labels fade from 900 m). Scene 13's garage label gets `labelTo: 360` (Scene 13's length), so it ends with Scene 13 and nothing changes inside Scene 13.
+  - **`Scene01Experience.tsx`:** the Earth draws until Scene 15's dark covers it, then pauses again. The city names go into the dark with it. The deserts stay hidden through Scene 15 (the car covers the screen).
+  - **`Scene04CarLive.tsx`:** the car shows again from the cut; the sector labels (8 entries, Arabic drafted) come out of the dark with the city; the card is a no-label zone.
+  - **`Scene03Content.tsx` + `scene05.ts` SCENE15:**
+    - Scene 14's heading and counters fade into the dark over Scene 15's 0–0.03.
+    - The card (bottom left): eyebrow "15 — SECTORS" / "١٥ — القطاعات", the counter "01 / 08" (Arabic "١ / ٨": the Arabic-Indic zero is a dot), a row of 8 dashes with the current one in gold, the sector name as the heading and its line below.
+    - The card follows the film frame, so it changes with the camera: the eyebrow, counter and first card come in over film frames 46–58; each card goes over the 8 frames before the midpoint between two stops and the next comes in over the 8 after it.
+    - Sector names and lines are the reference's; no heading of our own. Arabic is drafted.
+  - **`scenes.ts`:** `sectors` is live (500 vh). Checkpoints: bench `sectors-high` (0.09, the whole city from high above) and `sectors` (0.784, Retail); reference frame `sectors-health` (0.457, card 04 / 08).
+- **Visibility table regenerated** (`public/data/pvs-car.json`, procedure in `docs/audit/2026-12-11-scenes/PVS_TABLES.md`):
+  - New variants: `85d051ea` (desktop, `-onepalette`) and `6ace83ac` (phone presets). 8,037 samples (film frames 0–4018), 3,035 ids.
+  - Merged with the Scene 13 table (`9d969514…`), so its versions `e72a9cd9`/`879f6d8e` (and the earlier `59d7910d`/`9ac3d22f`, `9d8891d`/`7f10d82d`) still match if Scene 15 is switched off.
+  - SHA-256 `8b4ef337…`, 525,267 bytes (129,761 gzipped; was 439,083 / 111,717).
+  - Table on vs off (`car-identity`, diagnostics build): desktop 8/18 identical, the rest isolated pixels (≤ 24 px, step ≤ 42/255, the known limit in `PVS_TABLES.md` §4); phone 16/18 identical (the hand-off 10 px at ≤ 10/255, and `app-fly`'s run-to-run noise below).
+- **Checked on the page (dev server):**
+  - 800×600 desktop (EN): Scene 15 at 0.015 (the Earth going dark, Scene 14's text fading), 0.05 (dark), 0.065 (the whole city from high above), 0.09 and 0.13 (Entertainment, label on the park, card 01 / 08), 0.457 (Healthcare, label on the hospital roof, card 04 / 08), 0.784 (Retail, label on the Kingdom Centre podium) and 0.9 (Events).
+  - 1280×720 desktop (EN) at 0.238 (Business districts, label on the tower's penthouse), 0.565 (Residential, Garden Court) and 0.674 (Hospitality, the hotel's podium).
+  - 375×812 phone (AR) at 0.336: Public parking, label on our garage's deck clear of the card, Arabic card.
+  - Scroll back: Scene 14 shows the Earth (car hidden, Earth canvas drawing, city names back); Scene 13 shows the night garage (exposure 1.2), the data layer and its label.
+- **Scenes 04–13 unchanged** (`car-identity`, every car checkpoint, table off, against the Scene 14 build `s14-after`): 15/16 identical on desktop and on phone.
+  - The one difference is Scene 13's `app-fly` (film frame 3306 in both builds): desktop 4 px at 1/255, phone 10 px at 2/255.
+  - It is run-to-run noise, not this change: on the phone the before build and the after build with the table are identical there, while the after build's table-off run differs from both by the same 10 px. Scene 13 recorded the same 1/255 effect on this frame (§39).
+- **Scene 01 and Scene 14 unchanged** (Studio builds `s14-studio` vs `s15-studio`, ambient clock frozen):
+  - Scene 01 at progress 0.3, 0.5, 0.62, 0.7, 0.75, 0.8, 0.84, 0.855 and 0.9: the globe is identical in every frame on desktop and phone.
+    - Phone 0.5 (120 px, 9/255) and 0.8 (11,249 px, 9/255) differ by the same amounts between two runs of the before build.
+    - The 0.9 frame differs only in page text (header, heading, ticks; up to 246/255). Scene 01's 0.9 is exactly where the header switches between its space and day colours (`scene01Progress > 0.9`). The test reaches it through `splits()[0]`, which changes when the story gets longer, so rounding lands on either side.
+    - Desktop 0.3 differs by 60 px (7/255) in the header's right-hand buttons only.
+  - Scene 14 at 0.05, 0.17, 0.4, 0.7, 0.9 and 0.999: every Earth frame is identical on desktop and phone.
+    - 0.17 desktop (99 px, header) is the before build's own run-to-run difference.
+    - 0.05 differs by 96 px on desktop and 10 px on phone (≤ 7/255) in Scene 13's garage, which is still visible there. That Studio build was made before the new table, so its car draws without culling, while the before build culls with Scene 13's table: the table's known residual.
+- **Frame time** (diagnostics build, desktop 1512×982 @2×, uncapped, every checkpoint, against the Scene 14 run):
+  - `sectors-high` (the whole city from high above): p50 6.6 ms, p95 9.8 ms, no frame over 33 ms; car only, GPU p50 9.9 ms, 485 draw calls.
+  - `sectors` (Retail): p50 5.1 / p95 6.4 ms, none over 33 ms; GPU p50 7.9 ms, 255 draw calls.
+  - Every other checkpoint is within run-to-run variation of the Scene 14 run (`app` p50 5.9 / p95 8.5; `scale` p50 4.0 / p95 19.5).
+  - `landing-madinah` (the car world builds in the background during the landing) has a few long frames in both builds: maximum 129–141 ms in two Scene 14 runs, 92–173 ms in three Scene 15 runs. They were there before this change and aren't made worse by it.
+- **Blender integrity:** 66/68 files unchanged against `~/ARSANN/_backups/2026-12-13-batch-c/blender_checksums_after_scene14.sha256`. Only the services work copy (`9e8a14c5…`) and its backup (`6327a863…`, the Scene 13 state) changed (`blender_checksums_after_scene15.sha256`).
+- **Owner review needed:**
+  - The route order and the eight places, especially Events: the point north of Kingdom Centre is on a wide paved road (`Horizon connector boulevard`), with no event dressing and no plaza object of its own.
+  - Card layout: the sector name is the heading and the reference line sits below it. The reference may set it the other way round.
+  - The Arabic eyebrow, names, lines and labels; the Arabic counter without a leading zero.
+  - The hand-over's length (3 % of the scene into the dark, lift over 3.5–8 %).
+  - The 500 vh length (550 frames, about 0.9 vh per frame, close to Scene 13's density).
+  - Sound: the car and city layer carries on through Scene 14 and into Scene 15 (unchanged, as noted for Scene 14).

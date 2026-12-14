@@ -666,7 +666,9 @@ rings = [{"name": o.name.split("|", 1)[1].strip(), "p": [round(v, 3) for v in o.
          for o in S.objects if o.type == "EMPTY" and o.name.startswith("data ring |") and (not ONLY or in_only(o))]
 print("WEB data paths", len(paths), "points", sum(len(p["pts"]) // 3 for p in paths), "rings", len(rings))
 # label anchors: empties named "label | <text>" (in ARS_ONLY when set); the page draws its labels at these points
-labels = [{"name": o.name.split("|", 1)[1].strip(), "p": [round(v, 3) for v in o.matrix_world.translation]}
+# ARS-146: a label may carry its own window ("f0"/"f1": film frames into its scene); the page shows it only then (Scene 15's sector names)
+labels = [{"name": o.name.split("|", 1)[1].strip(), "p": [round(v, 3) for v in o.matrix_world.translation],
+           **({"f0": int(o["f0"]), "f1": int(o["f1"])} if "f0" in o and "f1" in o else {})}
           for o in S.objects if o.type == "EMPTY" and o.name.startswith("label |") and (not ONLY or in_only(o))]
 
 inst_blob = bytearray()

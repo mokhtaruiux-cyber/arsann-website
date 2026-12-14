@@ -15,7 +15,7 @@ import { scene01Progress, scene02Progress, scene04Progress } from '@/lib/scene01
 import { Scene03Content } from './Scene03Content';
 import { Scene02Content } from './Scene02Content';
 import { CAR_WARP, DIVE_WARP, EARTH_WARP } from '@/lib/scene01/warp';
-import { SCALE, carGone, earthNight, earthProgress, scale } from '@/lib/scene01/scale';
+import { SCALE, SECTORS, earthNight, earthOn, earthProgress, scale, sectors } from '@/lib/scene01/scale';
 import { Scene03HorseCanvas } from './Scene03HorseCanvas';
 import { Scene03BlenderCanvas } from './Scene03BlenderCanvas';
 import { readVariant } from '@/lib/recon/variant';
@@ -148,13 +148,15 @@ function Scene01Live({ lang, enabled, onFallback }: { lang: Lang; enabled: boole
     const root = document.documentElement; root.dataset.sky = 'space';
     const offPause = scene02Progress.subscribe(p => setEarthPaused(prev => { const next = p > 0.06; return prev === next ? prev : next; }));
     const updSky = () => { const next = scene04Progress.ref.current > 0.66 ? 'space' : scene01Progress.ref.current > 0.9 || scene02Progress.ref.current > 0.02 ? 'day' : 'space'; /* the last third of the car drive is the dark Smart Parking garage: light text again */ if (root.dataset.sky !== next) root.dataset.sky = next; };   // header flips to daylight tokens as the clouds fill the frame
-    const labFade = () => { const s = scale.ref.current; if (s > 0) { root.style.setProperty('--labels-o', String(ss_(SCALE.labels[0], SCALE.labels[1], s))); return; }   // ARS-145: back with the Earth in Scene 14
+    const labFade = () => { const s = scale.ref.current; if (s > 0) { root.style.setProperty('--labels-o', String(ss_(SCALE.labels[0], SCALE.labels[1], s) * (1 - ss_(SECTORS.dark[0], SECTORS.dark[1], sectors.ref.current)))); return; }   // ARS-145: back with the Earth in Scene 14 (ARS-146: into the dark with it as Scene 15 starts)
       const t = Math.min(1, Math.max(0, (scene01Progress.ref.current - 0.86) / 0.09)); root.style.setProperty('--labels-o', String(1 - t * t * (3 - 2 * t))); };   // city labels fade out as the clouds cover the globe
     const offLab = scene01Progress.subscribe(labFade);
-    const offScale = scale.subscribe(p => { labFade(); const on = p >= SCALE.wake; setScaleOn(prev => prev === on ? prev : on); });   // the Earth draws again just before the car hands over to it
+    const earth = () => { labFade(); const on = earthOn(); setScaleOn(prev => prev === on ? prev : on); };   // the Earth draws again just before the car hands over to it, until Scene 15's dark covers it
+    const offScale1 = scale.subscribe(earth), offScale2 = sectors.subscribe(earth); const offScale = () => { offScale1(); offScale2(); };
     const offSky1 = scene01Progress.subscribe(updSky), offSky2 = scene02Progress.subscribe(updSky), offSky3 = scene04Progress.subscribe(updSky); const offSky = () => { offSky1(); offSky2(); offSky3(); };
-    // ARS-145: in Scene 14 the deserts stay hidden once the car has gone (the Earth is back on top), so they neither show nor render
-    const deserts = (p: number) => { const el = s2box.current; if (!el) return; const gone = carGone(), shown = gone ? 0 : ss_(0, 0.05, p), on = p > 0 && !gone; el.parentElement?.setAttribute('data-s14', String(gone)); el.style.opacity = String(shown); el.style.visibility = on ? 'visible' : 'hidden'; const b = s3box.current; if (b) { b.style.opacity = String(shown); b.style.visibility = on ? 'visible' : 'hidden'; }   /* one desert from the dive to the walk */ const st = el.parentElement; st?.setAttribute('data-s2', String(p > 0)); st?.style.setProperty('--s2-scrim', String(1 - ss_(0.02, 0.40, p))); st?.style.setProperty('--s2-text', String(1 - ss_(0, 0.06, p))); };
+    // ARS-145: in Scene 14 the deserts stay hidden once the car has gone (the Earth is back on top), so they neither show nor render;
+    // ARS-146: and through Scene 15 (the car film covers the screen again), where the city names stay under the --labels-o rule (0)
+    const deserts = (p: number) => { const el = s2box.current; if (!el) return; const gone = scale.ref.current >= SCALE.dark[1], shown = gone ? 0 : ss_(0, 0.05, p), on = p > 0 && !gone; el.parentElement?.setAttribute('data-s14', String(gone)); el.style.opacity = String(shown); el.style.visibility = on ? 'visible' : 'hidden'; const b = s3box.current; if (b) { b.style.opacity = String(shown); b.style.visibility = on ? 'visible' : 'hidden'; }   /* one desert from the dive to the walk */ const st = el.parentElement; st?.setAttribute('data-s2', String(p > 0)); st?.style.setProperty('--s2-scrim', String(1 - ss_(0.02, 0.40, p))); st?.style.setProperty('--s2-text', String(1 - ss_(0, 0.06, p))); };
     const off2a = scene02Progress.subscribe(deserts);
     const off2b = scale.subscribe(() => deserts(scene02Progress.ref.current));
     const off2 = () => { off2a(); off2b(); };

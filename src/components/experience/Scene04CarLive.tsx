@@ -7,7 +7,7 @@ import { adaptiveDpr } from '@/lib/engine/adaptiveDpr';
 import { quality } from '@/lib/perf/quality';
 import { perf, PERF_BUILD } from '@/lib/perf/flags';
 import { scene02Progress, scene03Progress, scene04Progress, storyProgress } from '@/lib/scene01/progress';
-import { carGone, darkness, scale } from '@/lib/scene01/scale';
+import { carGone, darkness, scale, sectors } from '@/lib/scene01/scale';
 import type { CarScene } from '@/lib/scene04/carScene';
 import { CAR_STILLS, carFiles, prefetchCar } from '@/lib/scene04/carFiles';
 import type { Lang } from '@/content/scene01';
@@ -51,6 +51,15 @@ const CAR_LABELS: Record<string, { en: string; ar: string; wrap?: boolean }> = {
   'Steam wash': { en: 'Steam wash', ar: 'الغسيل بالبخار' },
   // Scene 13 App: the garage the app picks (ARS-144; Arabic drafted, awaits owner/PM review)
   'Al Andalus Tower P2': { en: 'Al Andalus Tower · P2', ar: 'برج الأندلس · P2', wrap: true },   // phones: the level on a second line (site.css .s04-l2)
+  // Scene 15 Sectors: one place per sector, in route order (ARS-146; Arabic drafted, awaits owner/PM review)
+  'Entertainment': { en: 'Entertainment', ar: 'الترفيه' },
+  'Business districts': { en: 'Business districts', ar: 'مناطق الأعمال' },
+  'Public parking': { en: 'Public parking', ar: 'المواقف العامة' },
+  'Healthcare': { en: 'Healthcare', ar: 'الرعاية الصحية' },
+  'Residential': { en: 'Residential', ar: 'السكنية' },
+  'Hospitality': { en: 'Hospitality', ar: 'الضيافة' },
+  'Retail': { en: 'Retail', ar: 'التجزئة' },
+  'Events': { en: 'Events', ar: 'الفعاليات' },
 };
 /** Scene 12 site labels sit close together under the panels: each has a preferred side and takes the other one when its side is taken.
  *  Labels not listed keep the earlier rule (right, or left at the screen edge), so Scenes 04-11 place their labels exactly as before. */
@@ -87,7 +96,8 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
     // ARS-095: while the car fully covers the screen, the desert and the Earth below it are hidden (data-car-cover on <html>), so a phone
     // composites one canvas instead of three, and a car frame that is ever missing shows nothing instead of the horse scene underneath.
     const root = document.documentElement;
-    // ARS-145: in Scene 14 the car goes once the dark layer covers it (carGone); the Earth below takes its place
+    // ARS-145: in Scene 14 the car goes once the dark layer covers it (carGone); the Earth below takes its place.
+    // ARS-146: it comes back in Scene 15 once the dark covers the Earth again (Scene 15's film, the city from high above)
     const show = () => { vis = carGone() ? 0 : ss(0, HANDOFF, q); const on = (car || still.src) && vis > 0; el.style.opacity = String(on ? vis : 0); el.style.visibility = on ? 'visible' : 'hidden';
       handoff.carFading = !!car && vis > 0;   // ARS-120: the desert keeps its last frame while the live car fades in over it
       const cover = on && vis >= 1 && (!!car || (still.style.display === 'block' && still.complete));
@@ -103,8 +113,8 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
     const placeLabels = () => {
       if (!car) return;
       const W = el.clientWidth, H = el.clientHeight;
-      if ((tick++ & 3) === 0) { excl = []; document.querySelectorAll('.s01-header, .s03-ui, .s03-block[style*="visible"] > *, .s12-panels[style*="visible"] > *, .s13-phone[style*="visible"]').forEach(n => { const b = n.getBoundingClientRect(); if (b.width) excl.push({ l: b.left - 8, t: b.top - 8, r: b.right + 8, b: b.bottom + 8 }); }); }
-      const placed: R[] = [], fadeOut = darkness();   // ARS-145: the labels go into the dark with the garage
+      if ((tick++ & 3) === 0) { excl = []; document.querySelectorAll('.s01-header, .s03-ui, .s03-block[style*="visible"] > *, .s12-panels[style*="visible"] > *, .s13-phone[style*="visible"], .s15-ui[style*="visible"] > *').forEach(n => { const b = n.getBoundingClientRect(); if (b.width) excl.push({ l: b.left - 8, t: b.top - 8, r: b.right + 8, b: b.bottom + 8 }); }); }
+      const placed: R[] = [], fadeOut = darkness();   // ARS-145: the labels go into the dark with the garage (ARS-146: and come out of it in Scene 15)
       for (const p of car.labels(W, H)) {
         const e = tags.get(p.name); if (!e) continue;
         const span = e.querySelector('span') as HTMLElement; const w = span.offsetWidth + 22, h = span.offsetHeight;
@@ -171,7 +181,7 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
     const onP4 = (p: number) => { q = p; dirty = true; if (p > 0) { void load(); void standIn(); } show(); };
     const offReady = readiness.subscribe(early);
     const offLater = ['paid', 'hardware', 'ticketless', 'ev', 'valet', 'onstreet', 'wash', 'digital', 'app'].map(id => storyProgress(id).subscribe(() => { dirty = true; }));
-    offLater.push(scale.subscribe(() => { dirty = true; show(); })); const offPaid = () => offLater.forEach(o => o());
+    offLater.push(scale.subscribe(() => { dirty = true; show(); }), sectors.subscribe(() => { dirty = true; show(); })); const offPaid = () => offLater.forEach(o => o());
     const off1 = scene04Progress.subscribe(onP4), off2 = scene02Progress.subscribe(early), off3 = scene03Progress.subscribe(early); onP4(q); early();
     return () => { abort.abort(); handoff.carFading = false; delete root.dataset.carCover; offReady(); readiness.unmark('car'); offRegistry(); offFrame(); offPaid(); off1(); off2(); off3(); ro.disconnect(); canvas.removeEventListener('webglcontextlost', lost); (car ?? built)?.dispose(); canvas.remove(); still.remove(); stills.forEach(u => URL.revokeObjectURL(u)); };
   }, [onError]);
