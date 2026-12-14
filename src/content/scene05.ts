@@ -194,3 +194,15 @@ export const SCENE15 = {
 };
 export const SCENE15_EYEBROW: Record<Lang, string> = { en: '15 — SECTORS', ar: '١٥ — القطاعات' };
 export const SCENE15_NUM: Record<Lang, string> = { en: '15', ar: '١٥' };
+
+/** Scene 16 "The corridor" (ARS-147, owner 2026-12-14): the new desert road into our city at dusk, Kingdom Centre ahead. The heading is the
+ *  reference's closing line (owner's choice); "ARSANN — Saudi Arabia." and the buttons belong to Scene 17's final card. Arabic drafted, awaits
+ *  owner/PM review. Timings are FILM frames into Scene 16 (330 frames; the cut to the road is frame 14, Blender script a16_scene16_corridor.py). */
+export const SCENE16 = {
+  frames: 330,
+  in: [60, 84] as [number, number],          // the eyebrow and heading come in once the road is out of the dark and moving
+  en: { head: 'We don’t just manage parking. We orchestrate arrival.' },
+  ar: { head: 'لا ندير المواقف فحسب، بل ننسّق الوصول.' },
+};
+export const SCENE16_EYEBROW: Record<Lang, string> = { en: '16 — THE CORRIDOR', ar: '١٦ — الممر' };
+export const SCENE16_NUM: Record<Lang, string> = { en: '16', ar: '١٦' };

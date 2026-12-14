@@ -7,7 +7,7 @@ import { adaptiveDpr } from '@/lib/engine/adaptiveDpr';
 import { quality } from '@/lib/perf/quality';
 import { perf, PERF_BUILD } from '@/lib/perf/flags';
 import { scene02Progress, scene03Progress, scene04Progress, storyProgress } from '@/lib/scene01/progress';
-import { carGone, darkness, scale, sectors } from '@/lib/scene01/scale';
+import { carGone, corridor, darkness, scale, sectors } from '@/lib/scene01/scale';
 import type { CarScene } from '@/lib/scene04/carScene';
 import { CAR_STILLS, carFiles, prefetchCar } from '@/lib/scene04/carFiles';
 import type { Lang } from '@/content/scene01';
@@ -181,7 +181,7 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
     const onP4 = (p: number) => { q = p; dirty = true; if (p > 0) { void load(); void standIn(); } show(); };
     const offReady = readiness.subscribe(early);
     const offLater = ['paid', 'hardware', 'ticketless', 'ev', 'valet', 'onstreet', 'wash', 'digital', 'app'].map(id => storyProgress(id).subscribe(() => { dirty = true; }));
-    offLater.push(scale.subscribe(() => { dirty = true; show(); }), sectors.subscribe(() => { dirty = true; show(); })); const offPaid = () => offLater.forEach(o => o());
+    offLater.push(scale.subscribe(() => { dirty = true; show(); }), sectors.subscribe(() => { dirty = true; show(); }), corridor.subscribe(() => { dirty = true; })); const offPaid = () => offLater.forEach(o => o());
     const off1 = scene04Progress.subscribe(onP4), off2 = scene02Progress.subscribe(early), off3 = scene03Progress.subscribe(early); onP4(q); early();
     return () => { abort.abort(); handoff.carFading = false; delete root.dataset.carCover; offReady(); readiness.unmark('car'); offRegistry(); offFrame(); offPaid(); off1(); off2(); off3(); ro.disconnect(); canvas.removeEventListener('webglcontextlost', lost); (car ?? built)?.dispose(); canvas.remove(); still.remove(); stills.forEach(u => URL.revokeObjectURL(u)); };
   }, [onError]);

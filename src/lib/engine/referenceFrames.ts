@@ -30,6 +30,7 @@ const FRAMES: RefFrame[] = [
   { id: 'app-garage', label: 'S13 App — phone picks P2, camera at the garage entrance', scene: 'app', at: 0.95 },
   { id: 'scale-night', label: 'S14 Scale — the Kingdom at night, counters', scene: 'scale', at: 0.9 },
   { id: 'sectors-health', label: 'S15 Sectors — Healthcare, the hospital and its helipad, card 04 / 08', scene: 'sectors', at: 0.457 },
+  { id: 'corridor-end', label: 'S16 Corridor — the road at dusk, the last view (where Scene 17\'s card will sit)', scene: 'corridor', at: 0.995 },
 ];
 
 /** ARS-124: the live scenes when the approved references were taken (RC1, production fdb71aa: scenes 01–08). Story spans are proportional

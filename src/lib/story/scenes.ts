@@ -32,7 +32,7 @@ export const STORY: readonly StoryScene[] = [
   { id: 'app', slug: 'app', title: { en: 'Find. Enter. Pay. Request. Charge.' }, vh: 350, live: true, batch: 'C' },
   { id: 'scale', slug: 'scale', title: { en: 'Across the Kingdom' }, vh: 300, live: true },
   { id: 'sectors', slug: 'sectors', title: { en: 'Sectors' }, vh: 500, live: true, batch: 'D' },
-  { id: 'corridor', slug: 'corridor', title: { en: 'The corridor' }, vh: 300, live: false, batch: 'D' },
+  { id: 'corridor', slug: 'corridor', title: { en: 'The corridor' }, vh: 300, live: true, batch: 'D' },
   { id: 'final', slug: 'explore', title: { en: 'Explore' }, vh: 150, live: false },
 ];
 

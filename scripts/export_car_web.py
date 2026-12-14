@@ -670,6 +670,12 @@ print("WEB data paths", len(paths), "points", sum(len(p["pts"]) // 3 for p in pa
 labels = [{"name": o.name.split("|", 1)[1].strip(), "p": [round(v, 3) for v in o.matrix_world.translation],
            **({"f0": int(o["f0"]), "f1": int(o["f1"])} if "f0" in o and "f1" in o else {})}
           for o in S.objects if o.type == "EMPTY" and o.name.startswith("label |") and (not ONLY or in_only(o))]
+# ARS-147: "clear | …" empties (a CUBE: centre, half size in metres from its scale; "f0": film frames into its scene) clear the city's filler
+# (houses, far cars, far-city boxes) inside the box from that frame on (Scene 16's corridor). The file keeps the filler; the page applies it.
+clears = [{"name": o.name.split("|", 1)[1].strip(), "p": [round(v, 2) for v in o.matrix_world.translation],
+           "h": [round(abs(v) * o.empty_display_size, 2) for v in o.matrix_world.to_scale()], "f0": int(o.get("f0", 0))}
+          for o in S.objects if o.type == "EMPTY" and o.name.startswith("clear |") and (not ONLY or in_only(o))]
+print("WEB clears", clears)
 
 inst_blob = bytearray()
 inst = []
@@ -690,7 +696,7 @@ for d in materials:
     if d["name"] == FLOOR:
         d["c"], d["r"] = [0.042, 0.042, 0.045], 0.42
 doc = json.dumps({**({"traffic": traffic} if traffic else {}), "materials": materials, "geoms": geoms, "instances": inst, "horizon": horizon, "palms": palms, "frames": frames, "vis": vis, "labels": labels, **({"steam": steam} if steam else {}),
-                  **({"paths": paths} if paths else {}), **({"rings": rings} if rings else {}),
+                  **({"paths": paths} if paths else {}), **({"rings": rings} if rings else {}), **({"clears": clears} if clears else {}),
                   "sun": {"dir": sun_dir, "color": sun_col}, "fps": S.render.fps}, separators=(",", ":")).encode()
 json_gz = write("car.json.gz", gzip.compress(doc, 9))
 tex = {f: os.path.getsize(os.path.join(TEX, f)) for f in os.listdir(TEX)}

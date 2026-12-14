@@ -31,7 +31,7 @@ No scene is invented and no approved narrative is changed. Order, places and len
 | 13 | App (`app`, 350 vh, batch C) | **built, not published** (ARS-144) | the app (page UI) picks Al Andalus Tower · P2, the camera flies down to its entrance at night; `public/models/scene13`; Arabic copy awaits owner/PM review (master plan §39) |
 | 14 | Scale (`scale`, 300 vh, batch C) | **built, not published** (ARS-145) | Scene 13's garage fades to dark, our Scene 01 Earth comes up over the Kingdom at night (sun moved, city lights, gold border, labels, arcs) with four counters; no new asset; counter figures and Arabic await owner review (master plan §40) |
 | 15 | Sectors (`sectors`, 500 vh, batch D) | **built, not published** (ARS-146) | through the dark from Scene 14's Earth to the city by day, seen from high above; a high three-quarter camera glides up the boulevard and pauses over one existing place per sector (route order, 8 labels, card 01 / 08 with a dash row); `public/models/scene15`; Arabic awaits owner/PM review (master plan §41) |
-| 16 | Corridor (`corridor`, batch D) | **not built** | needs Blender batch D |
+| 16 | Corridor (`corridor`, 300 vh, batch D) | **built, not published** (ARS-147) | through the dark from Scene 15's last view to a new four-lane desert road into our city at dusk (the filler houses cleared about 150 m either side from the cut); the camera moves north at driving height toward Kingdom Centre; heading "We don't just manage parking. We orchestrate arrival."; `public/models/scene16`; Arabic awaits owner/PM review (master plan §42) |
 | 17 | Final card, menu, free exploring (`final`) | **not built** | web only |
 
 **Facts behind the matrix:**
@@ -72,7 +72,7 @@ No scene is invented and no approved narrative is changed. Order, places and len
 | 12 Digital layer, 13 App | plan the night variant inside the same car world (lighting state and selective visibility, no second renderer); page UI panels as HTML, like the labels | Blender batch C (night city); any Blender work needs the owner's explicit approval (`website/CLAUDE.md` §2) |
 | 14 Scale | web only: Scene 01's Earth renderer at night with counters, no new renderer | Figma frame and copy for the scene |
 | 15 Sectors | the car world (services work copy): a new camera rail and 8 label points, no new geometry | nothing: built as ARS-146 (master plan §41) |
-| 16 Corridor | plan reuse: the desert road (desert world) | Blender batch D, with the owner's approval |
+| 16 Corridor | the car world (services work copy): a new corridor road (deck, markings, median barrier, 85 lamps) and a clearing box, switched on at the cut; new camera rail | nothing: built as ARS-147 (master plan §42) |
 | 17 Final card, menu, free exploring | web only (menu exists; final card is page UI) | Figma frame and copy |
 
 ## 4. Order of work

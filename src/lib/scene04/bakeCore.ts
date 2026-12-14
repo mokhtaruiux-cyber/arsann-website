@@ -13,12 +13,22 @@ import type { Decoded } from './unpackCore';
  *  their uv; `cell`: static city pieces are batched per 600 m cell (cellKey), the rest per key0 only. */
 export type BakeJob = { index: number; g: number; key0: string; cell: boolean; tint: [number, number, number] | null; m: number; group: string;
   /** ARS-122 W3a: palette part's slot in the roughness/metalness table (carScene.ts rmSlot), one unsigned byte per vertex ('rm') */
-  rm?: number | null };
+  rm?: number | null;
+  /** ARS-147: clearing boxes of a later scene (Scene 16's corridor), 4 numbers each: centre x, y and half size x, y (metres) */
+  clear?: number[] | null };
 export type BakedArray = Float32Array<ArrayBuffer> | Int8Array<ArrayBuffer> | Uint16Array<ArrayBuffer> | Uint8Array<ArrayBuffer>;
 export type BakedBatch = { key: string; m: number; group: string; names: string[]; arrays: BakedArray[]; index: Uint16Array<ArrayBuffer> | Uint32Array<ArrayBuffer> };
 
 /** Batch cell of a static piece: fine cells in the centre, coarse ones far out (shared with carScene.ts). */
 export const cellKey = (x: number, y: number, fine: number) => (Math.abs(x) < 300 && y > -450 && y < 250) ? `${Math.floor(x / fine)},${Math.floor(y / fine)}` : `far ${Math.floor(x / 900)},${Math.floor(y / 900)}`;
+/** Batch of one copy (shared with carScene.ts). ARS-147: a static copy inside a clearing box goes to a batch of its own ("…|clear <box>"),
+ *  which the page switches off from that scene's cut; without boxes every key is exactly as before. */
+export const batchKey = (job: BakeJob, x: number, y: number) => {
+  if (!job.cell) return job.key0;
+  const key = `${job.key0}|${cellKey(x, y, 600)}`, c = job.clear;
+  if (c) for (let i = 0; i < c.length; i += 4) if (Math.abs(x - c[i]) < c[i + 2] && Math.abs(y - c[i + 1]) < c[i + 3]) return `${key}|clear ${i / 4}`;
+  return key;
+};
 
 export function bake(d: Decoded, jobs: BakeJob[]): BakedBatch[] {
   // 1. every copy to its batch, in the order the main thread visits them (placements in index order, copies in order)
@@ -26,7 +36,7 @@ export function bake(d: Decoded, jobs: BakeJob[]): BakedBatch[] {
   for (const job of jobs) {
     const rows = d.rows.get(job.index); if (!rows) throw new Error(`bake: no rows for ${job.index}`);
     for (let k = 0; k < rows.length / 12; k++) {
-      const key = job.cell ? `${job.key0}|${cellKey(rows[k * 12 + 3], rows[k * 12 + 7], 600)}` : job.key0;
+      const key = batchKey(job, rows[k * 12 + 3], rows[k * 12 + 7]);
       let b = batches.get(key); if (!b) batches.set(key, b = { m: job.m, group: job.group, parts: [] });
       b.parts.push([job, k]);
     }

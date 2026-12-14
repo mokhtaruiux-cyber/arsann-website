@@ -1783,3 +1783,76 @@ Report: `docs/audit/2026-12-11-loading/LOADING_REPORT.md`. Harness and the V30 L
   - The hand-over's length (3 % of the scene into the dark, lift over 3.5–8 %).
   - The 500 vh length (550 frames, about 0.9 vh per frame, close to Scene 13's density).
   - Sound: the car and city layer carries on through Scene 14 and into Scene 15 (unchanged, as noted for Scene 14).
+
+## 42. ARS-147: Scene 16 "The corridor" (2026-12-15, batch D, local)
+
+- **Owner choices (2026-12-14):**
+  - Road: **a new corridor from the south.** A straight four-lane road with lamps runs north out of the sand into our boulevard, and the filler houses are cleared about 150 m either side, so it reads as desert with Kingdom Centre ahead. Scene 17's final card stays on this road.
+  - Light: **dusk**, a new page lighting state between our day and night, built like Scene 12's night (shader values only).
+  - Copy: **the orchestrate line.** The heading is "We don't just manage parking. We orchestrate arrival." (from the reference, not used before). "ARSANN — Saudi Arabia." and the buttons go on Scene 17's final card.
+  - Camera: **through the dark, then up the road.** Fade through the dark as in Scenes 14 and 15, open low on the corridor, and move north at driving height toward the skyline, ending where Scene 17's card will sit.
+- **Blender (services work copy, owner-approved lane):** `scenes/scene-05-our-services/blender/scripts/a16_scene16_corridor.py`, film frames 4020–4349 (330 frames) after Scene 15.
+  - Collection `26 | Scene 16 corridor (Claude)`. Four new objects, each with `hide_render`/`hide_viewport` keys: hidden in every frame before the cut, so Scenes 04–15 are unchanged.
+    - `Corridor | road deck`: asphalt from y = -2400 to the boulevard's south end (-340), 24 m wide, widening to the boulevard's 44 m over its last 120 m. Sand shoulders slope 3.2 m out and down below the ground.
+    - `Corridor | lane markings`: yellow inner edges, a white 4 m / 8 m lane line and white outer edges on each carriageway.
+    - `Corridor | median barrier`: a concrete safety-shape barrier, 0.82 m high.
+    - `Corridor | street lamps`: 85 copies of the city's own `T lamp post`, both sides every 45 m, staggered (3,060 triangles).
+    - All in the city's existing materials (`Warm charcoal road asphalt`, `T desert`, `Thermoplastic road markings | ivory`, `Kerb yellow`, `Pearl precast concrete | fine aggregate`, `T pole`, `T lamp`).
+  - `clear | corridor`: a box 300 m wide (|x| < 150) from y = -2500 to -400, whose `f0` (14, the cut) is the film frame from which the page clears the city's filler inside it: houses, far cars and far-city boxes. **The file keeps the filler**, since it is part of every earlier scene. The page and the Scene 16 render script apply the box. Opening Scene 16 in Blender therefore shows the filler standing on the road; that is expected.
+  - Camera `Services camera | scene 16`:
+    - Frames 0–13 hold Scene 15's last view, while the page goes dark over it.
+    - From frame 14 (the cut) the camera is in the northbound outer lane (x = 6.7 m), 1.9 m up at y = -1050. It moves 370 m north to y = -680 and rises to 2.3 m: full speed to the middle, then an eased stop.
+    - It looks straight up the road (lens 26 mm), so the vanishing point and Kingdom Centre sit at the centre of the picture.
+    - The first try, in the inner lane at x = 3 m, made the median barrier fill the lower left of the picture, under the heading.
+  - Checks, all passed (0 problems), with the clearing box applied to the rays:
+    - nothing in the camera's way between frames;
+    - nothing within 6 m of the lens except the road below;
+    - the camera over the road deck in every road frame;
+    - Kingdom Centre's top and middle on screen and not hidden on 16:9, 16:10, 4:3 and a 375×812 phone, and clear of the header and of the heading (bottom left).
+  - Stills were rendered from an unsaved copy in memory with the box applied. The save ran with the backup first: work copy `b367d028…`, backup `9e8a14c5…` (the state after Scene 15).
+- **Export:** `export_car_web.py` now writes `clears` (centre, half size, `f0`) from `clear | …` empties (an `ARS_ONLY` run, which never saves). `public/models/scene16/` (scene.json.gz 5.6 KB; 330 frames, 7 geometries, 4 visibility tracks that switch on at frame 14, one clearing box). Every other visibility track continues the end of Scene 15 unchanged.
+- **Page:**
+  - **`lib/scene01/scale.ts`:** `corridor` progress and `CORRIDOR` timings. The dark comes over Scene 15's last view over 0–0.03 (film frames ~0–9). The cut to the road is film frame 14 (≈ 0.045), inside the dark. The dark lifts over 0.05–0.1 (frames ~16–32). With Scene 16 at 0, `darkness` reads exactly as before.
+  - **`carScene.ts`:**
+    - **Clearing:** from the clearing box's frame, every instanced static piece of the city inside the box (houses, far cars, far-city boxes) collapses to zero size. It comes back when scrolling up past the cut; this is done once per change.
+    - **Merged pieces:** small pieces that are merged into shared geometry (the houses' roofs, first seen floating over the road) now go into a batch of their own when they lie inside a clearing box (`bakeCore.ts` `batchKey`, the same key in the decode worker and on the main thread). That batch is switched off from the cut. Without a box, every batch key is exactly as before. Before the cut the same triangles draw from that extra batch, so earlier scenes look the same.
+    - **Dusk:** from the cut, the light values take a `DUSK` table: sun 28 % of the day's, warm (1, 0.48, 0.24); hemisphere 43 %; environment 45 %; warm fog from 180 to 3,400 m.
+    - **Dusk sky:** a dusk dome over the day sky. It is see-through at the horizon, so the day sky's warm glow shows there; mauve low down, a deep blue-violet from about 15° up, and an orange glow low in the west. The lamps' own glow reads at this light.
+    - The mirrors still capture the day; dusk 0 leaves everything as before.
+  - **`carFiles.ts`:** `corridor` → `/models/scene16/`.
+  - **`Scene03Content.tsx` + `scene05.ts` SCENE16:**
+    - Scene 15's card goes into the dark with its view.
+    - The eyebrow "16 — THE CORRIDOR" / "١٦ — الممر" and the heading come in over film frames 60–84, once the road is out of the dark and moving, and stay to the end.
+    - The heading is the reference's line; the Arabic "لا ندير المواقف فحسب، بل ننسّق الوصول." is drafted.
+  - **`scenes.ts`:** `corridor` is live (300 vh). Checkpoints: bench `corridor` (0.6, the road at dusk) and reference frame `corridor-end` (0.995, the last view).
+- **Visibility table regenerated** (`public/data/pvs-car.json`, procedure in `docs/audit/2026-12-11-scenes/PVS_TABLES.md`):
+  - New variants: `2f1d1029` (desktop, `-onepalette`) and `2ea96a7e` (phone presets). 8,697 samples (film frames 0–4348), 3,296 ids. The extra ids are the new `…|clear N` batches.
+  - Merged with the Scene 15 table (`8b4ef337…`), so its versions `85d051ea`/`6ace83ac` and every earlier pair still match if Scene 16 is switched off.
+  - SHA-256 `c115cd71…`, 659,515 bytes (155,373 gzipped; was 525,267 / 129,761).
+- **Checked on the page (dev server):**
+  - 1280×720 desktop (EN):
+    - Scene 16 at 0.001, 0.015 and 0.03–0.05: Scene 15's last view, then dark. Film frames 4018 → 4034; fully dark from 0.03 to 0.05, so the cut at frame 4033 is never seen.
+    - 0.075: the dark lifting off the road at dusk.
+    - 0.1, 0.2 and 0.6: the heading rising in, then the road with the heading.
+    - 0.999: the last view, Kingdom Centre ahead.
+  - 375×812 phone (AR) at 0.999: Kingdom Centre centred above the Arabic heading.
+  - Scroll back to Scene 15's high view: the day look (fog, exposure), the houses back, no road and no dusk sky.
+- **Scene 01 and Scene 14 unchanged** (Studio builds `s15-studio` vs `s16-studio`, ambient clock frozen):
+  - Scene 01 at progress 0.3, 0.5, 0.62, 0.7, 0.75, 0.8, 0.84 and 0.855: identical on desktop and phone. At 0.9 only the page text differs (header, heading, ticks; the globe is identical). That frame sits on the header's colour switch, as recorded in §41.
+  - Scene 14 at 0.05, 0.17, 0.4, 0.7, 0.9 and 0.999: every Earth frame identical on desktop and phone.
+- **Scenes 04–15 unchanged** (`car-identity`, every car checkpoint, table off, against the Scene 15 build `s15-after`): desktop 15/18 and phone 16/18 identical.
+  - `sectors-high` (Scene 15's glide from high above) lands on film frame 3518 in the old build and 3517 in the new one: the story is longer, so the checkpoint's progress rounds to the frame before, where the camera has moved. At frame 3518 in both builds, desktop is identical.
+  - The rest are isolated single pixels: phone `sectors-high` at frame 3518, 24 px at ≤ 13/255; phone `hardware`, 7 px at ≤ 27/255; desktop `valet-podium`, 2 px at 11/255; desktop `app-fly`, 4 px at 1/255 (Scene 13's known noise).
+  - The old build gives the same pixels twice, so these come from the change. The city's pieces inside the clearing box now draw in batches of their own, and the changed draw order flips a few pixels where coplanar faces meet. They stay within the visibility table's known residual (`PVS_TABLES.md` §4).
+- **Table on vs off** (`car-identity`, the new build): desktop 8/19 identical, phone 17/19. The rest are isolated pixels of the known kind: up to 33 px, mostly ≤ 42/255. The new `corridor` checkpoint differs by 16 px on desktop and 19 px on phone, at up to 55/255. They are slivers of far city pieces on the horizon right of Kingdom Centre, sampled out by the table. The step is a little above the previous maximum (42/255), but the size and kind are the same.
+- **Frame time** (diagnostics build, desktop 1512×982 @2×, uncapped, every checkpoint, two runs of each build alternating with the Scene 15 build):
+  - `corridor` (the road at dusk): p50 3.5–3.7 ms, p95 21.3 ms, no frame over 33 ms; car only, GPU p50 6.2 ms, 458 draw calls.
+  - Every other checkpoint is within run-to-run variation of the Scene 15 build. `landing-madinah` keeps its known long frames while the car world builds in the background (maximum 59–86 ms in the old build and 68–102 ms in the new, 3–4 frames over 33 ms in both). `handoff-desert-car` has one frame over 33 ms in three of the four runs, including the old build's second run.
+- **Blender integrity:** 66/68 files unchanged against `~/ARSANN/_backups/2026-12-13-batch-c/blender_checksums_after_scene15.sha256`. Only the services work copy (`b367d028…`) and its backup (`9e8a14c5…`, the Scene 15 state) changed (`blender_checksums_after_scene16.sha256`).
+- **Owner review needed:**
+  - The dusk look: sky colours, the warm horizon and how strong the darkening is.
+  - The road: its width, the concrete median, lamp spacing, and the clearing (houses still stand beyond 150 m on both sides).
+  - The camera: the outer lane, the 370 m move and where it stops (Scene 17's card will sit over this view).
+  - The Arabic eyebrow and heading.
+  - The hand-over length (3 % into the dark, lift over 5–10 %) and the 300 vh length.
+  - Sound: the city layer carries on from Scene 15 (unchanged).
