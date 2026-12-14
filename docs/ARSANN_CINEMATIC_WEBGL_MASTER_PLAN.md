@@ -1856,3 +1856,22 @@ Report: `docs/audit/2026-12-11-loading/LOADING_REPORT.md`. Harness and the V30 L
   - The Arabic eyebrow and heading.
   - The hand-over length (3 % into the dark, lift over 5–10 %) and the 300 vh length.
   - Sound: the city layer carries on from Scene 15 (unchanged).
+
+## 43. Release: Scenes 09–16 live for the team (2026-12-15)
+
+- **Owner, 2026-12-15:** push the agreed next scenes so the team can see them tomorrow, and keep the focus on the next scenes. Earlier precedent: on 2026-12-10 the owner asked for "the next two scenes at once to share with the team", and they were pushed to `main` (live).
+- **What goes live:** `main` moves from `ca7d318` (Scenes 01–08 with the owner's edits of 2026-12-13) to the ARS-147 commit on `scenes/2026-12-13-batch-c`, a fast-forward. Scenes 09 Valet, 10 On-street, 11 Steam wash, 12 One operating system, 13 App, 14 Scale, 15 Sectors and 16 Corridor switch on. Scene 17 (`final`) stays off until it is built.
+  - The push also carries what these scenes were built and tested on: ARS-124 (scenes 09–11 on the engine), ARS-125 (loading fixes: the scroll gate's wait as a state, network-only look-ahead, the visibility table applied once every stage is built), ARS-136 (the released owner edits), ARS-137/138 (full-world visibility table, steam-wash texture) and ARS-142 (Scene 11's Arabic headline).
+  - The daily commits prepared on `release/2026-12-scenes-09-11` (§37) are superseded and stay unpushed.
+- **Still drafts, shown to the team as they are:** the Arabic for Scenes 12–16 (eyebrows, headings, labels and cards; Scene 11's is approved), Scene 14's reference counters (100+ / 10M+ / 8 / 24/7, "to confirm"), and the review items listed for each scene in §38–§42.
+- **Checked before the push:**
+  - Production build of `b6b1473` (`scripts/perf/build.sh`, exactly like CI: no diagnostics, no Studio).
+  - Walking every story stop (15) on desktop 1440×900 and phone 390×844: each scene's heading shows, through Scene 16's.
+  - 0 console errors and 0 failed requests.
+  - Model folders fetched: scene01, 03–13, 15 and 16. Scene 14 draws on the Earth and has no folder.
+  - Scene 16's own checks are in §42.
+- **Rollback:** a single commit that brings `main`'s tree back to `ca7d318`:
+  ```bash
+  git revert --no-commit ca7d318..HEAD && git commit -m "Roll back to Scenes 01-08 (ca7d318)"
+  ```
+  Run it on an up-to-date `main`, then push it on the owner's word. History is never rewritten on `main`.
