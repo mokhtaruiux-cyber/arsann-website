@@ -1857,21 +1857,31 @@ Report: `docs/audit/2026-12-11-loading/LOADING_REPORT.md`. Harness and the V30 L
   - The hand-over length (3 % into the dark, lift over 5–10 %) and the 300 vh length.
   - Sound: the city layer carries on from Scene 15 (unchanged).
 
-## 43. Release: Scenes 09–16 live for the team (2026-12-15)
+## 43. Release: Scenes 09 and 10 live for the team (2026-12-15)
 
-- **Owner, 2026-12-15:** push the agreed next scenes so the team can see them tomorrow, and keep the focus on the next scenes. Earlier precedent: on 2026-12-10 the owner asked for "the next two scenes at once to share with the team", and they were pushed to `main` (live).
-- **What goes live:** `main` moves from `ca7d318` (Scenes 01–08 with the owner's edits of 2026-12-13) to the ARS-147 commit on `scenes/2026-12-13-batch-c`, a fast-forward. Scenes 09 Valet, 10 On-street, 11 Steam wash, 12 One operating system, 13 App, 14 Scale, 15 Sectors and 16 Corridor switch on. Scene 17 (`final`) stays off until it is built.
-  - The push also carries what these scenes were built and tested on: ARS-124 (scenes 09–11 on the engine), ARS-125 (loading fixes: the scroll gate's wait as a state, network-only look-ahead, the visibility table applied once every stage is built), ARS-136 (the released owner edits), ARS-137/138 (full-world visibility table, steam-wash texture) and ARS-142 (Scene 11's Arabic headline).
-  - The daily commits prepared on `release/2026-12-scenes-09-11` (§37) are superseded and stay unpushed.
-- **Still drafts, shown to the team as they are:** the Arabic for Scenes 12–16 (eyebrows, headings, labels and cards; Scene 11's is approved), Scene 14's reference counters (100+ / 10M+ / 8 / 24/7, "to confirm"), and the review items listed for each scene in §38–§42.
+- **Owner, 2026-12-15:** push the agreed next scenes so the team can see them tomorrow; "we push 2 scenes not all". The two scenes are the next in the plan, as in the daily plan (§37): Scene 09 Valet and Scene 10 On-street. Earlier precedent: on 2026-12-10 the owner asked for "the next two scenes at once to share with the team".
+- **What happened first:** `4a78be2` (ARS-148), with Scenes 09–16 on, was pushed to `main` by mistake. Its Pages deployment was **cancelled before it deployed** (run 49424073578: build and deploy cancelled). `verify-deploy` confirmed that the live site was still `ca7d318`. History on `main` is not rewritten.
+- **The release:** branch `release/2026-12-15-scenes-09-10`, one commit on top of `4a78be2`:
+  - `scenes.ts`: Scenes 11 Steam wash, 12 One operating system, 13 App, 14 Scale, 15 Sectors and 16 Corridor are off. The story ends with Scene 10. Scene 17 stays off.
+  - The car film loads only live later scenes (`carScene.ts` `laterLive`, `carFiles.ts`), so nothing of Scenes 11–16 is fetched. Their files are in the repo but unused.
+  - `pvs-car.json`: the 2026-12-13 table for the world that ends at Scene 10 (`f6d2d56`, versions `d3260b34`/`36f01702`) is merged into the current one. Today's world matches it exactly: the version is a hash of the piece list and the film length, and the page switches the table on (`[pvs] on: 2383 pieces controlled` on desktop, 2,185 on phone). Without it the table would switch itself off: safe, but slower on phones.
+  - Everything else is the code of `4a78be2`: ARS-124/125/136–138/142 and the Scene 12–16 code, which does nothing while those scenes are off.
 - **Checked before the push:**
-  - Production build of `b6b1473` (`scripts/perf/build.sh`, exactly like CI: no diagnostics, no Studio).
-  - Walking every story stop (15) on desktop 1440×900 and phone 390×844: each scene's heading shows, through Scene 16's.
-  - 0 console errors and 0 failed requests.
-  - Model folders fetched: scene01, 03–13, 15 and 16. Scene 14 draws on the Earth and has no folder.
-  - Scene 16's own checks are in §42.
+  - **Production build** (`scripts/perf/build.sh`, exactly like CI), walking every story stop (9) on desktop 1440×900 and phone 390×844:
+    - each scene's heading shows, through Scene 10's "One street. One system.";
+    - 0 console errors and 0 failed requests;
+    - model folders fetched: scene01 and 03–10 only.
+  - **Table on vs off** (`car-identity`, diagnostics build):
+    - desktop 6/11 identical, the rest isolated pixels (hand-off 33 px ≤ 35/255, paid 4 px ≤ 31/255, three more frames with 1 px each);
+    - phone 10/11 identical (hand-off 10 px ≤ 10/255).
+    - This is the known residual (`PVS_TABLES.md` §4).
+  - **Against the Scene 16 build** (`s16-after`, the world with every later scene loaded):
+    - `car-overview`, `car-garage`, `ticketless`, `ev`, `car-drive` and the hand-off differ in small areas. Examples: desktop `car-overview` 5,638 px and `ticketless` 5,248 px, at most 0.13 %.
+    - These are the later scenes' pieces, which are not loaded while those scenes are off and can be seen from these views.
+    - The world is the same, piece for piece and frame for frame, as the 09–10 release prepared on 2026-12-13: the table versions match.
+- **Releasing more scenes later:** on this branch, switch the next scene on in `scenes.ts`, rebuild, check, and push on the owner's word. The table already holds the versions of every later world (§38–§42).
 - **Rollback:** a single commit that brings `main`'s tree back to `ca7d318`:
   ```bash
   git revert --no-commit ca7d318..HEAD && git commit -m "Roll back to Scenes 01-08 (ca7d318)"
   ```
-  Run it on an up-to-date `main`, then push it on the owner's word. History is never rewritten on `main`.
+  Run it on an up-to-date `main`, then push it on the owner's word.
