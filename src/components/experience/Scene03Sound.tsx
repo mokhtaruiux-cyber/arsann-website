@@ -3,7 +3,8 @@
  *  On by default (owner request, 2026-12-05). The engine is armed as soon as the page is ready and plays at once where the browser allows it;
  *  where it does not (most browsers until the visitor's first click, tap or key press; scrolling never counts), it resumes on that first
  *  gesture anywhere on the page, and the button says "Tap for sound" meanwhile instead of looking switched off.
- *  The visitor's "off" is remembered for the visit. The button shows while the desert or the car scene is on screen.
+ *  The visitor's "off" is remembered for the visit. On a desktop header the button shows while the desert or the car scene is on screen;
+ *  on phones and tablets it is always there, as a speaker icon (ARS-193): waves only while the audio context is really running.
  *  Recordings (all CC0, BigSoundBank): "Wind in Tall Grass" and "Horse Walking on a Path" (Joseph Sardin),
  *  "Breath of a horse" #1 and #2 (DenisChardonnet). Files in public/audio/scene03/ are filtered and trimmed copies. */
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -17,6 +18,7 @@ import type { Lang } from '@/content/scene01';
 const WIND = { start: 0.5, end: 40.5 };              // seamless 40 s loop inside the file
 const STEP = { count: 8, first: 0.1, slot: 0.4, length: 0.26 };
 const LEVEL = { wind: 0.9, step: 0.55, breath: 0.3 };
+const NAME = { en: 'Sound', ar: 'الصوت' };
 const LABEL = { en: { on: 'Sound: on', off: 'Sound: off', blocked: 'Tap for sound' }, ar: { on: 'الصوت: يعمل', off: 'الصوت: متوقف', blocked: 'اضغط لتشغيل الصوت' } };
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -81,6 +83,9 @@ function startEngine(onFail: () => void, onState: (running: boolean) => void): E
   return { ctx, stop: () => { dead = true; ctx.onstatechange = null; cancelAnimationFrame(raf); cancelAnimationFrame(carRaf); document.removeEventListener('visibilitychange', hidden); void ctx.close(); } };
 }
 
+/** null where there is no Web Audio: the button then stays muted */
+const tryEngine = (onFail: () => void, onState: (running: boolean) => void): Engine | null => { try { return startEngine(onFail, onState); } catch { return null; } };
+
 const KEY = 'arsann-sound';
 const wanted = () => { try { return sessionStorage.getItem(KEY) !== 'off'; } catch { return true; } };
 const remember = (on: boolean) => { try { sessionStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* no storage */ } };
@@ -90,8 +95,8 @@ export function Scene03Sound({ lang }: { lang: Lang }) {
   const engine = useRef<Engine | null>(null);
   const start = useCallback(() => {
     if (engine.current) { void engine.current.ctx.resume(); return; }
-    engine.current = startEngine(() => { engine.current?.stop(); engine.current = null; setOn(false); setRunning(false); }, setRunning);
-    setOn(true);
+    engine.current = tryEngine(() => { engine.current?.stop(); engine.current = null; setOn(false); setRunning(false); }, setRunning);
+    if (engine.current) setOn(true);
   }, []);
   useEffect(() => {
     const update = () => setShown(presence() > 0.05 || carPresence() > 0.05);
@@ -114,7 +119,15 @@ export function Scene03Sound({ lang }: { lang: Lang }) {
     if (engine.current && running) { engine.current.stop(); engine.current = null; setOn(false); setRunning(false); remember(false); return; }
     start(); remember(true);
   };
-  if (!shown) return null;
   const label = on ? (running ? 'on' : 'blocked') : 'off';
-  return <button type="button" className="s01-lang s03-sound" aria-pressed={on && running} onClick={toggle}>{LABEL[lang][label]}</button>;
+  return (
+    <button type="button" className="s01-lang s03-sound" data-shown={shown} data-state={label} aria-pressed={on && running} aria-label={label === 'blocked' ? LABEL[lang].blocked : NAME[lang]} onClick={toggle}>
+      <svg className="s03-sound-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+        <path d="M3.5 9.2h3.6L12 5.4v13.2L7.1 14.8H3.5z" />
+        <g className="s03-sound-waves"><path d="M15.4 9.3a4 4 0 0 1 0 5.4" /><path d="M17.9 6.9a7.4 7.4 0 0 1 0 10.2" /></g>
+        <g className="s03-sound-mute"><path d="M15.5 9.5l5 5" /><path d="M20.5 9.5l-5 5" /></g>
+      </svg>
+      <span className="s03-sound-word">{LABEL[lang][label]}</span>
+    </button>
+  );
 }

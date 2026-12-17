@@ -98,9 +98,11 @@ try {
     await open(cfg);
     await page.evaluate(async () => { const b = window.__perfBench; await b.measure(b.CHECKPOINTS.find(c => c.id === 'car-drive'), { settleMs: 500, measureMs: 500 }); });
     await page.waitForFunction(() => window.__car, null, { timeout: 120000 });
-    const t = await page.evaluate(() => window.__perfVis.computePvs({ step: 0.5, w: 3840, h: 2160 }));
+    // ARS-154: --aspect 0.75 makes the portrait table (camera 3:4, query 1620x2160: the same angular resolution as the 16:9 table's 3840x2160)
+    const aspect = +flag('aspect', 16 / 9), qh = 2160, qw = Math.round(qh * aspect);
+    const t = await page.evaluate(o => window.__perfVis.computePvs({ step: 0.5, ...o }), { w: qw, h: qh, aspect });
     if (t.error) throw new Error(t.error);
-    fs.mkdirSync(path.join(OUT, 'pvs'), { recursive: true }); fs.writeFileSync(path.join(OUT, 'pvs', 'pvs-car.json'), JSON.stringify(t));
+    fs.mkdirSync(path.join(OUT, 'pvs'), { recursive: true }); fs.writeFileSync(path.join(OUT, 'pvs', aspect < 1 ? 'pvs-car-portrait.json' : 'pvs-car.json'), JSON.stringify(t));
     const never = t.runs.filter(r => !r.length).length;
     console.log(`pvs: ${t.samples} samples, ${t.ids.length} ids (${never} never visible), ${t.ms} ms, version ${t.version}, ${(JSON.stringify(t).length / 1024).toFixed(0)} KB`);
   } else if (task === 'visual') {

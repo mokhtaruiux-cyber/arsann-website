@@ -1,0 +1,145 @@
+{
+  "about": "ARS-172 (master plan §47.3): every interactive film the site ships. scripts/film/manifest.mjs reads this file. 'ship' are the variants deployed (the others in public/film are comparison runs, never deployed). 'sources' are what the film was recorded from: if one of them changes, the film is reported stale until it is recorded again or the change is accepted as not changing its pictures. 'record' and 'encode' are the commands that reproduce it. Blender files are never inputs here: the films are recorded from the exported, approved web assets (Blender files are covered by the protected-asset baseline, §47.5).",
+  "films": {
+    "desert": {
+      "title": "Scenes 02-03: the dive and the man with the horse",
+      "dir": "public/film/desert",
+      "ship": ["hevc-540-g6", "h264-540-g6"],
+      "record": "PERF=1 scripts/perf/build.sh rec && node scripts/film/record-desert.mjs $TMPDIR/arsann-builds/rec <recDir> --size 360x720 --dsf 1.5 --step 0.03 --pace 25 --screens 0.42-0.5675 --min-walk 16",
+      "encode": "node scripts/film/encode.mjs <recDir> public/film/desert hevc-540-g6,h264-540-g6",
+      "sources": {
+        "assets": ["public/models/scene03/heritage-blender.glb", "public/models/scene03/derived", "public/textures/scene01/v4/puffs.webp"],
+        "code": ["src/components/experience/Scene03BlenderCanvas.tsx", "src/components/experience/Scene03BlenderFinish.ts", "src/components/experience/Scene03SandTracks.ts",
+                 "src/components/experience/Scene03GoldLink.ts", "src/components/experience/DesertDiveAtmosphere.ts", "src/components/experience/Scene03FarDunes.ts",
+                 "src/components/experience/Scene03DesertPlants.ts", "src/lib/scene01/desertWalk.ts", "src/lib/scene01/cloudDeck.ts", "src/lib/scene01/warp.ts",
+                 "src/lib/scene03/surfaceHits.ts", "src/lib/story/scenes.ts", "scripts/film/record-desert.mjs", "scripts/film/encode.mjs"]
+      }
+    },
+    "s04": {
+      "title": "Scene 04: the journey (car film frames 0-239)",
+      "dir": "public/film/s04",
+      "ship": ["hevc-540-g6", "h264-540-g6"],
+      "record": "PERF=1 scripts/perf/build.sh rec && node scripts/film/record.mjs $TMPDIR/arsann-builds/rec <recDir> (720x1280, frames 0-239, Ultra)",
+      "encode": "node scripts/film/encode.mjs <recDir> public/film/s04 hevc-540-g6,h264-540-g6",
+      "city": {"scene": "car", "from": 0, "to": 239},
+      "sources": {
+        "assets": ["public/models/scene04", "public/data/pvs-car.json", "public/data/pvs-car-portrait.json"],
+        "code": ["src/components/experience/Scene04CarLive.tsx", "src/lib/scene04/carScene.ts", "src/lib/scene04/bakeCore.ts", "src/lib/scene04/unpackCore.ts",
+                 "src/lib/scene04/pvs.ts", "src/lib/scene04/steam.ts", "src/lib/scene04/lightTrails.ts", "src/lib/scene04/dataLayer.ts", "src/lib/scene01/warp.ts",
+                 "src/lib/scene01/scale.ts", "src/lib/story/scenes.ts", "scripts/film/record.mjs", "scripts/film/encode.mjs"]
+      }
+    },
+    "s05": {
+      "title": "Scene 05: paid parking (car film frames 240-479)",
+      "dir": "public/film/s05",
+      "ship": ["hevc-540-g6", "h264-540-g6"],
+      "record": "PERF=1 scripts/perf/build.sh rec && node scripts/film/record.mjs $TMPDIR/arsann-builds/rec <recDir> 240 479 (720x1280, Ultra; one genuine frame per camera frame, density chosen in master plan §47.6)",
+      "encode": "node scripts/film/encode.mjs <recDir> public/film/s05 hevc-540-g6,h264-540-g6",
+      "city": {"scene": "paid", "from": 240, "to": 479},
+      "sources": {
+        "assets": ["public/models/scene04", "public/models/scene05", "public/data/pvs-car.json", "public/data/pvs-car-portrait.json"],
+        "code": ["src/components/experience/Scene04CarLive.tsx", "src/lib/scene04/carScene.ts", "src/lib/scene04/bakeCore.ts", "src/lib/scene04/unpackCore.ts",
+                 "src/lib/scene04/pvs.ts", "src/lib/scene04/steam.ts", "src/lib/scene04/lightTrails.ts", "src/lib/scene04/dataLayer.ts", "src/lib/scene01/warp.ts",
+                 "src/lib/scene01/scale.ts", "src/lib/story/scenes.ts", "scripts/film/record.mjs", "scripts/film/encode.mjs"]
+      }
+    },
+    "s06": {
+      "title": "Scene 06: the hardware of arrival (car film frames 480-719)",
+      "dir": "public/film/s06",
+      "ship": ["hevc-540-g6", "h264-540-g6"],
+      "record": "PERF=1 scripts/perf/build.sh rec174 && node scripts/film/record.mjs $TMPDIR/arsann-builds/rec174 <recDir> 480 719 (720x1280, Ultra; one genuine frame per camera frame; the steam's clock runs with the frames, ARS-174; density in master plan §47.9)",
+      "encode": "node scripts/film/encode.mjs <recDir> public/film/s06 hevc-540-g6,h264-540-g6",
+      "city": {"scene": "hardware", "from": 480, "to": 719},
+      "sources": {
+        "assets": ["public/models/scene04", "public/models/scene06", "public/data/pvs-car.json", "public/data/pvs-car-portrait.json"],
+        "code": ["src/components/experience/Scene04CarLive.tsx", "src/lib/scene04/carScene.ts", "src/lib/scene04/bakeCore.ts", "src/lib/scene04/unpackCore.ts",
+                 "src/lib/scene04/pvs.ts", "src/lib/scene04/steam.ts", "src/lib/scene04/lightTrails.ts", "src/lib/scene04/dataLayer.ts", "src/lib/scene01/warp.ts",
+                 "src/lib/scene01/scale.ts", "src/lib/story/scenes.ts", "scripts/film/record.mjs", "scripts/film/encode.mjs"]
+      }
+    },
+    "s07": {
+      "title": "Scene 07: no ticket, no stop (car film frames 720-959)",
+      "dir": "public/film/s07",
+      "ship": ["hevc-540-g6", "h264-540-g6"],
+      "record": "PERF=1 scripts/perf/build.sh rec174 && node scripts/film/record.mjs $TMPDIR/arsann-builds/rec174 <recDir> 720 959 (720x1280, Ultra; one genuine frame per camera frame; the steam's clock runs with the frames, ARS-174; density in master plan §47.9)",
+      "encode": "node scripts/film/encode.mjs <recDir> public/film/s07 hevc-540-g6,h264-540-g6",
+      "city": {"scene": "ticketless", "from": 720, "to": 959},
+      "sources": {
+        "assets": ["public/models/scene04", "public/models/scene07", "public/data/pvs-car.json", "public/data/pvs-car-portrait.json"],
+        "code": ["src/components/experience/Scene04CarLive.tsx", "src/lib/scene04/carScene.ts", "src/lib/scene04/bakeCore.ts", "src/lib/scene04/unpackCore.ts",
+                 "src/lib/scene04/pvs.ts", "src/lib/scene04/steam.ts", "src/lib/scene04/lightTrails.ts", "src/lib/scene04/dataLayer.ts", "src/lib/scene01/warp.ts",
+                 "src/lib/scene01/scale.ts", "src/lib/story/scenes.ts", "scripts/film/record.mjs", "scripts/film/encode.mjs"]
+      }
+    },
+    "s08": {
+      "title": "Scene 08: EV charging (car film frames 960-1199)",
+      "dir": "public/film/s08",
+      "ship": ["hevc-540-g6", "h264-540-g6"],
+      "record": "PERF=1 scripts/perf/build.sh rec174 && node scripts/film/record.mjs $TMPDIR/arsann-builds/rec174 <recDir> 960 1199 (720x1280, Ultra; one genuine frame per camera frame; the steam's clock runs with the frames, ARS-174; density in master plan §47.9)",
+      "encode": "node scripts/film/encode.mjs <recDir> public/film/s08 hevc-540-g6,h264-540-g6",
+      "city": {"scene": "ev", "from": 960, "to": 1199},
+      "sources": {
+        "assets": ["public/models/scene04", "public/models/scene08", "public/data/pvs-car.json", "public/data/pvs-car-portrait.json"],
+        "code": ["src/components/experience/Scene04CarLive.tsx", "src/lib/scene04/carScene.ts", "src/lib/scene04/bakeCore.ts", "src/lib/scene04/unpackCore.ts",
+                 "src/lib/scene04/pvs.ts", "src/lib/scene04/steam.ts", "src/lib/scene04/lightTrails.ts", "src/lib/scene04/dataLayer.ts", "src/lib/scene01/warp.ts",
+                 "src/lib/scene01/scale.ts", "src/lib/story/scenes.ts", "scripts/film/record.mjs", "scripts/film/encode.mjs"]
+      }
+    },
+    "s09": {
+      "title": "Scene 09: valet (car film frames 1200-1743)",
+      "dir": "public/film/s09",
+      "ship": ["hevc-540-g6", "h264-540-g6"],
+      "record": "PERF=1 scripts/perf/build.sh rec174 && node scripts/film/record.mjs $TMPDIR/arsann-builds/rec174 <recDir> 1200 1743 (720x1280, Ultra; one genuine frame per camera frame; the steam's clock runs with the frames, ARS-174; density in master plan §47.9)",
+      "encode": "node scripts/film/encode.mjs <recDir> public/film/s09 hevc-540-g6,h264-540-g6",
+      "city": {"scene": "valet", "from": 1200, "to": 1743},
+      "sources": {
+        "assets": ["public/models/scene04", "public/models/scene09", "public/data/pvs-car.json", "public/data/pvs-car-portrait.json"],
+        "code": ["src/components/experience/Scene04CarLive.tsx", "src/lib/scene04/carScene.ts", "src/lib/scene04/bakeCore.ts", "src/lib/scene04/unpackCore.ts",
+                 "src/lib/scene04/pvs.ts", "src/lib/scene04/steam.ts", "src/lib/scene04/lightTrails.ts", "src/lib/scene04/dataLayer.ts", "src/lib/scene01/warp.ts",
+                 "src/lib/scene01/scale.ts", "src/lib/story/scenes.ts", "scripts/film/record.mjs", "scripts/film/encode.mjs"]
+      }
+    },
+    "s10": {
+      "title": "Scene 10: on-street parking (car film frames 1744-2260)",
+      "dir": "public/film/s10",
+      "ship": ["hevc-540-g6", "h264-540-g6"],
+      "record": "PERF=1 scripts/perf/build.sh rec174 && node scripts/film/record.mjs $TMPDIR/arsann-builds/rec174 <recDir> 1744 2260 (720x1280, Ultra; one genuine frame per camera frame; the steam's clock runs with the frames, ARS-174; density in master plan §47.9)",
+      "encode": "node scripts/film/encode.mjs <recDir> public/film/s10 hevc-540-g6,h264-540-g6",
+      "city": {"scene": "onstreet", "from": 1744, "to": 2260},
+      "sources": {
+        "assets": ["public/models/scene04", "public/models/scene10", "public/data/pvs-car.json", "public/data/pvs-car-portrait.json"],
+        "code": ["src/components/experience/Scene04CarLive.tsx", "src/lib/scene04/carScene.ts", "src/lib/scene04/bakeCore.ts", "src/lib/scene04/unpackCore.ts",
+                 "src/lib/scene04/pvs.ts", "src/lib/scene04/steam.ts", "src/lib/scene04/lightTrails.ts", "src/lib/scene04/dataLayer.ts", "src/lib/scene01/warp.ts",
+                 "src/lib/scene01/scale.ts", "src/lib/story/scenes.ts", "scripts/film/record.mjs", "scripts/film/encode.mjs"]
+      }
+    },
+    "s11": {
+      "title": "Scene 11: steam wash (car film frames 2261-2748)",
+      "dir": "public/film/s11",
+      "ship": ["hevc-540-g6", "h264-540-g6"],
+      "record": "PERF=1 scripts/perf/build.sh rec174 && node scripts/film/record.mjs $TMPDIR/arsann-builds/rec174 <recDir> 2261 2748 (720x1280, Ultra; one genuine frame per camera frame; the steam's clock runs with the frames, ARS-174; density in master plan §47.9)",
+      "encode": "node scripts/film/encode.mjs <recDir> public/film/s11 hevc-540-g6,h264-540-g6",
+      "city": {"scene": "wash", "from": 2261, "to": 2748},
+      "sources": {
+        "assets": ["public/models/scene04", "public/models/scene11", "public/data/pvs-car.json", "public/data/pvs-car-portrait.json"],
+        "code": ["src/components/experience/Scene04CarLive.tsx", "src/lib/scene04/carScene.ts", "src/lib/scene04/bakeCore.ts", "src/lib/scene04/unpackCore.ts",
+                 "src/lib/scene04/pvs.ts", "src/lib/scene04/steam.ts", "src/lib/scene04/lightTrails.ts", "src/lib/scene04/dataLayer.ts", "src/lib/scene01/warp.ts",
+                 "src/lib/scene01/scale.ts", "src/lib/story/scenes.ts", "scripts/film/record.mjs", "scripts/film/encode.mjs"]
+      }
+    },
+    "s12": {
+      "title": "Scene 12: one operating system (night, data layer) (car film frames 2749-3108)",
+      "dir": "public/film/s12",
+      "ship": ["hevc-540-g6", "h264-540-g6"],
+      "record": "PERF=1 scripts/perf/build.sh rec174 && node scripts/film/record.mjs $TMPDIR/arsann-builds/rec174 <recDir> 2749 3108 (720x1280, Ultra; one genuine frame per camera frame; the steam's clock runs with the frames, ARS-174; density in master plan §47.9)",
+      "encode": "node scripts/film/encode.mjs <recDir> public/film/s12 hevc-540-g6,h264-540-g6",
+      "city": {"scene": "digital", "from": 2749, "to": 3108},
+      "sources": {
+        "assets": ["public/models/scene04", "public/models/scene12", "public/data/pvs-car.json", "public/data/pvs-car-portrait.json"],
+        "code": ["src/components/experience/Scene04CarLive.tsx", "src/lib/scene04/carScene.ts", "src/lib/scene04/bakeCore.ts", "src/lib/scene04/unpackCore.ts",
+                 "src/lib/scene04/pvs.ts", "src/lib/scene04/steam.ts", "src/lib/scene04/lightTrails.ts", "src/lib/scene04/dataLayer.ts", "src/lib/scene01/warp.ts",
+                 "src/lib/scene01/scale.ts", "src/lib/story/scenes.ts", "scripts/film/record.mjs", "scripts/film/encode.mjs"]
+      }
+    }
+  }
+}

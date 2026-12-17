@@ -17,7 +17,9 @@ import { feature } from '@/lib/engine/features';
  *  car world changes; until then the version check makes the car draw everything, as before. */
 /** `versions` (ARS-122): a table merged from several variants of the car world (e.g. ?p3=-onepalette, whose batches have other ids) lists
  *  each variant's version; `ids` is then the union of their ids, and each scene uses the ones it has. */
-export type PvsTable = { version: string; versions?: string[]; step: number; from: number; samples: number; ids: string[]; runs: number[][] };
+/** `aspect` (ARS-154): the camera aspect the table was made with (absent: 16:9). The film keeps its height on narrower screens (carScene),
+ *  so a table made at aspect A holds for every screen at A or narrower. */
+export type PvsTable = { version: string; versions?: string[]; step: number; from: number; samples: number; ids: string[]; runs: number[][]; aspect?: number };
 
 /** FNV-1a of the sorted unique ids and the film length (the same function makes the table) */
 export function pvsVersion(ids: string[], frames: number) {
@@ -68,12 +70,39 @@ export function makePvs(scene: THREE.Scene, table: PvsTable, frames: number) {
   };
 }
 
-export async function loadPvs(scene: THREE.Scene, frames: number) {
+type Pvs = NonNullable<ReturnType<typeof makePvs>>;
+const PORTRAIT_URL = '/data/pvs-car-portrait.json';
+
+/** ARS-154 (?p5=-pvsportrait: off): on a screen at the portrait table's aspect or narrower, the portrait table decides; otherwise the 16:9
+ *  one. The portrait table is fetched only once the camera is that narrow (a desktop never downloads it). A table that does not match the
+ *  scene is never used; the 16:9 one then stays in charge, as before. */
+function withPortrait(scene: THREE.Scene, camera: THREE.PerspectiveCamera, base: Pvs, frames: number): Pvs {
+  let portrait: Pvs | null = null, asked = false, aspect = 0, active: Pvs = base;
+  const ask = () => {
+    asked = true;
+    fetch(asset(PORTRAIT_URL)).then(r => r.ok ? r.json() as Promise<PvsTable> : null).then(t => {
+      if (!t || !t.aspect) { console.info('[pvs] no portrait table in this build'); return; }
+      portrait = makePvs(scene, t, frames); aspect = t.aspect;
+      console.info(portrait ? `[pvs] portrait table: ${portrait.controlled} pieces controlled at aspect ≤ ${t.aspect}` : '[pvs] the portrait table does not match this scene: 16:9 table only');
+    }).catch(() => { /* the 16:9 table stays */ });
+  };
+  return {
+    get controlled() { return active.controlled; },
+    hide(frame: number) {
+      if (!asked && camera.aspect <= 1) ask();
+      active = portrait && camera.aspect <= aspect + 1e-6 ? portrait : base;
+      return active.hide(frame);
+    },
+    restore() { active.restore(); },
+  };
+}
+
+export async function loadPvs(scene: THREE.Scene, frames: number, camera?: THREE.PerspectiveCamera) {
   try {
     const r = await fetch(asset('/data/pvs-car.json'));
     if (!r.ok) { console.info('[pvs] no visibility table in this build'); return null; }
     const p = makePvs(scene, await r.json() as PvsTable, frames);
     console.info(p ? `[pvs] on: ${p.controlled} pieces controlled` : '[pvs] the table does not match this scene: off');
-    return p;
+    return p && camera && feature('pvsportrait') ? withPortrait(scene, camera, p, frames) : p;
   } catch (e) { console.warn('[pvs] off', e); return null; }
 }

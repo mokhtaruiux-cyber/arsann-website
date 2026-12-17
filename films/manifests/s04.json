@@ -1,0 +1,265 @@
+{
+ "film": "s04",
+ "title": "Scene 04: the journey (car film frames 0-239)",
+ "version": "1110ce16e6ca",
+ "written": "2026-12-16T12:25:17.986Z",
+ "frames": null,
+ "timeline": {
+  "from": 0,
+  "to": 239,
+  "fps": 24
+ },
+ "variants": {
+  "hevc-540-g6": {
+   "codec": "hvc1.1.6.L90.B0",
+   "size": "540x960",
+   "keyint": 6,
+   "bytes": 3048558,
+   "chunks": 10,
+   "psnr": 34.394908,
+   "ssim": 0.952029
+  },
+  "h264-540-g6": {
+   "codec": "avc1.64001f",
+   "size": "540x960",
+   "keyint": 6,
+   "bytes": 4122868,
+   "chunks": 10,
+   "psnr": 34.488071,
+   "ssim": 0.95452
+  }
+ },
+ "reproduce": {
+  "record": "PERF=1 scripts/perf/build.sh rec && node scripts/film/record.mjs $TMPDIR/arsann-builds/rec <recDir> (720x1280, frames 0-239, Ultra)",
+  "encode": "node scripts/film/encode.mjs <recDir> public/film/s04 hevc-540-g6,h264-540-g6",
+  "recording": null,
+  "recordedAt": "ARS-155 working tree on a49b6ef (2026-12-15), frames 0-239 at 720x1280, Ultra; master plan §46.5"
+ },
+ "sources": {
+  "fingerprint": "163e7938a857c00c",
+  "takenAt": "9b66a4b996b6f19d1b5d48f75f46ecb4ea1acbe1",
+  "dirty": false,
+  "files": {
+   "public/models/scene04/bake.json": "e4f20a59007815f9acccbc8818eec2502d8af88acb5466dd69e7b582c7d9048b",
+   "public/models/scene04/ground.webp": "c57712fb788529d042d34ce7d0a987c3116d899b34ff262edfd24da41cb70d5c",
+   "public/models/scene04/manifest.json": "bbd56c678d9497b430f200fd00f2110d074eb8382c25690060d99e7ebf456716",
+   "public/models/scene04/s1.bin.gz": "a955bc84f0f4a3120619188b5f9676bd8c34bd5febb47d7c3abac4d7449567cc",
+   "public/models/scene04/s2.bin.gz": "dbc94013196c0e9d6cdb39cbf68b021f81dac98e570c8487cea932133ad5c523",
+   "public/models/scene04/s3.bin.gz": "888b469b163687877593227af42e035f99426be09bd55885c9fae35042067f3c",
+   "public/models/scene04/scene.json.gz": "024bdf685d480a1a73c66beeacb695683be3ea2bb892da4080a4c7c1cad38639",
+   "public/models/scene04/sky.webp": "b076b599be594e7fd543e62db4083c70f85a3300521c023edbe767dba6876d6e",
+   "public/models/scene04/still/0.webp": "ab22e5102a527d5a63716ed55935c487dcc7c721522e26deb44b564394ad0f07",
+   "public/models/scene04/still/100.webp": "8e8cf46c59c407de19d9594cbc9725291c947b7b8ce9d372b0a0bc1198c778d1",
+   "public/models/scene04/still/130.webp": "423f867eb8239b39035fbe9cfbdd44366f72a00a44df56608f57c62031fd6855",
+   "public/models/scene04/still/170.webp": "628419a6c8eb8661990cbe3d9ae246105f04fc17b22219565acf9dc4332d14aa",
+   "public/models/scene04/still/200.webp": "350e43807aaf1449198201444b20ff6d5be644f84775c2e0cb63e53c1bc07f09",
+   "public/models/scene04/still/239.webp": "9ef6222dad141bea69f63d4fd2b45a58d23f9d4746ee7d33ddc15c79e247ff44",
+   "public/models/scene04/still/60.webp": "e5c4a26ff33d0f028ea872d80596afce557118a24d477c7002cec519c73157a8",
+   "public/models/scene04/tex/ARSANN_skin_beard.webp": "5979073a74e454c7fac948b0652e86990536b65980ded362414717ad5ffc8b93",
+   "public/models/scene04/tex/brown_eye.webp": "361618a910fe468fee8e994c0d5955a380b9d38e9b576ef55391a6748253ef6b",
+   "public/models/scene04/tex/hudhud_screen.webp": "edc5954a99c6622694eb34703a048e501945650bb01b0e2cf38564371a1298bd",
+   "public/models/scene04/tex/shemagh_weave.jpg": "4b3f622c89911ca401802f78b7cd268b8390be5069708af55910ed2f5b3d2b02",
+   "public/models/scene04/tex/shoes04_diffuse.webp": "24a6df4b0fc1ff87b7d348ac0a1f392c6c363fca72b45fb6975da78a8fe92ab6",
+   "public/models/scene04/tex/short01_diffuse.webp": "f090dab24bd64062e6dc58fc3d8f7d66158ed86862fb4c376175bd6eda932104",
+   "public/data/pvs-car.json": "d533b9d7ed74bd1e9792ed5d44d8ba427e8632e89938d65c19ba56ea51ac9b54",
+   "public/data/pvs-car-portrait.json": "02292b1fdbe819fd5c2cc6c60b5c560457ebbd7e96442b4bdf892a3828512870",
+   "src/components/experience/Scene04CarLive.tsx": "197bd06d11acbc604b3573b7a106c6413b17403d40ccc65c482cf7530b6b7de7",
+   "src/lib/scene04/carScene.ts": "bfa5d0603d08244195ff2b259211762b504a9554540c2432c63c52605e7abc43",
+   "src/lib/scene04/bakeCore.ts": "bd80664b898396cf388b113a7e654348db8fad67888a0da1b62f0f049ef460f1",
+   "src/lib/scene04/unpackCore.ts": "320ef844ac9116c727454cd242bcbd2aaa7010748c58b20f0d12dabbe8e3b6db",
+   "src/lib/scene04/pvs.ts": "c772eb6981ff22cb5fcc8b3c854ef2f97055e03572a6d33108513dc1c7b99f54",
+   "src/lib/scene04/steam.ts": "0a80d90dd754678fdc19fb2ffe06a0fb5e325429cffacbc40fe6cf23e11d2bb0",
+   "src/lib/scene04/lightTrails.ts": "f1aaa040e21c9d39a5ab23ceb3f36049dcf9eaa42c178bc38ff1626efe728965",
+   "src/lib/scene04/dataLayer.ts": "df8cd75d08f7214358f293351151655843d748537864758c69e0067f4e470e6a",
+   "src/lib/scene01/warp.ts": "ac9f31ca8b876f93ccd5dc63a6a1d43a69e05f44234ce85a8649288dbed3b783",
+   "src/lib/scene01/scale.ts": "7a902cfa98de1ae2801c5dae2062b23c8d683009d528775a6ebb98392e235b31",
+   "src/lib/story/scenes.ts": "c5acc9f3d84158511b201d17e7fd70c557a070dabc942b89c6ce933ee97c4bc3",
+   "scripts/film/record.mjs": "cb8de6f2b3572cdff6f54ce13958fc7de75c874951d2c1d67c94144bc6234a1d",
+   "scripts/film/encode.mjs": "b99e7341f19a00a68a16f31cc8d716fa09ab6091cd5871f2e074f1c24c9a4e6a"
+  }
+ },
+ "files": [
+  {
+   "path": "variants.json",
+   "bytes": 487,
+   "sha256": "af5bfa548232b15b1c73dbc6129c2c667d34934f8edfadd7c8d870aab3c36f70"
+  },
+  {
+   "path": "meta.json",
+   "bytes": 31166,
+   "sha256": "a4b54376024f2bc6b467683c7126c6b1cac7d0ed6c8d02a7d9ece774c5989625"
+  },
+  {
+   "path": "hevc-540-g6/c000.bin",
+   "bytes": 193071,
+   "sha256": "d83f304960fa974f62b47c7a09a179893124e013f9dd640190b0be7634c7ef26"
+  },
+  {
+   "path": "hevc-540-g6/c001.bin",
+   "bytes": 207002,
+   "sha256": "37515e17437f53b9b22eac3998f0a04ecfde5d9d8ee8ff958d576fc13cd922fa"
+  },
+  {
+   "path": "hevc-540-g6/c002.bin",
+   "bytes": 264792,
+   "sha256": "c6977418e0f8129e2ead344febf692751ecce1037e9570fadd61e154bbc6c169"
+  },
+  {
+   "path": "hevc-540-g6/c003.bin",
+   "bytes": 429884,
+   "sha256": "66d3f714f6e742243dc3a1cb3d260d9a6db72f971fb7dd8f7deca9e2e1f6d1e5"
+  },
+  {
+   "path": "hevc-540-g6/c004.bin",
+   "bytes": 424254,
+   "sha256": "be4a5a605bbe972bd8abd346445f631d0073d69d42e64334b3d71bb1ee654cb9"
+  },
+  {
+   "path": "hevc-540-g6/c005.bin",
+   "bytes": 423232,
+   "sha256": "dca1d230eb4627cdc2d6fb2ab9356e74d75a8384c429b1d83d9bedf05ba712f5"
+  },
+  {
+   "path": "hevc-540-g6/c006.bin",
+   "bytes": 521380,
+   "sha256": "5bfa2aca04407839c1924d58bdc9d7d71f8679c89a4d8871e5e345e439566774"
+  },
+  {
+   "path": "hevc-540-g6/c007.bin",
+   "bytes": 235483,
+   "sha256": "a38a9eb86d8d12d8ce87b01fdda0c7e153038b9dda76f1450c3fcff7d1ea413f"
+  },
+  {
+   "path": "hevc-540-g6/c008.bin",
+   "bytes": 217649,
+   "sha256": "f5a561c22842adfa8ba99e474af296742c44e6155d618b99c3a84662803303d7"
+  },
+  {
+   "path": "hevc-540-g6/c009.bin",
+   "bytes": 131811,
+   "sha256": "e307769b2371e8a31ca8d17d6a43a47f1a81a6368428ba76e80f0228351f6fbe"
+  },
+  {
+   "path": "hevc-540-g6/index.json",
+   "bytes": 4994,
+   "sha256": "ce932bb49005bccc81c5ab01c1c91879065905577201ce5e07b7324649adce66"
+  },
+  {
+   "path": "h264-540-g6/c000.bin",
+   "bytes": 246532,
+   "sha256": "e4767022af1c9d2d91b65bbfb6af79125e64c0335259f57ea76ed8523f063521"
+  },
+  {
+   "path": "h264-540-g6/c001.bin",
+   "bytes": 262130,
+   "sha256": "4b45c7ffd004537db0baf6627955aba032ed88b5d80dac2654672449ba5cdaeb"
+  },
+  {
+   "path": "h264-540-g6/c002.bin",
+   "bytes": 348769,
+   "sha256": "af6585fadcd55831931a1f95ad130ce2be7c557d941fcd93e62fbce0519c0f52"
+  },
+  {
+   "path": "h264-540-g6/c003.bin",
+   "bytes": 565640,
+   "sha256": "f0f4e1c62f0930867746127a33eb0f63493eb560f95070f45cd1fc26c3780712"
+  },
+  {
+   "path": "h264-540-g6/c004.bin",
+   "bytes": 602445,
+   "sha256": "3107f26e9dd9c7cc45826b7e95e2519219c149e76f05b1abcafcaff28467e164"
+  },
+  {
+   "path": "h264-540-g6/c005.bin",
+   "bytes": 602584,
+   "sha256": "0e7431087500228c9db9a394fb65c63f3fbf3afd901ee8a925a3615a04c4e211"
+  },
+  {
+   "path": "h264-540-g6/c006.bin",
+   "bytes": 723331,
+   "sha256": "2576c6e6cfe3e8b8f0fb68efec65dfc7ef871af0dc8fd149638ee033194b7c11"
+  },
+  {
+   "path": "h264-540-g6/c007.bin",
+   "bytes": 323292,
+   "sha256": "0a8596c41c61c6148dba354482e981ed84496afc81a9bcb5c7137dd47c599d00"
+  },
+  {
+   "path": "h264-540-g6/c008.bin",
+   "bytes": 274364,
+   "sha256": "6b3129b95469269d0afd57117f2e19321fda48ea0056a7d41740a778abc6848d"
+  },
+  {
+   "path": "h264-540-g6/c009.bin",
+   "bytes": 173781,
+   "sha256": "c6e26fd32d9112db4fda653e44fa87fcc8aff2666f2c8af5e064021fe3a9119c"
+  },
+  {
+   "path": "h264-540-g6/index.json",
+   "bytes": 5055,
+   "sha256": "83b579bfe67d4bb321aa72463927376e7c534ff7149087fd216b659f12f590c4"
+  }
+ ],
+ "bytes": 7213128,
+ "history": [
+  {
+   "version": "1110ce16e6ca",
+   "at": "2026-12-16T12:25:17.987Z",
+   "sources": "07e354751f0acc60",
+   "note": "first manifest; the Scene 04 prototype film. Fingerprint taken at ARS-170; the car world's later changes (ARS-156..170) are visibility, loading and stability rules with pixel-identical frames (§46.8, §46.14)"
+  },
+  {
+   "version": "1110ce16e6ca",
+   "at": "2026-12-16T12:36:34.359Z",
+   "sources": "303c4fae0d5ef86b",
+   "note": "accepted: ARS-172 recorder bookkeeping only: record*.mjs now also write recording.json, encode.mjs copies it; no drawing or encoding setting changed"
+  },
+  {
+   "version": "1110ce16e6ca",
+   "at": "2026-12-16T18:42:25.457Z",
+   "sources": "a0cb270d6f486b5e",
+   "note": "accepted: ARS-173: Scene04CarLive gained the city chain (film and still modes only) and record.mjs saves the world's segments; the live car world is unchanged: desktop Ultra byte-identical at 5 of 6 positions, the 6th (Scene 16, dusk) differs by run-to-run noise (PSNR 118 dB; the old build against itself 115 dB), docs/audit/2026-12-16-scene05/harness/same-city.mjs"
+  },
+  {
+   "version": "1110ce16e6ca",
+   "at": "2026-12-16T19:01:17.289Z",
+   "sources": "8b49481fc33a9054",
+   "note": "accepted: ARS-173: Scene04CarLive gained the city chain (film and still modes only) and record.mjs saves the world's segments; the live car world is unchanged: desktop Ultra byte-identical at 5 of 6 positions, the 6th (Scene 16, dusk) differs by run-to-run noise (PSNR 118 dB; the old build against itself 115 dB), docs/audit/2026-12-16-scene05/harness/same-city.mjs"
+  },
+  {
+   "version": "1110ce16e6ca",
+   "at": "2026-12-16T19:09:29.736Z",
+   "sources": "e6ab92727ae1c88c",
+   "note": "accepted: ARS-173: Scene04CarLive gained the city chain (film and still modes only) and record.mjs saves the world's segments; the chain switches off labels its still or film does not list (live path unchanged). The live car world is unchanged: desktop Ultra byte-identical at 5 of 6 positions, the 6th (Scene 16, dusk) differs by run-to-run noise (PSNR 118 dB; the old build against itself 115 dB), docs/audit/2026-12-16-scene05/harness/same-city.mjs"
+  },
+  {
+   "version": "1110ce16e6ca",
+   "at": "2026-12-16T19:26:20.803Z",
+   "sources": "00d9f9c9bbaf2790",
+   "note": "accepted: ARS-174: carScene.render gained an optional steam clock (default: the world's clock; the live page passes none, so live is unchanged); record.mjs and city-stills.mjs run the steam with the frames. Scenes 04-05 have no steam: their frames are unchanged."
+  },
+  {
+   "version": "1110ce16e6ca",
+   "at": "2026-12-16T19:49:09.698Z",
+   "sources": "e4767c210da45590",
+   "note": "accepted: ARS-176 release candidate: Scenes 13-17 switched off (scenes.ts). Release diagnostics build rc176-perf drew 85 frames, 0 to 3108 every 37th, and the steam window 2590-2800 frame by frame. Compared with the recordings: identical except the steam (at most 2 pixels a frame, 1 level: blending rounding). The car world without the 13-17 models draws the same pictures."
+  },
+  {
+   "version": "1110ce16e6ca",
+   "at": "2026-12-16T20:15:44.067Z",
+   "sources": "9fee77a8db653e27",
+   "note": "accepted: ARS-176: pvs-car-portrait.json gained the release world's versions (eb22bb0). Films are recorded with the visibility table off (scripts/film/record.mjs), so no picture can change."
+  },
+  {
+   "version": "1110ce16e6ca",
+   "at": "2026-12-17T03:33:50.149Z",
+   "sources": "163e7938a857c00c",
+   "note": "accepted: ARS-176: the changed sources (scroll lengths for touch screens, candidate fixes behind flags, record script options) change no recorded picture: every film re-recorded with the code of 2026-12-17 is byte-identical to its recording, or (s09, s10: 27 frames, at most 13 of 255 levels) identical to the code before these changes"
+  }
+ ],
+ "package": {
+  "name": "film-s04-1110ce16e6ca.tar",
+  "bytes": 7231488,
+  "sha256": "3b59853ca329e95c935215c15df113dd88f9a662dd54bdec2b8800f975b2517a"
+ }
+}

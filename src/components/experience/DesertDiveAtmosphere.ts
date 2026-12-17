@@ -11,6 +11,8 @@ void main(){ float grow = clamp((uProg - vStart) / 0.117, 0.0, 1.0); if (vUv.x >
 // owner 2026-12-13: the landing is over Riyadh; the gold arcs start there and Madinah joins the cities they reach
 const cities = [[36.57,28.38],[37.92,26.62],[38.06,24.09],[39.17,21.54],[39.83,21.42],[39.61,24.47],[42.5,18.22]];
 const ss = (a: number, b: number, p: number) => THREE.MathUtils.smoothstep(p, a, b);
+/** the RIYADH marker's point in the desert's world (the landing site, 12 m up) */
+export const RIYADH = [0, 12, 0] as const;
 
 /** The aerial overlays live in the same world as the actors; they never switch the sand or camera. */
 /** Cloud cover during the dive: opens white (exactly as the Earth ends), breaks into scattered cumulus, then clears. */
@@ -39,7 +41,7 @@ export function makeDesertDiveAtmosphere(scene: THREE.Scene, camera: THREE.Persp
     update(p: number, time: number, label: HTMLDivElement | null, width: number, height: number) {
       core.uniforms.uTime.value = time; core.uniforms.uProg.value = p; core.uniforms.uFade.value = 1 - ss(.50, .69, p); arcs.visible = p < .69;
       if (label) {
-        camera.updateMatrixWorld(true); labelPoint.set(0, 12, 0).project(camera);
+        camera.updateMatrixWorld(true); labelPoint.set(...RIYADH).project(camera);
         label.style.opacity = String(ss(.16, .22, p) * (1 - ss(.50, .69, p)) * (labelPoint.z < 1 ? 1 : 0));
         label.style.transform = `translate3d(${(labelPoint.x * .5 + .5) * width}px, ${(-labelPoint.y * .5 + .5) * height}px, 0)`;
       }

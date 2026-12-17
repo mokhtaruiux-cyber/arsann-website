@@ -6,7 +6,7 @@
 //
 // Every run hashes every file in scope again (no reuse of sizes or timestamps).
 // Scope (paths relative to ~/ARSANN; generated folders skipped: node_modules, .git, .next*, out,
-// perf-results, test-results, playwright-report):
+// perf-results, test-results, playwright-report, and website/public/film, whose films have their own manifests (ARS-172)):
 //   blender  any *.blend / *.blend1… file, anywhere (including _backups and legacy copies)
 //   model3d  *.glb *.gltf *.bin *.ktx2 *.drc *.fbx *.obj *.usdz, anywhere
 //   public   every file under website/public/ and website/export/ (the shipped runtime assets)
@@ -43,6 +43,8 @@ async function walk(dir, out) {
     const abs = path.join(dir, e.name);
     if (e.isDirectory()) {
       if (SKIP_DIRS.has(e.name) || e.name.startsWith('.next')) continue;
+      // ARS-172: the films are generated (scripts/film/encode.mjs); films/manifests and scripts/film/manifest.mjs verify them
+      if (path.relative(ROOT, path.join(dir, e.name)) === 'website/public/film') continue;
       await walk(abs, out);
     } else if (e.isFile()) {
       const rel = path.relative(ROOT, abs).split(path.sep).join('/');

@@ -119,7 +119,7 @@ html[dir="rtl"] .s01-block[data-zone="safe"]{ inset-inline-start:auto; left:var(
 .s01-lang span{ opacity:.55; } .s01-lang span[data-active="true"]{ opacity:1; color:var(--arsann-pearl); }
 .s01-lang:hover{ border-color:var(--arsann-light-gold); }
 .s03-sound{ background:transparent; font:inherit; font-weight:500; font-size:14px; cursor:pointer; white-space:nowrap; }
-.s01-menu-btn{ display:none; min-height:44px; min-width:44px; padding:0 16px; border-radius:999px; border:1px solid rgba(var(--edge),.35); background:transparent; color:var(--arsann-stone); font:inherit; font-weight:500; font-size:14px; cursor:pointer; }
+.s01-menu-btn{ display:inline-flex; align-items:center; min-height:44px; min-width:44px; padding:0 16px; border-radius:999px; border:1px solid rgba(var(--edge),.35); background:transparent; color:var(--arsann-stone); font:inherit; font-weight:500; font-size:14px; cursor:pointer; }
 .s01-menu{ position:fixed; inset:0; z-index:200; width:100%; height:100%; max-width:none; max-height:none; margin:0; border:0; background:var(--arsann-charcoal); color:var(--arsann-stone); padding:max(24px,env(safe-area-inset-top)) var(--m) 32px; flex-direction:column; gap:24px; overflow:auto; }
 .s01-menu[open]{ display:flex; }
 .s01-menu ul{ list-style:none; margin:24px 0 0; padding:0; display:flex; flex-direction:column; }
@@ -198,6 +198,13 @@ html[dir="rtl"] .s01-block[data-zone="safe"]{ inset-inline-start:auto; left:var(
 .s02-canvas{ position:absolute; inset:0; z-index:8; opacity:0; visibility:hidden; pointer-events:none; }
 /* ARS-095: the car film fully covers the screen: the Earth and the desert/horse canvases below it are not composited (Scene04CarLive sets the flag) */
 html[data-car-cover] .s01-canvas, html[data-car-cover] .s02-canvas{ visibility:hidden !important; }
+/* ARS-165: the story without WebGL (after a lost context, or while the browser refuses WebGL): Scene 01's posters under every scene layer,
+   framed as on the still-image page (Scene01Experience StillBackdrop) */
+.s01-stills, .s01-stills > div{ position:absolute; inset:0; pointer-events:none; }
+.s01-stills{ background:#18170b; }
+.s01-stills > div{ background:50% 50%/cover no-repeat; opacity:0; transition:opacity .6s ease; }
+.s01-stills > div[data-on="true"]{ opacity:1; }
+html[data-car-cover] .s01-stills{ visibility:hidden; }
 .s01-stage[data-s2="true"] .s01-block, .s01-stage[data-s2="true"] .s01-cue, .s01-stage[data-s2="true"] .s01-labels, .s01-stage[data-s2="true"] .s01-progress{ opacity:var(--s2-text, 0) !important; }
 .s01-stage[data-s2="true"] .s01-scrim{ opacity:var(--s2-scrim, 1) !important; }
 .s01-stage[data-s14="true"] .s01-labels:not(.s04-labels){ opacity:var(--labels-o, 1) !important; }   /* ARS-145: the city labels come back with the Earth in Scene 14 */
@@ -340,6 +347,8 @@ html:has(.arsann-loader){ overflow:hidden; overscroll-behavior:none; }
 /* Shown only while the story waits for the next scene (scroll gate). */
 .scene-hold { position: fixed; z-index: 40; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 999px; background: rgba(23, 23, 15, .78); color: #fff; font-size: 14px; white-space: nowrap; pointer-events: none; }
 .scene-hold::before { content: ''; width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; animation: scene-hold-spin .8s linear infinite; }
+/* ARS-166: the same pill says the story goes on without 3D (nothing is loading: no spinner) */
+.scene-hold[data-still]::before { display: none; }
 @keyframes scene-hold-spin { to { transform: rotate(360deg); } }
 
 /* RIYADH marker over the dive (gold neon, as approved) */
@@ -349,3 +358,97 @@ html:has(.arsann-loader){ overflow:hidden; overscroll-behavior:none; }
 
 /* Arabic copy sits in the same left safe zone as English (clear of the Earth, the actors and the car), still right-aligned (owner 2026-12-05). The legibility gradients stay on the left too. Phones keep their own layout. */
 @media (min-width:641px){ html[dir="rtl"] .s01-block, html[dir="rtl"] .s01-block[data-narrow="true"], html[dir="rtl"] .s01-block[data-zone="safe"], html[dir="rtl"] .s03-block, html[dir="rtl"] .s03-block[data-left="true"]{ inset-inline-start:auto; left:var(--m); right:auto; width:min(720px, 40vw); text-align:right; } }
+
+/* ARS-151 Scene 17: the final card over Scene 16's last view (the reference's closing card), the jump veil, and the menu with the scene index */
+.s17-shade{ position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse 75% 62% at 50% 52%, rgba(16,14,9,.5), rgba(16,14,9,.18) 72%, rgba(16,14,9,0)), linear-gradient(to top, rgba(12,11,7,.72), rgba(12,11,7,0) 48%); }
+.s17-card{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:clamp(16px,2.2vh,30px); padding:clamp(96px,12vh,140px) var(--m) max(40px, calc(env(safe-area-inset-bottom) + 28px)); pointer-events:none; }
+.s17-head{ margin:0; max-width:min(1180px, 88vw); font-weight:500; font-size:clamp(40px,6.1vw,112px); line-height:.96; letter-spacing:-.02em; text-transform:uppercase; color:var(--arsann-light-gold); text-wrap:balance; will-change:transform,opacity; }
+[dir="rtl"] .s17-head{ text-transform:none; letter-spacing:0; line-height:1.3; font-size:clamp(38px,5.2vw,96px); }
+.s17-mark{ display:flex; flex-direction:column; align-items:center; gap:clamp(14px,2vh,24px); will-change:transform,opacity; }
+.s17-origin{ letter-spacing:.2em; color:var(--arsann-pearl); opacity:.9; }
+[dir="rtl"] .s17-origin{ letter-spacing:0; }
+.s17-mark img{ height:clamp(44px,5.6vh,62px); width:auto; display:block; }
+.s17-cta{ display:flex; flex-direction:column; align-items:center; gap:clamp(16px,2.4vh,26px); margin-top:clamp(6px,2.4vh,30px); will-change:transform,opacity; }
+.s17-cta[data-live="true"]{ pointer-events:auto; }
+.s17-buttons{ display:flex; flex-wrap:wrap; justify-content:center; gap:12px; }
+.s17-btn{ display:inline-flex; align-items:center; justify-content:center; gap:10px; min-height:46px; padding:0 24px; border:1px solid rgba(var(--edge),.5); background:rgba(12,11,7,.38); color:var(--arsann-pearl); font:inherit; font-weight:500; font-size:14px; letter-spacing:.08em; text-transform:uppercase; text-decoration:none; cursor:pointer; transition:background .25s ease, color .25s ease, border-color .25s ease; }
+.s17-btn:hover{ border-color:var(--arsann-light-gold); color:var(--arsann-light-gold); }
+.s17-btn[data-primary="true"]{ background:var(--arsann-light-gold); border-color:var(--arsann-light-gold); color:#1E1E14; }
+.s17-btn[data-primary="true"]:hover{ background:#D8CCBB; border-color:#D8CCBB; color:#1E1E14; }
+.s17-btn:focus-visible, .s17-contact a:focus-visible{ outline:2px solid var(--arsann-light-gold); outline-offset:3px; }
+.s17-btn:active{ opacity:.8; }
+.s17-arrow{ width:18px; height:18px; flex:none; }
+[dir="rtl"] .s17-btn{ letter-spacing:0; text-transform:none; font-size:16px; } [dir="rtl"] .s17-arrow{ transform:scaleX(-1); }
+.s17-contact{ margin:0; display:flex; flex-wrap:wrap; justify-content:center; gap:8px 26px; font-size:13px; letter-spacing:.12em; text-transform:uppercase; color:var(--arsann-stone); opacity:.72; }
+[dir="rtl"] .s17-contact{ letter-spacing:0; font-size:14px; }
+.s17-contact a{ color:inherit; text-decoration:none; text-transform:uppercase; } .s17-contact a:hover{ color:var(--arsann-light-gold); }
+@media (max-width:640px){
+  .s17-card{ gap:14px; padding-top:92px; }
+  .s17-head{ font-size:34px; line-height:1; } [dir="rtl"] .s17-head{ font-size:32px; }
+  .s17-buttons{ display:grid; grid-template-columns:1fr 1fr; width:100%; max-width:380px; gap:10px; }
+  .s17-btn{ padding:0 10px; font-size:12px; letter-spacing:.06em; } [dir="rtl"] .s17-btn{ font-size:14px; }
+  .s17-contact{ font-size:11px; gap:6px 18px; }
+}
+.s01-veil{ position:fixed; inset:0; z-index:35; background:#14130D; opacity:0; visibility:hidden; pointer-events:none; transition:opacity .26s ease, visibility 0s linear .26s; }
+.s01-veil[data-on="true"]{ opacity:1; visibility:visible; transition:opacity .26s ease; }
+.s01-menu-body{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:clamp(32px,6vw,120px); align-items:start; width:100%; max-width:1320px; margin:0 auto; }
+.s01-menu ul.s01-menu-nav{ margin:0; }
+.s01-menu .s01-menu-nav a{ display:flex; flex-direction:column; gap:6px; }
+.s01-menu-k{ font-size:clamp(26px,2.6vw,42px); line-height:1.1; }
+.s01-menu-line{ font-size:14px; font-weight:400; color:var(--arsann-stone); opacity:.7; }
+.s01-menu-index h2{ margin:0 0 10px; color:var(--arsann-light-gold); }
+.s01-menu-index ol{ list-style:none; margin:0; padding:0; columns:2; column-gap:36px; }
+.s01-menu-index li{ break-inside:avoid; }
+.s01-menu .s01-menu-index a{ display:flex; align-items:baseline; gap:14px; padding:10px 0; font-size:17px; font-weight:500; text-decoration:none; color:var(--arsann-pearl); border-bottom:1px solid rgba(var(--edge),.12); }
+.s01-menu .s01-menu-index a:hover, .s01-menu .s01-menu-index a[aria-current="true"]{ color:var(--arsann-light-gold); }
+.s01-menu .s01-menu-index a:focus-visible{ outline:2px solid var(--arsann-light-gold); outline-offset:3px; border-radius:2px; }
+.s01-menu-n{ font-size:12px; letter-spacing:.08em; opacity:.6; min-width:2.2ch; font-variant-numeric:tabular-nums; }
+.s01-menu-foot{ margin:auto auto 0; width:100%; max-width:1320px; } .s01-menu-foot a{ color:var(--arsann-stone); text-decoration:none; font-size:14px; opacity:.8; } .s01-menu-foot a:hover{ color:var(--arsann-light-gold); }
+@media (max-width:820px){ .s01-menu-body{ grid-template-columns:1fr; } }
+@media (max-width:640px){ .s01-menu-index ol{ columns:1; } }
+
+/* ARS-190 (?p11=+headfix, candidate for the owner's approval): short phone screens: the Scene 03 headline smaller and lower, clear of
+   the man and the horse */
+@media (max-width:640px) and (max-height:640px){
+  html[data-fix~="head"] .s03-block:not(.s05-block){ bottom:calc(68px + var(--vh-gap)); gap:8px; }
+  html[data-fix~="head"] .s03-block:not(.s05-block) .t-h1{ font-size:28px; }
+  html[data-fix~="head"][dir="rtl"] .s03-block:not(.s05-block) .t-h1{ font-size:30px; }
+}
+
+/* ARS-193 (owner 2026-12-17): the phone and tablet header is the logo, a speaker and the menu button; the language is inside the menu.
+   Above 1024 px the header and the menu are as before. */
+.s01-burger, .s03-sound-icon, .s01-menu-x, .s01-menu-lang{ display:none; }
+.s03-sound[data-shown="false"]{ display:none; }
+@media (max-width: 1024px){
+  .s01-logo{ flex:none; }
+  .s01-logo img{ max-width:none; }   /* ARS-189: the logo keeps its shape at every width */
+  .s01-header-end{ gap:8px; }
+  .s01-lang-switch, .s01-menu-word, .s03-sound-word, .s01-menu-close{ display:none; }
+  .s01-header-end .s03-sound, .s01-header-end .s01-menu-btn, .s01-menu-x{ display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; min-width:44px; padding:0; flex:none;
+    border-radius:999px; border:1px solid rgba(var(--edge),.35); background:transparent; color:var(--arsann-stone); cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .s01-header-end .s01-menu-btn[data-hidden="true"]{ visibility:hidden; }   /* the dialog's own button sits exactly here */
+  .s01-burger, .s03-sound-icon{ display:block; }
+  .s01-burger{ fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; overflow:visible; }
+  .s01-burger line{ transform-box:view-box; transform-origin:12px 12px; transition:transform .3s cubic-bezier(.4,0,.2,1), opacity .2s ease; }
+  [data-x="true"] > .s01-burger line:nth-child(1){ transform:rotate(45deg) translateY(5px); }
+  [data-x="true"] > .s01-burger line:nth-child(2){ opacity:0; transform:scaleX(0); }
+  [data-x="true"] > .s01-burger line:nth-child(3){ transform:rotate(-45deg) translateY(-5px); }
+  .s03-sound-icon{ fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+  .s03-sound-waves, .s03-sound-mute{ transform-origin:12px 12px; transition:opacity .25s ease, transform .25s ease; }
+  .s03-sound:not([data-state="on"]) .s03-sound-waves, .s03-sound[data-state="on"] .s03-sound-mute{ opacity:0; transform:scale(.7); }
+
+  html:has(.s01-menu[open]){ overflow:hidden; }
+  .s01-menu{ overscroll-behavior:contain; padding-top:max(24px, env(safe-area-inset-top)); transition:opacity .25s ease; }
+  .s01-menu[data-phase="opening"], .s01-menu[data-phase="closing"]{ opacity:0; }
+  .s01-menu[data-phase="closing"]{ transition-delay:.05s; }
+  .s01-menu::backdrop{ background:transparent; }
+  .s01-menu-x{ position:fixed; z-index:1; background:var(--arsann-charcoal); }
+  .s01-menu-lang{ display:flex; flex:none; align-items:center; min-height:44px; padding-inline-end:56px; }
+  .s01-langs{ display:inline-flex; padding:3px; gap:3px; border:1px solid rgba(var(--edge),.35); border-radius:999px; }
+  .s01-langs > *{ display:inline-flex; align-items:center; justify-content:center; min-width:88px; min-height:44px; padding:0 16px; border-radius:999px; font-size:15px; font-weight:500; text-decoration:none; color:var(--arsann-stone); }
+  .s01-langs > [aria-current="true"]{ background:var(--arsann-light-gold); color:#1E1E14; }
+  .s01-menu ul.s01-menu-nav{ margin-top:0; }
+}
+@media (max-width: 1024px) and (prefers-reduced-motion: reduce){
+  .s01-burger line, .s03-sound-waves, .s03-sound-mute, .s01-menu{ transition:none; }
+}

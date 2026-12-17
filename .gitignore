@@ -52,3 +52,5 @@ export/car_raw/
 
 # Phase 0 diagnostics: raw device and desktop runs (summaries go to docs/audit/)
 /perf-results/
+# ARS-155: generated film variants (scripts/film/encode.mjs); derived, never committed
+/public/film/

@@ -47,3 +47,24 @@ export function fixLooks(root: THREE.Object3D){root.traverse((o: any)=>{if(!o.is
       'float hh=smoothstep(.22,.85,vWp.y);vec3 brown=vec3(.062,.027,.015);vec3 dark=vec3(.010,.006,.005);vec3 q3=vWp*vec3(420.,140.,420.);float n1=fract(sin(dot(floor(q3.xy),vec2(12.9898,78.233))+floor(q3.z)*37.7)*43758.5453);float n2=fract(sin(dot(floor(vWp.xz*4.),vec2(41.3,17.9))+floor(vWp.y*4.)*5.1)*9421.7);vec3 coat=brown*(.9+.2*n1)*(.9+.2*n2)*(1.+.5*smoothstep(1.0,1.4,vWp.y));diffuseColor.rgb=mix(dark,coat,hh);').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nfloat fr=pow(1.-clamp(dot(normalize(normal),normalize(vViewPosition)),0.,1.),2.5);totalEmissiveRadiance+=vec3(.10,.052,.028)*fr*smoothstep(.22,.85,vWp.y);')};
    m.needsUpdate=true}
 })}
+
+/** ARS-167 (?p7=-deserthold, master plan §46.18): the walk's exported channels include every bone of both rigs, and most of them hold one
+ *  value for the whole loop (horse 1,066 of 1,369, rider 205 of 240, lead 35 of 84: bones the walk does not move). The mixer evaluated
+ *  and wrote all of them every frame. A channel whose keys are all equal is applied once here, to its own node, and taken out of its clip;
+ *  the channels that move play as before, so every frame's pose is the same. A channel shared by two clips (blended by the mixer), a
+ *  morph-weight channel and one whose node cannot be found are left alone. Call before the mixer is made. Returns how many were held. */
+export function holdStillChannels(root: THREE.Object3D, clips: THREE.AnimationClip[]) {
+  const uses = new Map<string, number>(); for (const c of clips) for (const t of c.tracks) uses.set(t.name, (uses.get(t.name) ?? 0) + 1);
+  let held = 0;
+  for (const c of clips) c.tracks = c.tracks.filter(t => {
+    if (uses.get(t.name) !== 1) return true;
+    const { nodeName, propertyName } = THREE.PropertyBinding.parseTrackName(t.name);
+    const size = propertyName === 'quaternion' ? 4 : propertyName === 'position' || propertyName === 'scale' ? 3 : 0;
+    if (!size || t.values.length !== t.times.length * size) return true;   // weights, or a cubic-spline track (tangents per key)
+    const v = t.values; for (let i = size; i < v.length; i++) if (v[i] !== v[i % size]) return true;   // exactly equal keys only
+    const node = THREE.PropertyBinding.findNode(root, nodeName) as THREE.Object3D | undefined; if (!node) return true;
+    (node[propertyName as 'position' | 'quaternion' | 'scale'] as THREE.Vector3 | THREE.Quaternion).fromArray(v, 0);
+    held++; return false;
+  });
+  return held;
+}

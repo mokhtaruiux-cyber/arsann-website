@@ -1,0 +1,65 @@
+# ARS-175 (master plan §47.10): the controlled beta's deployment. This file goes into a SEPARATE repository (e.g. <owner>/arsann-beta, at
+# .github/workflows/beta-pages.yml) whose GitHub Pages site is the beta URL, https://<owner>.github.io/arsann-beta/. The production site
+# and its repository are not touched. The workflow checks out the website repository at the release candidate, builds it exactly as
+# production would be built with films (same steps as .github/workflows/pages.yml with ARSANN_FILMS=1), adds the beta's anonymous
+# measurements and questionnaire, and deploys. Run it by hand (Actions > Beta > Run workflow); rollback: run it again with an earlier ref,
+# or disable Pages in the beta repository.
+# Repository variables of the beta repository:
+#   ARSANN_FILMS_BASE  where the film packages are, e.g. https://github.com/<owner>/arsann-website/releases/download/film-{id}-{version}
+#   BETA_METRICS_URL   the collector's URL (deploy/beta/README.md)
+name: Beta
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Website commit, branch or tag to deploy as the beta
+        required: true
+        default: main
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: mokhtaruiux-cyber/arsann-website
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Fetch films
+        run: node scripts/film/manifest.mjs fetch --base "${{ vars.ARSANN_FILMS_BASE }}"
+      - name: Build static site (films, beta measurements)
+        env:
+          EXPORT: '1'
+          NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
+          NEXT_PUBLIC_ARSANN_FILMS: '1'
+          NEXT_PUBLIC_BETA_METRICS: ${{ vars.BETA_METRICS_URL }}
+        run: |
+          test -n "$NEXT_PUBLIC_BETA_METRICS" || { echo "BETA_METRICS_URL is not set"; exit 1; }
+          npm run build
+          node scripts/prefix-css-urls.mjs out "$NEXT_PUBLIC_BASE_PATH"
+          node scripts/film/manifest.mjs stage out --require
+          node scripts/prune-unpublished.mjs out
+          node scripts/write-build-info.mjs out
+          node scripts/beta/finish-beta.mjs out "$NEXT_PUBLIC_BETA_METRICS"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: out
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

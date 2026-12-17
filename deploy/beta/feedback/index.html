@@ -1,0 +1,133 @@
+<!doctype html>
+<!-- ARS-175 (master plan §47.10): the beta testers' questionnaire, separate from the cinematic site. The beta build copies this folder to
+     <site>/feedback/ and writes the collector's URL into COLLECTOR (deploy/beta/README.md). No name, e-mail or contact field; nothing is
+     stored in the browser; answers go to the same collector as the anonymous measurements, as one record of kind "feedback". -->
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ARSANN beta — feedback</title>
+<style>
+  :root { --bg: #14110e; --card: #1d1915; --line: #3a332b; --text: #efe6d8; --muted: #a89a86; --sand: #d8c3a0; --gold: #e6b65a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Arabic", sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 28px 18px 64px; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
+  h1 { font-size: 22px; font-weight: 600; letter-spacing: .02em; margin: 0; }
+  .lang { background: none; border: 1px solid var(--line); color: var(--sand); border-radius: 999px; padding: 6px 14px; font: inherit; cursor: pointer; }
+  p.intro { color: var(--muted); margin: 6px 0 22px; }
+  fieldset { border: 1px solid var(--line); border-radius: 12px; background: var(--card); padding: 14px 16px 16px; margin: 0 0 14px; }
+  legend { padding: 0 6px; font-weight: 600; }
+  .opts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .opts label { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+  .opts input { accent-color: var(--gold); }
+  input[type=text], textarea, select { width: 100%; margin-top: 8px; background: #120f0c; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; font: inherit; }
+  textarea { min-height: 70px; resize: vertical; }
+  .stars { display: flex; gap: 6px; margin-top: 8px; direction: ltr; }
+  .stars label { font-size: 28px; color: var(--line); cursor: pointer; }
+  .stars input { position: absolute; opacity: 0; pointer-events: none; }
+  .stars label.on { color: var(--gold); }
+  button.send { width: 100%; padding: 13px; border-radius: 10px; border: 0; background: var(--sand); color: #1a140d; font: 600 17px/1 inherit; cursor: pointer; margin-top: 6px; }
+  button.send:disabled { opacity: .5; cursor: default; }
+  .note { color: var(--muted); font-size: 13px; margin-top: 14px; }
+  .thanks { display: none; text-align: center; padding: 60px 0; }
+  .thanks h2 { color: var(--sand); }
+  a { color: var(--sand); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header><h1 data-t="title"></h1><button class="lang" type="button" id="lang"></button></header>
+  <p class="intro" data-t="intro"></p>
+  <form id="f" novalidate>
+    <fieldset><legend data-t="q1"></legend><div class="opts" data-q="opened" data-o="yes,partly,no"></div></fieldset>
+    <fieldset><legend data-t="q2"></legend><div class="opts" data-q="smooth" data-o="very,mostly,sometimes,often"></div></fieldset>
+    <fieldset><legend data-t="q3"></legend><div class="opts" data-q="froze" data-o="no,yes"></div>
+      <input type="text" name="frozeWhere" data-ph="q3more" maxlength="200" hidden></fieldset>
+    <fieldset><legend data-t="q4"></legend><div class="opts" data-q="consistent" data-o="yes,mostly,no"></div></fieldset>
+    <fieldset><legend data-t="q5"></legend><div class="opts" data-q="wrong" data-o="no,yes"></div>
+      <textarea name="wrongWhat" data-ph="q5more" maxlength="600" hidden></textarea></fieldset>
+    <fieldset><legend data-t="q6"></legend><div class="opts" data-q="hot" data-o="no,warm,hot"></div></fieldset>
+    <fieldset><legend data-t="q7"></legend><div class="opts" data-q="completed" data-o="yes,no"></div>
+      <input type="text" name="stoppedAt" data-ph="q7more" maxlength="120" hidden></fieldset>
+    <!-- ARS-186: comfort (owner brief 2026-12-17 §14) -->
+    <fieldset><legend data-t="c1"></legend><div class="opts" data-q="scrollAmount" data-o="right,bitMuch,tooMuch"></div></fieldset>
+    <fieldset><legend data-t="c2"></legend><div class="opts" data-q="control" data-o="yes,mostly,no"></div></fieldset>
+    <fieldset><legend data-t="c3"></legend><div class="opts" data-q="reading" data-o="yes,mostly,tooFast"></div></fieldset>
+    <fieldset><legend data-t="c4"></legend><div class="opts" data-q="soundStops" data-o="no,sometimes,often,soundOff"></div></fieldset>
+    <fieldset><legend data-t="c5"></legend><div class="opts" data-q="paused" data-o="alive,bitFrozen,frozen"></div></fieldset>
+    <fieldset><legend data-t="c6"></legend><div class="opts" data-q="length" data-o="right,bitLong,tooLong"></div></fieldset>
+    <fieldset><legend data-t="q8"></legend><div class="opts" data-q="navEasy" data-o="yes,somewhat,no"></div></fieldset>
+    <fieldset><legend data-t="q9"></legend>
+      <input type="text" name="device" data-ph="q9device" maxlength="80">
+      <select name="browser"><option value="" data-t="q9pick"></option><option>Chrome</option><option>Safari</option><option>Samsung Internet</option><option>Firefox</option><option>Edge</option><option value="other" data-t="other"></option></select>
+      <div class="opts" data-q="network" data-o="wifi,mobile"></div></fieldset>
+    <fieldset><legend data-t="q10"></legend><div class="stars" id="stars"></div></fieldset>
+    <fieldset><legend data-t="q11"></legend><textarea name="comments" data-ph="q11more" maxlength="1500"></textarea></fieldset>
+    <button class="send" type="submit" data-t="send"></button>
+    <p class="note" data-t="privacy"></p>
+  </form>
+  <div class="thanks" id="thanks"><h2 data-t="thanks"></h2><p data-t="thanks2"></p><p><a id="back" href="../" data-t="back"></a></p></div>
+</main>
+<script>
+const COLLECTOR = '__COLLECTOR__';   // written by the beta build (deploy/beta/README.md)
+const T = {
+  en: { title: 'ARSANN beta: your feedback', intro: 'Thank you for testing the new ARSANN website. Sixteen short questions, about three minutes.',
+    q1: 'Did the website open successfully?', q2: 'Was scrolling smooth?', q3: 'Did any scene freeze or take too long to prepare?', q3more: 'Which scene (the number at the bottom right) and what happened?',
+    q4: 'Did the cinematic experience look visually consistent?', q5: 'Did any text, picture or animation look wrong?', q5more: 'What looked wrong, and in which scene?',
+    q6: 'Did your device become too hot?', q7: 'Were you able to complete the whole journey?', q7more: 'Where did you stop, and why?', q8: 'Were navigation (Menu) and switching language easy?',
+    q9: 'Which device and browser did you use?', q9device: 'Device model, e.g. Realme 5 Pro, iPhone 13, Windows laptop', q9pick: 'Browser…', q10: 'Overall experience', q11: 'Anything else? (optional)', q11more: 'Comments',
+    yes: 'Yes', no: 'No', partly: 'Partly', very: 'Very smooth', mostly: 'Mostly', sometimes: 'Sometimes stuttered', often: 'Often stuttered', warm: 'Warm', hot: 'Too hot', somewhat: 'Somewhat',
+    c1: 'How much scrolling did a scene need?', right: 'About right', bitMuch: 'A bit much', tooMuch: 'Too much, it was tiring',
+    c2: 'Could you move the camera as you wanted (slowly, stop, go back)?', c3: 'Could you read the messages comfortably?', tooFast: 'No, they passed too fast',
+    c4: 'Did the sound stop when you did not expect it?', soundOff: 'I had the sound off', c5: 'When you stopped scrolling, did the scene still feel alive?', alive: 'Alive', bitFrozen: 'A little frozen', frozen: 'Frozen',
+    c6: 'How long was the whole journey?', bitLong: 'A bit long', tooLong: 'Too long',
+    wifi: 'Wi-Fi', mobile: 'Mobile data', other: 'Other', send: 'Send feedback', sending: 'Sending…',
+    privacy: 'Please do not write your name, phone number or e-mail. The beta site also records anonymous technical measurements (which presentation your device used, page smoothness, loading times, errors); no names, locations or identifiers are kept.',
+    thanks: 'Thank you!', thanks2: 'Your feedback was sent.', back: 'Back to the website', lang: 'العربية' },
+  ar: { title: 'نسخة أرسان التجريبية: رأيك', intro: 'شكرًا لتجربتك موقع أرسان الجديد. ستة عشر سؤالًا قصيرًا، ثلاث دقائق تقريبًا.',
+    q1: 'هل فُتح الموقع بنجاح؟', q2: 'هل كان التمرير سلسًا؟', q3: 'هل توقّف أي مشهد أو تأخّر تجهيزه طويلًا؟', q3more: 'أي مشهد (الرقم أسفل الشاشة) وماذا حدث؟',
+    q4: 'هل بدت التجربة السينمائية متناسقة بصريًا؟', q5: 'هل ظهر نص أو صورة أو حركة بشكل غير صحيح؟', q5more: 'ما الذي ظهر بشكل غير صحيح، وفي أي مشهد؟',
+    q6: 'هل أصبح جهازك ساخنًا أكثر من اللازم؟', q7: 'هل استطعت إكمال الرحلة كاملة؟', q7more: 'أين توقفت، ولماذا؟', q8: 'هل كان التنقل (القائمة) وتبديل اللغة سهلًا؟',
+    q9: 'ما الجهاز والمتصفح اللذان استخدمتهما؟', q9device: 'طراز الجهاز، مثل Realme 5 Pro أو iPhone 13 أو حاسوب Windows', q9pick: 'المتصفح…', q10: 'التقييم العام للتجربة', q11: 'هل لديك ما تضيفه؟ (اختياري)', q11more: 'ملاحظات',
+    yes: 'نعم', no: 'لا', partly: 'جزئيًا', very: 'سلس جدًا', mostly: 'في الغالب', sometimes: 'تقطّع أحيانًا', often: 'تقطّع كثيرًا', warm: 'دافئ', hot: 'ساخن جدًا', somewhat: 'إلى حدٍّ ما',
+    c1: 'كم احتاج المشهد من التمرير؟', right: 'مناسب', bitMuch: 'أكثر بقليل', tooMuch: 'أكثر من اللازم، كان مُتعبًا',
+    c2: 'هل استطعت تحريك الكاميرا كما أردت (ببطء، أو التوقف، أو الرجوع)؟', c3: 'هل استطعت قراءة الرسائل براحة؟', tooFast: 'لا، مرّت بسرعة كبيرة',
+    c4: 'هل توقف الصوت في وقت لم تتوقعه؟', soundOff: 'كان الصوت مغلقًا لدي', c5: 'عندما توقفت عن التمرير، هل بقي المشهد حيًّا؟', alive: 'حيّ', bitFrozen: 'متجمّد قليلًا', frozen: 'متجمّد',
+    c6: 'كم كان طول الرحلة كاملة؟', bitLong: 'طويلة قليلًا', tooLong: 'طويلة جدًا',
+    wifi: 'واي فاي', mobile: 'بيانات الجوال', other: 'غير ذلك', send: 'إرسال', sending: 'جارٍ الإرسال…',
+    privacy: 'يرجى عدم كتابة اسمك أو رقم هاتفك أو بريدك الإلكتروني. يسجّل الموقع التجريبي أيضًا قياسات تقنية مجهولة الهوية (طريقة العرض التي استخدمها جهازك، وسلاسة الصفحة، وأوقات التحميل، والأخطاء)؛ ولا تُحفظ أسماء أو مواقع أو معرّفات.',
+    thanks: 'شكرًا لك!', thanks2: 'تم إرسال رأيك.', back: 'العودة إلى الموقع', lang: 'English' },
+};
+let lang = new URLSearchParams(location.search).get('lang') === 'ar' || (navigator.language || '').startsWith('ar') ? 'ar' : 'en';
+const f = document.getElementById('f');
+function build() {
+  document.querySelectorAll('.opts').forEach(box => { const q = box.dataset.q; box.innerHTML = box.dataset.o.split(',').map(o => `<label><input type="radio" name="${q}" value="${o}"><span data-t="${o}"></span></label>`).join(''); });
+  document.getElementById('stars').innerHTML = [1, 2, 3, 4, 5].map(n => `<label title="${n}"><input type="radio" name="rating" value="${n}">★</label>`).join('');
+}
+function apply() {
+  const t = T[lang]; document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  document.querySelectorAll('[data-t]').forEach(e => { e.textContent = t[e.dataset.t] ?? e.textContent; });
+  document.querySelectorAll('[data-ph]').forEach(e => { e.placeholder = t[e.dataset.ph]; });
+  document.getElementById('lang').textContent = t.lang; document.getElementById('back').href = `../${lang}/`;
+}
+build(); apply();
+document.getElementById('lang').onclick = () => { lang = lang === 'ar' ? 'en' : 'ar'; apply(); };
+const more = { froze: 'frozeWhere', wrong: 'wrongWhat', completed: 'stoppedAt' }, showOn = { froze: 'yes', wrong: 'yes', completed: 'no' };
+f.addEventListener('change', e => {
+  const n = e.target.name; if (more[n]) f.elements[more[n]].hidden = e.target.value !== showOn[n];
+  if (n === 'rating') document.querySelectorAll('#stars label').forEach((l, i) => l.classList.toggle('on', i < +e.target.value));
+});
+f.addEventListener('submit', async e => {
+  e.preventDefault(); const b = f.querySelector('.send'); b.disabled = true; b.textContent = T[lang].sending;
+  const a = Object.fromEntries(new FormData(f).entries());
+  const rec = { v: 1, kind: 'feedback', lang, hour: new Date().toISOString().slice(0, 13), answers: a, ua: { mobile: matchMedia('(pointer: coarse)').matches } };
+  const body = JSON.stringify(rec);
+  try { if (!navigator.sendBeacon || !navigator.sendBeacon(COLLECTOR, new Blob([body], { type: 'text/plain' }))) await fetch(COLLECTOR, { method: 'POST', body, mode: 'no-cors', headers: { 'Content-Type': 'text/plain' } }); } catch (err) { /* shown as sent: the questionnaire never blocks the tester */ }
+  f.hidden = true; document.querySelector('.intro').hidden = true; document.getElementById('thanks').style.display = 'block';
+});
+</script>
+</body>
+</html>

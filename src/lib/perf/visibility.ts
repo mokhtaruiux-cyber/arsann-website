@@ -128,7 +128,7 @@ export async function carAudit() {
  *  16:9 camera (the film keeps its width on wider screens and its height on narrower ones, so 16:9 contains every screen's view), one sample
  *  per `step` frames, `w`×`h` query target (default 3840×2160: the car's pixel ratio is at most 1.5, so this is at least the drawing buffer of a
  *  2560-wide window; a finer target sees thinner gaps between occluders, which keeps the table on the safe side). Returns, for every object with a stable id, the sample ranges in which it can be seen. */
-export async function computePvs({ step = 0.5, w = 3840, h = 2160, from = 0, to = -1 }: { step?: number; w?: number; h?: number; from?: number; to?: number } = {}) {
+export async function computePvs({ step = 0.5, w = 3840, h = 2160, from = 0, to = -1, aspect: at = 16 / 9 }: { step?: number; w?: number; h?: number; from?: number; to?: number; aspect?: number } = {}) {
   const car = getCar() as (Car & { total: number; complete: Promise<unknown> }) | undefined; if (!car) return { error: 'no car scene' };
   await car.complete;
   const { renderer, scene, camera } = car, aspect = camera.aspect, back = car.lastFrame();
@@ -144,14 +144,14 @@ export async function computePvs({ step = 0.5, w = 3840, h = 2160, from = 0, to 
   const t0 = performance.now();
   try {
     for (let i = 0; i < n; i++) {
-      camera.aspect = 16 / 9; car.render(from + i * step);
+      camera.aspect = at; car.render(from + i * step);   // ARS-154: at 16:9 or narrower the film keeps its height (portrait table: aspect 0.75)
       const drawn = drawnSet(scene, camera, renderer);
       const seen = await visibleSet(renderer, scene, camera, drawn, w, h);
       for (const o of seen) { const k = index.get(o.userData.vid); if (k !== undefined) bits[k][i] = 1; }
     }
   } finally { camera.aspect = aspect; camera.updateProjectionMatrix(); car.render(back); }
   const runs = bits.map(b => { const r: number[] = []; for (let i = 0; i < n; i++) if (b[i] && (i === 0 || !b[i - 1])) { let j = i; while (j + 1 < n && b[j + 1]) j++; r.push(i, j); } return r; });
-  return { version: pvsVersion(ids, car.total), step, from, samples: n, size: `${w}x${h}`, ids, runs, ms: Math.round(performance.now() - t0) };
+  return { version: pvsVersion(ids, car.total), step, from, samples: n, size: `${w}x${h}`, ...(at !== 16 / 9 ? { aspect: at } : {}), ids, runs, ms: Math.round(performance.now() - t0) };
 }
 
 /** Programs, geometries and textures held by each adopted renderer. */

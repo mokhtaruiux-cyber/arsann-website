@@ -2,6 +2,8 @@
  *  One list drives the scroll length, the share of each scene, deep links and (later) the scene menu.
  *  Only scenes marked `live` take scroll length; a scene goes live when its Blender export is approved and wired.
  *  With scenes 1–4 live and the car at 700, lengths() gave exactly the numbers the site used before this list existed. */
+import { feature } from '@/lib/engine/features';
+
 export type StoryScene = {
   id: string;
   /** deep link: /en/#<slug> */
@@ -9,46 +11,59 @@ export type StoryScene = {
   title: { en: string };
   /** desktop scroll length in vh; phones get COMPACT of it */
   vh: number;
+  /** ARS-184 (on since ARS-188; ?p10=-touchmap: off): scroll length in vh on a touch screen, where it differs from COMPACT of `vh`. The scene's own 0..1 timeline
+   *  (camera, text, film frames) is unchanged: only how far a finger travels through it. */
+  touch?: number;
   live: boolean;
   /** Blender batch (plan §3), for tracking */
   batch?: 'A' | 'B' | 'C' | 'D';
+  /** ARS-151: where a jump from the menu, the header or the final card lands, as a fraction of the scene (its heading in, out of any dark hand-over); default 0 */
+  land?: number;
 };
 
+// ARS-176 (release candidate, owner's brief "Hybrid Engine Expansion and Live User Testing Release" §1): published Scenes 01-10 and the
+// next two, 11 Steam wash and 12 One operating system; 13-17 stay built but off, as on main since ARS-149.
 export const STORY: readonly StoryScene[] = [
   // Owner 2026-12-05: Earth 560 (end clouds halved by EARTH_WARP), landing 150 (DIVE_WARP; 80 since 2026-12-13), horse 400 (280 since 2026-12-13), car 700 (885 since 2026-12-07).
   { id: 'earth', slug: 'earth', title: { en: 'From space' }, vh: 560, live: true },
-  { id: 'landing', slug: 'landing', title: { en: 'Into the desert' }, vh: 80, live: true },
-  { id: 'horse', slug: 'heritage', title: { en: 'Where the horse walked' }, vh: 280, live: true },
+  { id: 'landing', slug: 'landing', title: { en: 'Into the desert' }, land: 0.15, vh: 80, live: true },
+  { id: 'horse', slug: 'heritage', title: { en: 'Where the horse walked' }, land: 0.23, vh: 280, live: true },
   // 700 -> 885 (owner 2026-12-07): the extra scroll goes only to the climb and the flight down to the garage (CAR_WARP in lib/scene01/warp.ts)
-  { id: 'car', slug: 'journey', title: { en: 'The journey' }, vh: 885, live: true },
-  { id: 'paid', slug: 'paid-parking', title: { en: 'Paid parking' }, vh: 400, live: true, batch: 'A' },
-  { id: 'hardware', slug: 'hardware', title: { en: 'The hardware of arrival' }, vh: 400, live: true, batch: 'A' },
-  { id: 'ticketless', slug: 'ticketless', title: { en: 'No ticket. No stop.' }, vh: 400, live: true, batch: 'A' },
-  { id: 'ev', slug: 'ev-charging', title: { en: 'EV charging' }, vh: 400, live: true, batch: 'A' },
-  { id: 'valet', slug: 'valet', title: { en: 'Valet' }, vh: 900, live: true, batch: 'B' },
-  { id: 'onstreet', slug: 'on-street', title: { en: 'On-street parking' }, vh: 850, live: true, batch: 'B' },
-  { id: 'wash', slug: 'steam-wash', title: { en: 'Steam wash' }, vh: 800, live: false, batch: 'B' },
-  { id: 'digital', slug: 'operating-system', title: { en: 'One operating system' }, vh: 400, live: false, batch: 'C' },
-  { id: 'app', slug: 'app', title: { en: 'Find. Enter. Pay. Request. Charge.' }, vh: 350, live: false, batch: 'C' },
-  { id: 'scale', slug: 'scale', title: { en: 'Across the Kingdom' }, vh: 300, live: false },
-  { id: 'sectors', slug: 'sectors', title: { en: 'Sectors' }, vh: 500, live: false, batch: 'D' },
-  { id: 'corridor', slug: 'corridor', title: { en: 'The corridor' }, vh: 300, live: false, batch: 'D' },
-  { id: 'final', slug: 'explore', title: { en: 'Explore' }, vh: 150, live: false },
+  { id: 'car', slug: 'journey', title: { en: 'The journey' }, land: 0.08, vh: 885, live: true, touch: 270 },   // one line of text over a long climb and flight: 487 -> 270
+  { id: 'paid', slug: 'paid-parking', title: { en: 'Paid parking' }, land: 0.15, vh: 400, live: true, batch: 'A', touch: 180 },
+  { id: 'hardware', slug: 'hardware', title: { en: 'The hardware of arrival' }, land: 0.15, vh: 400, live: true, batch: 'A', touch: 180 },
+  { id: 'ticketless', slug: 'ticketless', title: { en: 'No ticket. No stop.' }, land: 0.14, vh: 400, live: true, batch: 'A', touch: 180 },
+  { id: 'ev', slug: 'ev-charging', title: { en: 'EV charging' }, land: 0.14, vh: 400, live: true, batch: 'A', touch: 180 },
+  { id: 'valet', slug: 'valet', title: { en: 'Valet' }, land: 0.14, vh: 900, live: true, batch: 'B', touch: 290 },   // heading early, three steps at the end: 495 -> 290
+  { id: 'onstreet', slug: 'on-street', title: { en: 'On-street parking' }, land: 0.14, vh: 850, live: true, batch: 'B', touch: 260 },   // heading, a list at 0.58: 467 -> 260
+  { id: 'wash', slug: 'steam-wash', title: { en: 'Steam wash' }, land: 0.14, vh: 800, live: true, batch: 'B', touch: 250 },   // heading and one line: 440 -> 250
+  { id: 'digital', slug: 'operating-system', title: { en: 'One operating system' }, land: 0.23, vh: 400, live: true, batch: 'C', touch: 200 },
+  { id: 'app', slug: 'app', title: { en: 'Find. Enter. Pay. Request. Charge.' }, land: 0.14, vh: 350, live: false, batch: 'C' },
+  { id: 'scale', slug: 'scale', title: { en: 'Across the Kingdom' }, land: 0.31, vh: 300, live: false },
+  { id: 'sectors', slug: 'sectors', title: { en: 'Sectors' }, land: 0.13, vh: 500, live: false, batch: 'D' },
+  { id: 'corridor', slug: 'corridor', title: { en: 'The corridor' }, land: 0.28, vh: 300, live: false, batch: 'D' },
+  // ARS-151 (owner 2026-12-15): the final card over Scene 16's last view (the camera holds; web only), the menu's scene index and the jumps
+  { id: 'final', slug: 'explore', title: { en: 'Explore' }, land: 0.5, vh: 150, live: false },
 ];
 
 export const COMPACT = 0.55;
+/** ARS-184: a finger's lengths apply on a touch screen (never on a narrow desktop window) unless ?p10=-touchmap */
+export const touchLayout = () => typeof window !== 'undefined' && feature('touchmap') && window.matchMedia('(pointer: coarse)').matches;
+/** ARS-184: the earth (six lines of text, one a swipe), the landing and the horse keep COMPACT on a touch screen; a city scene with a
+ *  heading and a list that stays to its end takes 180 vh (about four swipes of half a screen, measured on the Realme). */
 
-const cache = new Map<boolean, ReturnType<typeof compute>>();
-/** Same object for the same layout, so React effects that depend on it do not re-run every render. */
-export function lengths(compact: boolean) { let v = cache.get(compact); if (!v) cache.set(compact, v = compute(compact)); return v; }
+const cache = new Map<string, ReturnType<typeof compute>>();
+/** Same object for the same layout, so React effects that depend on it do not re-run every render.
+ *  touch (ARS-184): the finger's lengths (StoryScene.touch); only on a compact layout. */
+export function lengths(compact: boolean, touch = false) { const key = `${compact}|${compact && touch}`; let v = cache.get(key); if (!v) cache.set(key, v = compute(compact, compact && touch)); return v; }
 
 /** Live scenes, their share of the story [start, end) as fractions of the total, and the total length in vh. */
-function compute(compact: boolean, story: readonly StoryScene[] = STORY) {
-  const k = compact ? COMPACT : 1;
+function compute(compact: boolean, touch = false, story: readonly StoryScene[] = STORY) {
+  const k = compact ? COMPACT : 1, len = (s: StoryScene) => touch && s.touch ? s.touch : s.vh * k;
   const live = story.filter(s => s.live);
-  const total = live.reduce((a, s) => a + s.vh * k, 0);
+  const total = live.reduce((a, s) => a + len(s), 0);
   let at = 0;
-  const spans = live.map(s => { const start = at / total; at += s.vh * k; return { id: s.id, start, end: at / total }; });
+  const spans = live.map(s => { const start = at / total; at += len(s); return { id: s.id, start, end: at / total }; });
   spans[spans.length - 1].end = 1;
   const end = (id: string) => spans.find(s => s.id === id)?.end ?? 1;
   return {

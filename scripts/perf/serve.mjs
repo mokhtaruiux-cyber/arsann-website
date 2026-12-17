@@ -1,7 +1,10 @@
 // Static server that mimics GitHub Pages for a static export: the site lives under a base path, text/GLB/WASM are gzipped,
 // everything gets `Cache-Control: max-age=600`. Usage: node scripts/perf/serve.mjs <outDir> [port=3191] [base=/arsann-website]
 // PERF_UPLOAD_DIR=<dir>: also accept Phase 0 diagnostics results (POST <base>/__perf, JSON, max 20 MB) and save them there (ARS-119).
-import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib';
+// HTTPS_CERT=<cert.pem> HTTPS_KEY=<key.pem>: serve over HTTPS instead (ARS-163, master plan §46.15): a phone on the same Wi-Fi then gets a
+// secure context, which the Scene 04 film needs (WebCodecs is https/localhost only), provided the phone trusts the certificate. No browser
+// protection is turned off; over USB, `adb reverse` + http://localhost is a secure context already and needs none of this.
+import http from 'node:http'; import https from 'node:https'; import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib';
 const [dir = 'out', port = '3191', base = '/arsann-website'] = process.argv.slice(2);
 const root = path.resolve(dir);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.glb': 'model/gltf-binary', '.ktx2': 'image/ktx2', '.wasm': 'application/wasm', '.otf': 'font/otf', '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.bin': 'application/octet-stream' };
@@ -22,7 +25,8 @@ function upload(req, res, url) {
     } catch { res.writeHead(400, { 'Content-Type': 'text/plain' }); res.end('bad json'); }
   });
 }
-http.createServer((req, res) => {
+const tls = process.env.HTTPS_CERT && process.env.HTTPS_KEY ? { cert: fs.readFileSync(process.env.HTTPS_CERT), key: fs.readFileSync(process.env.HTTPS_KEY) } : null;
+const handler = (req, res) => {
   const url = new URL(req.url, 'http://x'); let p = decodeURIComponent(url.pathname);
   if (UPLOAD && req.method === 'POST' && p === base + '/__perf') return upload(req, res, url);
   if (!p.startsWith(base + '/') && p !== base) { res.writeHead(404); return res.end('outside base'); }
@@ -34,4 +38,5 @@ http.createServer((req, res) => {
   const body = fs.readFileSync(file);
   if (GZIP.has(ext) && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '')) { const z = zlib.gzipSync(body, { level: 6 }); res.writeHead(200, { ...headers, 'Content-Encoding': 'gzip', 'Content-Length': z.length }); return res.end(z); }
   res.writeHead(200, { ...headers, 'Content-Length': body.length }); res.end(body);
-}).listen(+port, () => console.log(`serving ${root} at http://localhost:${port}${base}/`));
+};
+(tls ? https.createServer(tls, handler) : http.createServer(handler)).listen(+port, () => console.log(`serving ${root} at ${tls ? 'https' : 'http'}://localhost:${port}${base}/`));

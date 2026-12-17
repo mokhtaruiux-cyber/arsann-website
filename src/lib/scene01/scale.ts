@@ -11,6 +11,9 @@ export const sectors = storyProgress('sectors');
 /** Scene 16 "The corridor" (ARS-147, owner 2026-12-14): Scene 15's last view goes into the dark; under it the film cuts to the desert road
  *  (film frame 14 of 330) and the dark lifts off the road at dusk. With Scene 16 at 0 everything reads exactly as in Scene 15. */
 export const corridor = storyProgress('corridor');
+/** ARS-151: Scene 17, the final card over Scene 16's last view. Scene 16's heading goes over 0-0.12; the card's line rises in over 0.08-0.3, the lockup over 0.2-0.38, the buttons and contact line over 0.3-0.48. */
+export const final = storyProgress('final');
+export const FINAL = { out16: [0, 0.12] as [number, number], head: [0.08, 0.3] as [number, number], mark: [0.2, 0.38] as [number, number], cta: [0.3, 0.48] as [number, number] };
 const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 export const SCALE = {

@@ -58,12 +58,16 @@ export function createCarLayer(ctx: AudioContext, out: AudioNode) {
   };
 
   let lastFrame = carAudio.frame, lastT = performance.now(), rate = 0; const gate = feature('audiogate');
+  // ARS-185 (?p10=-soundbed: off): when the reader stops, the car's own sound settles over about a second (it still stops: it is the
+  // scroll's sound) and the garage keeps the city's hum at 0.7 instead of a quarter of it, so a still garage is not silent (Realme:
+  // -44 dB still against -27 to -32 dB in the other chapters, results/phone-sound-before.json)
+  const bed = feature('soundbed'), GARAGE_BED = bed ? 0.7 : 0.25;
   return {
     /** presence: 0..1 how much of the car scene is on screen. Call once per animation frame. */
     update(presence: number) {
       const now = ctx.currentTime, ms = performance.now(), dt = Math.max(1, ms - lastT) / 1000; lastT = ms;
       const df = Math.abs(carAudio.frame - lastFrame); lastFrame = carAudio.frame;
-      rate += ((df / dt) - rate) * Math.min(1, dt * 6);                  // film frames per second the visitor is scrolling through
+      const goal = df / dt; rate += (goal - rate) * Math.min(1, dt * (bed && goal < rate ? 1.4 : 6));   // film frames per second the visitor is scrolling through (ARS-185: eases down, comes up at once)
       const v = carAudio.speed * Math.min(1.6, rate / 24);                  // perceived car speed, m/s
       const inside = carAudio.gap < 3 ? 1 : 0, garage = carAudio.garage, high = Math.min(1, Math.max(0, (carAudio.height - 15) / 60));
       const near = 1 / (1 + Math.max(0, carAudio.gap - 3) / 10);           // the car's own sounds fade as the camera pulls away from it
@@ -74,7 +78,7 @@ export function createCarLayer(ctx: AudioContext, out: AudioNode) {
       air.gain.setTargetAtTime(LEVEL.air * k * k * near, now, 0.15);
       motor.gain.setTargetAtTime(LEVEL.motor * Math.min(1, v / 4) * near * (inside ? 0.7 : 1), now, 0.1);
       const base = 150 + v * 30; motorF.frequency.setTargetAtTime(base * 1.4, now, 0.1); for (const [o, m] of oscs) o.frequency.setTargetAtTime(base * m, now, 0.1);
-      city.gain.setTargetAtTime(LEVEL.city * (0.55 + 0.45 * high) * (garage ? 0.25 : 1), now, 0.4); cityF.frequency.setTargetAtTime(garage ? 300 : 700 + 500 * high, now, 0.4);
+      city.gain.setTargetAtTime(LEVEL.city * (0.55 + 0.45 * high) * (garage ? GARAGE_BED : 1), now, 0.4); cityF.frequency.setTargetAtTime(garage ? 300 : 700 + 500 * high, now, 0.4);
       wet.gain.setTargetAtTime(garage ? LEVEL.reverb : 0, now, 0.4);
       cabin.frequency.setTargetAtTime(inside ? 1100 : 16000, now, 0.25);
       if (presence > 0.3 && !garage && now > nextPass) { pass(LEVEL.pass * (0.6 + 0.4 * Math.random()) * (high ? 0.6 : 1)); nextPass = now + 3 + Math.random() * 5; }

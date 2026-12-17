@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import { scheduler } from '@/lib/engine/scheduler';
 import { registry } from '@/lib/engine/registry';
 import { readiness, type SceneId } from '@/lib/engine/readiness';
-import { lengths } from '@/lib/story/scenes';
+import { lengths, touchLayout } from '@/lib/story/scenes';
 import { asset } from '@/lib/asset';
 import { canvasVisible, onAdopt, perf, type Adopted } from './flags';
 import { features } from '@/lib/engine/features';
@@ -45,7 +45,7 @@ export function pageHiddenMs(t0: number, t1: number) { let ms = 0; const spans =
   for (const [a, b] of spans) ms += Math.max(0, Math.min(b, t1) - Math.max(a, t0)); return Math.round(ms); }
 
 const compact = () => matchMedia('(max-width: 820px), (pointer: coarse)').matches;
-export const story = () => lengths(compact());
+export const story = () => lengths(compact(), touchLayout());
 const ars = () => (window as unknown as { __arsann?: { progress(): number; jump(P: number): void; splits(): number[] } }).__arsann;
 export const progress = () => ars()?.progress() ?? 0;
 export function sceneIndex(P: number) { const s = story().spans; for (let i = 0; i < s.length; i++) if (P < s[i].end || i === s.length - 1) return i; return 0; }

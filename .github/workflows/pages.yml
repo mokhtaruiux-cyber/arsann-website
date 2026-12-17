@@ -20,13 +20,23 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # ARS-173 (master plan §47.7): films only when the repository variable ARSANN_FILMS is 1 (not set: the site builds exactly as before,
+      # every chapter live). Each film's versioned package is fetched from ARSANN_FILMS_BASE (e.g. a GitHub Release per film:
+      # https://github.com/<owner>/<repo>/releases/download/film-{id}-{version}/film-{id}-{version}.tar) and checked against films/manifests;
+      # a missing or corrupt package fails the build.
+      - name: Fetch films
+        if: ${{ vars.ARSANN_FILMS == '1' }}
+        run: node scripts/film/manifest.mjs fetch --base "${{ vars.ARSANN_FILMS_BASE }}"
       - name: Build static site
         env:
           EXPORT: '1'
           NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
+          NEXT_PUBLIC_ARSANN_FILMS: ${{ vars.ARSANN_FILMS }}
         run: |
           npm run build
           node scripts/prefix-css-urls.mjs out "$NEXT_PUBLIC_BASE_PATH"
+          if [ "$NEXT_PUBLIC_ARSANN_FILMS" = "1" ]; then node scripts/film/manifest.mjs stage out --require; fi
+          node scripts/prune-unpublished.mjs out
           node scripts/write-build-info.mjs out
       - uses: actions/upload-pages-artifact@v3
         with:

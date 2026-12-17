@@ -2,6 +2,7 @@ import { asset } from '@/lib/asset';
 import { feature } from '@/lib/engine/features';
 import { sceneFile } from '@/lib/engine/sceneStore';
 import { prefetchCar } from '@/lib/scene04/carFiles';
+import { backendFor } from '@/lib/engine/backend';
 
 /** ARS-125: network-only look-ahead (?p4=-lookahead: off, ?perf=nopreload: off).
  *
@@ -28,7 +29,8 @@ export function lookahead() {
   if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
   started = true;
   void (async () => {
-    try { await sceneFile(desertModelUrl()); } catch { /* the desert downloads it itself when it mounts */ }
-    await prefetchCar();
+    // ARS-167: with the desert as film (ARS-173: or as stills) its model is never needed (the film's own files come with its player)
+    if (backendFor('desert') === 'realtime') try { await sceneFile(desertModelUrl()); } catch { /* the desert downloads it itself when it mounts */ }
+    if (backendFor('s04') === 'realtime') await prefetchCar();   // ARS-173: nor with the city as stills   // ARS-155: with Scene 04 as film the car world downloads only when Scene 05 needs it
   })();
 }

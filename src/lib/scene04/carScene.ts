@@ -14,10 +14,14 @@ import { STORY } from '@/lib/story/scenes';
 import { createTrails, type TrailPath } from './lightTrails';
 import { adopt, perf, PERF_BUILD } from '@/lib/perf/flags';
 import { feature, featureAsked } from '@/lib/engine/features';
+import { gfx } from '@/lib/engine/stability';
 import { desktopUltra, quality } from '@/lib/perf/quality';
 import { batchKey, cellKey, digestArrays, type BakeJob, type BakedBatch } from './bakeCore';
 
-const breathe = () => new Promise<void>(r => setTimeout(r, 0));
+/** ARS-162 (?p6=-pacedcar): while a car world is prepared under a budget (Scene 04 as film: the live world is for Scene 05), each pause
+ *  between two pieces of the build also waits for the page's pacer (the reader not scrolling the film, or near Scene 05) */
+let pacer: (() => Promise<void>) | null = null;
+const breathe = async () => { await new Promise<void>(r => setTimeout(r, 0)); if (pacer) await pacer(); };
 /** ARS-111: name any piece of the build that blocked the page for more than 30 ms (a `car:` performance measure, read by the audit harness). */
 const slow = (label: string, start: number) => { const end = performance.now(); if (end - start > 30) performance.measure(`car:${label}`, { start, end }); };
 /** The files are gzipped; a server may already have undone that, so look at the first bytes. */
@@ -29,9 +33,22 @@ const gunzip = async (blob: Blob) => {
 };
 export type CarScene = Awaited<ReturnType<typeof createCarScene>>;
 
-export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSignal, { onStage }: { onStage?: (stage: number) => void } = {}) {
+/** ARS-191: a one-frame glitch in an exported scene. At frame i the car's body stands about 1 m above the road (its wheels do not) and
+ *  the camera that follows it tips up about 5 degrees. The frame is replaced by one with the car halfway between frames i-1 and i+1 and
+ *  the camera's rotation halfway between theirs (camera position and lens as exported). Nothing on disk changes; matrices are row-major. */
+function smoothFrame(frames: { cam: number[]; car: number[] }[], i: number) {
+  const read = (n: number, key: 'cam' | 'car') => { const p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(); new THREE.Matrix4().fromArray(frames[n][key]).transpose().decompose(p, q, s); return { p, q, s }; };
+  const write = (p: THREE.Vector3, q: THREE.Quaternion, s: THREE.Vector3) => new THREE.Matrix4().compose(p, q, s).transpose().toArray();
+  if (!frames[i - 1] || !frames[i] || !frames[i + 1]) return;
+  const at = read(i, 'cam'), a = read(i - 1, 'car'), b = read(i + 1, 'car');
+  frames[i] = { ...frames[i], cam: write(at.p, read(i - 1, 'cam').q.slerp(read(i + 1, 'cam').q, 0.5), at.s), car: write(a.p.lerp(b.p, 0.5), a.q.slerp(b.q, 0.5), a.s.lerp(b.s, 0.5)) };
+}
+
+export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSignal, { onStage, pace }: { onStage?: (stage: number) => void; pace?: () => Promise<void> } = {}) {
     const small = Math.min(screen.width, screen.height) < 900 && matchMedia('(pointer: coarse)').matches;
     const t0 = performance.now();
+    pacer = pace ?? null; signal.addEventListener('abort', () => { pacer = null; gfx.setPhase('idle'); });
+    gfx.setPhase('car:files');   // ARS-161: what the GPU work is at each moment, recorded with a lost context (lib/engine/stability.ts)
     const store = await carFiles();
     const pack = async (name: string) => gunzip(await store.file(name));
     const json = await pack('scene.json.gz'), tp = performance.now();
@@ -63,6 +80,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         for (const k of Object.keys(d.vis)) if (!(k in data.vis)) data.vis[k] = new Array(from).fill(0);
         for (const [k, v] of Object.entries(data.vis) as [string, number[]][]) data.vis[k] = v.concat(d.vis[k] ?? new Array(d.frames.length).fill(v[v.length - 1]));
         data.frames.push(...d.frames);
+        // ARS-191 (?p11=+spikefix, candidate): Scene 09, scene frame 95: the car hops 1 m up for one frame and the camera follows it
+        if (L.id === 'valet' && feature('spikefix')) smoothFrame(data.frames, from + 95);
         await breathe();
         segments.push({ id: L.id, from, to: data.frames.length - 1 });
         // ARS-146: a label with its own window (f0/f1, film frames into its scene: Scene 15's sector names) is shown only then
@@ -436,6 +455,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         m.customProgramCacheKey = () => key + (ground ? '|bakeG' : '|bakeM');
     };
     const first = await decodeStageAsync(data, 1, await pack('s1.bin.gz'), feature('workerbuild'));
+    gfx.setPhase('car:build');
     const tFetched = performance.now();
     const geometries: THREE.BufferGeometry[] = [];
     let slice = performance.now();
@@ -1270,13 +1290,15 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         return true;
     };
     let cull: { hide(frame: number): number; restore(): void } | null = null, culled = 0;
-    const render = (frame: number, time = performance.now() / 1000) => {
+    // ARS-174: `steamTime` is the steam's own clock, for a film recorder that holds the world's clock (traffic, trails and pulses held as in
+    // ARSANN Studio) but must let the steam's jets switch on and off with the frames (their easing runs on elapsed time). Live: the same clock.
+    const render = (frame: number, time = performance.now() / 1000, steamTime = time) => {
         lastFrame = frame; apply(frame); makeTrails(); if (!frozen) trafficLive = drive(frame, time);
         carAudio.frame = frame; carAudio.speed = speeds[Math.min(last, Math.max(0, Math.round(frame)))] ?? 0; carAudio.gap = camera.position.distanceTo(carPos); carAudio.height = camera.position.y; carAudio.garage = inGarage(frame) ? 1 : 0; carAudio.ready = true;
         renderer.getDrawingBufferSize(buffer);
         if (!frozen) {
             trailsLive = trails ? trails.update(frame, time, buffer.x, buffer.y, renderer.getPixelRatio()) : false;
-            steamLive = steam ? steam.update(frame, time, buffer.y, camera.fov) : false;
+            steamLive = steam ? steam.update(frame, steamTime, buffer.y, camera.fov) : false;
         }
         setClears(frame);
         if (digital) {
@@ -1301,7 +1323,9 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     resize(canvas.clientWidth || 1280, canvas.clientHeight || 720);
     apply(0);
     await show();
+    gfx.setPhase('car:compile');
     await compileStandIns(scene, camera, null, 'compile scene');
+    gfx.setPhase('car:stages');
     let tc = 0;
     const tCompiled = performance.now();
     const timings = { fetchMs: Math.round(tFetched - t0), buildMs: Math.round(tBuilt - tFetched), compileMs: Math.round(tCompiled - tBuilt), firstViewMs: Math.round(tCompiled - t0), fullMs: 0,
@@ -1323,6 +1347,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         stagesDone = true; stagesBuilt();   // ARS-125: every piece exists now (the visibility table can apply)   // ARS-111: until now the warm-up must keep going (it used to stop for good if it caught up before stage 2 arrived)
         await breathe();
         if (perf.on('reflect') && materials.some((m: any) => mirrorNames.test(m.name))) {
+            gfx.setPhase('car:mirrors');
             // ARS-111: the capture used to stall the page 0.35 s (desktop) because it was the first draw in a cube render target: every
             // material compiled again (a render target has no tone mapping, so the programs differ) and the whole city uploaded in one task.
             // Now it waits until the warm-up has uploaded the city, and the render-target programs are compiled in parallel first.
@@ -1374,6 +1399,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             apply(lastFrame);
             onStage?.(4);
         }
+        pacer = null; gfx.setPhase('car:live');   // ARS-161/162: the build is done
     })();
     // ---- GPU warm-up (ARS-095). three uploads a mesh's buffers and a texture the first time the camera draws them, so the first car frame
     // after the desert paid for ~600 geometries at once (about 1 s on an M2, several seconds on a phone) and the garage for ~100 more as the
@@ -1461,6 +1487,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         });
     }
     const dispose = () => {
+        pacer = null;
         scene.traverse(o => { if (o instanceof THREE.InstancedMesh)
             o.dispose(); });
         geometries.forEach(g => g.dispose());

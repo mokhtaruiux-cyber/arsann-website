@@ -43,6 +43,8 @@ export const CHECKPOINTS: Checkpoint[] = [
   { id: 'sectors-high', scene: 'sectors', prog: 0.09, label: 'Sectors: the whole city from high above as the dark lifts', renderer: 'car' },
   { id: 'sectors', scene: 'sectors', prog: 0.784, label: 'Sectors: Retail, Kingdom Centre from the south-east, day', renderer: 'car' },
   { id: 'corridor', scene: 'corridor', prog: 0.6, label: 'Corridor: the desert road at dusk, Kingdom Centre ahead', renderer: 'car' },
+  // ARS-151: Scene 17's card over the corridor's last view (the film holds its last frame)
+  { id: 'final', scene: 'final', prog: 0.6, label: 'Final card: the closing card and its buttons over the corridor at dusk', renderer: 'car' },
 ];
 export const QUICK = ['earth-cities', 'handoff-earth-desert', 'landing-madinah', 'horse-close', 'handoff-desert-car', 'car-drive', 'car-overview', 'car-garage', 'paid', 'ev'];
 const WARPS: Record<string, Warp> = { earth: EARTH_WARP, landing: DIVE_WARP, car: CAR_WARP };
