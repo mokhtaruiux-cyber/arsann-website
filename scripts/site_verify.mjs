@@ -121,7 +121,7 @@ try {
     await page.goto(base + '/'); await ready(page); await page.waitForTimeout(1000);
     const redirected = new URL(page.url()).pathname;
     const routes = {};
-    for (const tool of ['/tools', '/scene01-test', '/scene01-compare', '/scene01-scroll-test', '/scene01-recon', '/scene01-visual-review', '/fr']) {
+    for (const tool of ['/tools', '/scene01-test', '/scene01-scroll-test', '/scene01-recon', '/fr']) {
       routes[tool] = (await context.request.get(base + tool)).status();
     }
     const cdp = await context.newCDPSession(page);

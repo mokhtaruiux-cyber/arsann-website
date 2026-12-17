@@ -1,5 +1,4 @@
 import { asset } from '@/lib/asset';
-import Image from 'next/image';
 import { DICT, type Lang } from '@/content/scene01';
 import { SiteHeader } from './SiteHeader';
 
@@ -13,10 +12,13 @@ export function PerformanceFallback({ lang, reason }: { lang: Lang; reason: Fall
       <p className="s01-static-note t-caption" role="status">{d.staticNotice[reason]}</p>
       <main id="s01-main" tabIndex={-1}>
         {d.states.map((s, i) => {
-          const poster = String(s.at).padStart(3, '0');
+          const still = `s1-${String(s.at).padStart(3, '0')}.webp`;   // ARS-196: the same renders the story without WebGL shows
           return (
             <section key={s.at} className="s01-static-sec" data-state={s.at}>
-              <Image src={asset(`/posters/s01_${poster}.webp`)} alt="" fill sizes="100vw" priority={i === 0} loading="eager" className="s01-static-img" />
+              <picture>
+                <source media="(max-aspect-ratio: 4/5)" srcSet={asset(`/stills/portrait/${still}`)} />
+                <img src={asset(`/stills/wide/${still}`)} alt="" fetchPriority={i === 0 ? 'high' : 'auto'} className="s01-static-img" />
+              </picture>
               <div className="s01-static-copy">
                 <p className="t-caption s01-eyebrow">{d.eyebrow}</p>
                 {s.head && (i === 0 ? <h1 className="t-display">{s.head}</h1> : <h2 className="t-h1">{s.head}</h2>)}

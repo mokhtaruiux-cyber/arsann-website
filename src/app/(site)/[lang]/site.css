@@ -46,11 +46,10 @@ a{ color:inherit; }
 /* The scroll length (ScrollController sets --len in vh units of the small viewport). */
 .s01-spacer{ height:calc(100vh + var(--len, 0) * 1vh); height:calc(100lvh + var(--len, 0) * 1svh); pointer-events:none; }
 html:has(.s01-root), html:has(.s01-root) body{ overscroll-behavior-y:none; }   /* no rubber-band or pull-to-refresh moving the cinematic stage */
-.s01-poster{ position:absolute; inset:0; background:#18170b url(../../../../public/posters/s01_000.webp) 50% 50%/100% auto no-repeat; transition:opacity .9s ease .1s; }
+.s01-poster{ position:absolute; inset:0; background:#18170b url(../../../../public/stills/wide/s1-000.webp) 50% 50%/100% auto no-repeat; transition:opacity .9s ease .1s; }
 /* The live camera keeps the 16:9 horizontal FOV on narrower screens (image spans the full width) and the 16:9 vertical FOV on wider ones (image spans the full height), so the poster does the same: no size jump when the live Earth fades in. */
 @media (min-aspect-ratio: 16/9){ .s01-poster{ background-size:auto 100%; background-position:100% 50%; } }
 /* Phones (narrower than 4:5): the live camera zooms in, so the poster is a capture of that live first frame and simply covers the screen */
-@media (max-aspect-ratio: 4/5){ .s01-poster{ background-image:url(../../../../public/posters/s01_000_portrait.webp); background-size:calc(100% * var(--pz, 1)) auto; background-position:50% 50%; } }
 .s01-poster[data-hidden="true"]{ opacity:0; }
 .s01-canvas{ position:absolute; inset:0; opacity:0; transition:opacity .9s ease; }
 .s01-canvas[data-ready="true"]{ opacity:1; }
@@ -156,7 +155,8 @@ html[dir="rtl"] .s01-block[data-zone="safe"]{ inset-inline-start:auto; left:var(
 .s01-static .s01-header{ position:fixed; background:linear-gradient(rgba(var(--scrim),.85), rgba(var(--scrim),0)); padding-bottom:24px; }
 .s01-static-note{ position:fixed; z-index:41; bottom:12px; inset-inline-start:var(--m); margin:0; padding:8px 12px; background:rgba(var(--scrim),.85); border-radius:4px; text-transform:none; letter-spacing:0; }
 .s01-static-sec{ position:relative; min-height:100svh; display:flex; align-items:flex-end; overflow:hidden; }
-.s01-static-img{ object-fit:cover; object-position:62% 50%; }
+.s01-static-img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:62% 50%; }
+@media (max-aspect-ratio: 4/5){ .s01-static-img{ object-position:50% 50%; } }
 .s01-static-sec::after{ content:""; position:absolute; inset:0; background:linear-gradient(to top, rgba(var(--scrim),.85), rgba(var(--scrim),0) 55%); }
 .s01-static-copy{ position:relative; z-index:2; padding:0 var(--m) max(13vh,96px); max-width:min(720px,100%); display:flex; flex-direction:column; gap:16px; }
 .s01-note-static{ color:var(--arsann-light-gold); text-transform:none; letter-spacing:0; }
@@ -198,7 +198,7 @@ html[dir="rtl"] .s01-block[data-zone="safe"]{ inset-inline-start:auto; left:var(
 .s02-canvas{ position:absolute; inset:0; z-index:8; opacity:0; visibility:hidden; pointer-events:none; }
 /* ARS-095: the car film fully covers the screen: the Earth and the desert/horse canvases below it are not composited (Scene04CarLive sets the flag) */
 html[data-car-cover] .s01-canvas, html[data-car-cover] .s02-canvas{ visibility:hidden !important; }
-/* ARS-165: the story without WebGL (after a lost context, or while the browser refuses WebGL): Scene 01's posters under every scene layer,
+/* ARS-165: the story without WebGL (after a lost context, or while the browser refuses WebGL): Scene 01's stills under every scene layer,
    framed as on the still-image page (Scene01Experience StillBackdrop) */
 .s01-stills, .s01-stills > div{ position:absolute; inset:0; pointer-events:none; }
 .s01-stills{ background:#18170b; }

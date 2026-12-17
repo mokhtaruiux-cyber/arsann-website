@@ -92,7 +92,13 @@ export function Scene01Experience({ lang }: { lang: Lang }) {
   const [waiting, setWaiting] = useState(false); const [suspended, setSuspended] = useState(false);
   // ARS-165: WebGL is gone for the rest of this visit (lost here; see envSnapshot for a page opened while the browser refuses it)
   const [lostGl, setLostGl] = useState(false);
-  const onFallback = useCallback((reason: FallbackReason) => { if (recovering.current && reason !== 'reduced') return; setForced(current => current ?? reason); }, []);
+  // ARS-196: a page that cannot get a WebGL context although it expected one (a language switch keeps the earlier "WebGL works" answer, and
+  // Chrome refuses the new page after a GPU fault) goes on without WebGL at the same place (ARS-165), not to the still-picture page
+  const onFallback = useCallback((reason: FallbackReason) => {
+    if (recovering.current && reason !== 'reduced') return;
+    if (reason === 'assets' && feature('glfree') && !gfx.webglAllowed()) { noWebGL(); setLostGl(true); return; }
+    setForced(current => current ?? reason);
+  }, []);
   // ARS-189/190 (?p11=+logofix, +headfix): the candidate layout corrections are CSS rules under html[data-fix~=…]
   useEffect(() => { document.documentElement.dataset.fix = feature('headfix') ? 'head' : ''; }, []);
   useEffect(() => {

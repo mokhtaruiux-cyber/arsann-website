@@ -96,7 +96,7 @@ const PHASE6 = {
   recover: true,
   /** ARS-165 (acceptance blocker 2026-12-15): after a lost WebGL context, or when the browser refuses WebGL after one (Chrome blocks the
    *  site for up to two minutes after a GPU-process exit; also a page opened without WebGL), the story goes on at once without WebGL, in
-   *  place: the same text and position, Scene 01's posters under it, Scene 04 as its film (or its picture sequence). Nothing waits for
+   *  place: the same text and position, Scene 01's stills under it, Scene 04 as its film (or its picture sequence). Nothing waits for
    *  WebGL and no 3D is built again in the visit. Off: the ARS-161 rule (wait for WebGL, up to 150 s behind "Preparing the scene", then
    *  rebuild the 3D page once; a page opened without WebGL gets the still-image page) */
   glfree: true,
