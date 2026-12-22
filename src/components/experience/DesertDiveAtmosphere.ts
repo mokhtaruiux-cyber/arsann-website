@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { feature } from '@/lib/engine/features';
 
 const arcVert = 'attribute float aPhase; attribute float aStart; varying vec2 vUv; varying float vPhase; varying float vStart; void main(){ vUv = uv; vPhase = aPhase; vStart = aStart; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 const arcFrag = `uniform float uTime; uniform float uProg; uniform float uGlow; uniform float uFade; varying vec2 vUv; varying float vPhase; varying float vStart;
@@ -21,6 +22,9 @@ export function diveCloudCover(p: number) {
   return f < 6 ? 1 : f < 56 ? 1 - .66 * ss(6, 56, p * 240) : f < 110 ? .34 - .12 * (f - 56) / 54 : f < 150 ? .22 * (1 - (f - 110) / 40) : 0;
 }
 
+/** ARS-211, the short landing: white as the Earth ends, fading into the desert over the first tenth (no cloud field over the sand) */
+export function landingCloudCover(p: number) { return feature('shortdive') ? 1 - ss(0.0, 0.1, p) : diveCloudCover(p); }
+
 export function makeDesertDiveAtmosphere(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
   const arcs = new THREE.Group(); scene.add(arcs);
   const core = new THREE.ShaderMaterial({ vertexShader: arcVert, fragmentShader: arcFrag, transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uProg: { value: 0 }, uGlow: { value: 0 }, uFade: { value: 1 } } });
@@ -38,11 +42,13 @@ export function makeDesertDiveAtmosphere(scene: THREE.Scene, camera: THREE.Persp
   });
   const labelPoint = new THREE.Vector3();
   return {
-    update(p: number, time: number, label: HTMLDivElement | null, width: number, height: number) {
-      core.uniforms.uTime.value = time; core.uniforms.uProg.value = p; core.uniforms.uFade.value = 1 - ss(.50, .69, p); arcs.visible = p < .69;
+    /** landing: the short landing's own progress (ARS-211): RIYADH marked on its first view while the heading shows, no arcs */
+    update(p: number, time: number, label: HTMLDivElement | null, width: number, height: number, landing?: number) {
+      core.uniforms.uTime.value = time; core.uniforms.uProg.value = p; core.uniforms.uFade.value = 1 - ss(.50, .69, p); arcs.visible = landing === undefined && p < .69;
       if (label) {
         camera.updateMatrixWorld(true); labelPoint.set(...RIYADH).project(camera);
-        label.style.opacity = String(ss(.16, .22, p) * (1 - ss(.50, .69, p)) * (labelPoint.z < 1 ? 1 : 0));
+        const on = landing === undefined ? ss(.16, .22, p) * (1 - ss(.50, .69, p)) : ss(.03, .1, landing) * (1 - ss(.45, .58, landing));
+        label.style.opacity = String(on * (labelPoint.z < 1 ? 1 : 0));
         label.style.transform = `translate3d(${(labelPoint.x * .5 + .5) * width}px, ${(-labelPoint.y * .5 + .5) * height}px, 0)`;
       }
     },

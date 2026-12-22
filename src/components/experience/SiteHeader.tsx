@@ -13,8 +13,8 @@ import { STORY } from '@/lib/story/scenes';
 /** a scene number in the page's digits: 01-17, Arabic-Indic in Arabic */
 const num = (n: number, lang: Lang) => { const s = String(n).padStart(2, '0'); return lang === 'ar' ? s.replace(/[0-9]/g, x => '٠١٢٣٤٥٦٧٨٩'[+x]) : s; };
 const slugOf = (id: string) => STORY.find(s => s.id === id)?.slug ?? id;
-/** ARS-193: the phone and tablet header (site.css, same width); above it the desktop header and menu are as before */
-const COMPACT = '(max-width: 1024px)';
+/** ARS-193: the icon header with the morphing menu button (site.css); ARS-213: at every width (was 1024 px and below) */
+const COMPACT = 'all';
 /** ARS-193: how long the X takes to turn back into the three lines (site.css --burger-ms) */
 const MORPH_MS = 300;
 const CLOSE_LABEL = { en: 'Close', ar: 'إغلاق' };

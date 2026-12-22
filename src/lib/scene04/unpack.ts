@@ -34,7 +34,7 @@ export const kept = (stage: number) => keptStages.has(stage);
 export function decodeStageAsync(data: any, stage: number, buffer: ArrayBuffer, keep = false): Promise<Decoded> {
   const w = getWorker();
   if (!w) return Promise.resolve(decodeStage(data, stage, buffer));
-  const meta = { geoms: data.geoms.map((g: any) => ({ s: g.s, nv: g.nv, ni: g.ni, c: g.c, h: g.h, t: g.t })), instances: data.instances.map((it: any) => ({ g: it.g, n: it.n })) };
+  const meta = { geoms: data.geoms.map((g: any) => ({ s: g.s, nv: g.nv, ni: g.ni, c: g.c, h: g.h, t: g.t })), instances: data.instances.map((it: any) => ({ g: it.g, n: it.n })), hide: data.hide };
   const id = ++seq;
   return new Promise<Decoded>((ok, no) => {
     pending.set(id, { ok, no });
@@ -44,10 +44,18 @@ export function decodeStageAsync(data: any, stage: number, buffer: ArrayBuffer, 
 }
 /** ARS-120 item 4: the merged batches of a stage the worker kept (decodeStageAsync keep=true), made in the worker (bakeCore.ts).
  *  null = not possible (no worker, stage not kept, or a batch the worker does not handle): the caller then merges on the main thread. */
-export function bakeStageAsync(stage: number, jobs: BakeJob[]): Promise<BakedBatch[] | null> {
+/** `town` (§50.6): the stand-in town's jobs, which the worker keeps for bakeTownAsync (only when this returns batches) */
+export function bakeStageAsync(stage: number, jobs: BakeJob[], town: BakeJob[] = []): Promise<BakedBatch[] | null> {
   const w = worker; if (!w || !keptStages.delete(stage)) return Promise.resolve(null);
   const id = ++seq;
-  return new Promise(res => { pending.set(id, { ok: () => {}, no: () => {}, baked: res }); try { w.postMessage({ id, stage, bake: jobs }); } catch { pending.delete(id); res(null); } });
+  return new Promise(res => { pending.set(id, { ok: () => {}, no: () => {}, baked: res }); try { w.postMessage({ id, stage, bake: jobs, town }); } catch { pending.delete(id); res(null); } });
 }
 /** free a kept stage that will not be baked there */
 export function dropStage(stage: number) { if (keptStages.delete(stage)) worker?.postMessage({ stage, drop: true }); }
+/** §50.6: the town's batches with these keys, made in the worker from what bakeStageAsync kept; null = not possible (the caller merges
+ *  them on the main thread) */
+export function bakeTownAsync(stage: number, keys: string[]): Promise<BakedBatch[] | null> {
+  const w = worker; if (!w) return Promise.resolve(null);
+  const id = ++seq;
+  return new Promise(res => { pending.set(id, { ok: () => {}, no: () => {}, baked: res }); try { w.postMessage({ id, stage, townKeys: keys }); } catch { pending.delete(id); res(null); } });
+}

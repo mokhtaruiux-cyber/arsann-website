@@ -23,7 +23,7 @@ const LABEL = { en: { on: 'Sound: on', off: 'Sound: off', blocked: 'Tap for soun
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** 0..1: how much of the desert is on screen. */
-const presence = () => smooth(0.5, 0.65, scene02Progress.ref.current) * (1 - smooth(0, 0.04, scene04Progress.ref.current));
+const presence = () => (feature('shortdive') ? smooth(0.02, 0.12, scene02Progress.ref.current) : smooth(0.5, 0.65, scene02Progress.ref.current)) * (1 - smooth(0, 0.04, scene04Progress.ref.current));   // ARS-211: the short landing shows the desert from its first tenth
 /** 0..1: the horse and man are close (ARS-073): the wind is heard from high above, the hooves and breaths only once the camera has come down to them. */
 const nearHorse = () => 1 - smooth(12, 40, desertWalk.dist);
 /** 0..1: the car scene is on screen (ARS-074). */

@@ -13,7 +13,8 @@ export const SCENE3_SHOTS: Scene03Shot[] = [
   { id: 'line', scene: 3, at: [0.89, 0.93, 1.2, 1.3], gap4: [0.26, 0.32, 0.84, 0.88], subScene: 4, subAt: [0.88, 0.93], en: { head: '2026 — The same road.', sub: 'ARSANN — Saudi Arabia.' }, ar: { head: '٢٠٢٦ — الطريق نفسه.', sub: 'أرسان — المملكة العربية السعودية.' } },
 ];
 /** Landing (Figma 28:28): the first copy of the story, over the start of the desert dive. Driven by Scene 02's own 0..1 progress. */
-export const SCENE2_LANDING = { at: [0.06, 0.12, 0.30, 0.38] as [number, number, number, number], en: { head: 'A journey begins.', sub: '2017' }, ar: { head: 'تبدأ الرحلة.', sub: '٢٠١٧' } };
+/** at: in, full, leaving, out (landing progress). atShort (ARS-211, the short landing): about the same 20 vh on screen as before */
+export const SCENE2_LANDING = { at: [0.06, 0.12, 0.30, 0.38] as [number, number, number, number], atShort: [0.03, 0.1, 0.45, 0.58] as [number, number, number, number], en: { head: 'A journey begins.', sub: '2017' }, ar: { head: 'تبدأ الرحلة.', sub: '٢٠١٧' } };
 export const SCENE2_EYEBROW: Record<Lang, string> = { en: '02 — THE DIVE', ar: '٠٢ — الهبوط' };
 export const SCENE3_EYEBROW: Record<Lang, string> = { en: '03 — HERITAGE', ar: '٠٣ — الإرث' };
 /** The car drive (Scene 04 in the story brief): the 'line' block carries over into it, so its eyebrow and the scene number switch there. Arabic names are drafts for PM review. */

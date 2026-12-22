@@ -10,6 +10,7 @@
  *    ?p8=off, ?p8=-adaptive …    the same for the ARS-171 presentation choice A/B/C (master plan §47.1)
  *    ?p9=off, ?p9=-cityfilm …    the same for the ARS-173 city scene films, still fallbacks and their gates (master plan §47.6)
  *    ?p10=-touchmap, -soundbed   ARS-184 the finger's scroll lengths (on since ARS-188), ARS-185 the sound's floor (master plan §47.11)
+ *    ?p12=-materials             ARS-199 the materials library in the engine (on since ARS-205, owner 2026-12-21; off: the look before)
  *  Defaults are the values below. Items 1 (one shader program per task) and 2 (car preparation paused at the Earth) were removed after
  *  the vivo runs; a diagnostics build with ?perf=noparallelext (lib/perf/flags.ts) still compiles shaders on a Mac the way that phone does. */
 const DEFAULTS = {
@@ -45,6 +46,9 @@ const PHASE3 = {
    *  worst frame 0.73-1.05 s -> 1.8-1.9 s (ABBA, hand-off dwell). The Mac gain (28 programs no longer first used inside a capture) did not
    *  carry over. What remains without it is the sky's program, which no compile covers (0.45-0.48 s inside the first capture face). */
   rtwarm: false,
+  /** phone tuning (2026-12-22): the first mirror capture (its ~40 render-target programs linked in one go: 1.4-1.6 s on the vivo) waits
+   *  until the story has stood still for 1.5 s (carScene), instead of landing mid-scroll in Scene 06-08 */
+  mirroridle: true,
   /** W6: each gold light trail of the city overview is one draw instead of one per strand (5-10) */
   trailmerge: true,
   /** W2: the street's instanced pieces, cut into cells, are drawn as one instanced draw per geometry and material (the visible cells' instances) */
@@ -171,14 +175,34 @@ const PHASE11 = {
    *  shadows, film frames 191-192); on: the plane is pushed back in depth only (nothing moves). The desert film needs recording again */
   desertfix: true,
 };
-const GROUPS = { p1: Object.keys(DEFAULTS), p3: Object.keys(PHASE3), p4: Object.keys(PHASE4), p5: Object.keys(PHASE5), p6: Object.keys(PHASE6), p7: Object.keys(PHASE7), p8: Object.keys(PHASE8), p9: Object.keys(PHASE9), p10: Object.keys(PHASE10), p11: Object.keys(PHASE11) } as const;
-export type Feature = keyof typeof DEFAULTS | keyof typeof PHASE3 | keyof typeof PHASE4 | keyof typeof PHASE5 | keyof typeof PHASE6 | keyof typeof PHASE7 | keyof typeof PHASE8 | keyof typeof PHASE9 | keyof typeof PHASE10 | keyof typeof PHASE11;
+/** ARS-199 (?p12=-materials to switch off): the materials library (~/ARSANN/materials through scripts/materials/encode.mjs, lib/materials)
+ *  in the engine. ARS-205, owner 2026-12-21: "turn on the materials look in all scenes by default". Without public/materials (a build
+ *  made without running the encoder) the engine keeps the look before, silently (carLook.ts) */
+const PHASE12 = {
+  materials: true,
+  /** owner, 2026-12-21: Scene 01's sun as a real sun (disc, glare, spikes, ghosts) where the globe's light comes from; off: the warm glow */
+  realsun: true,
+  /** owner, 2026-12-21: the landing starts high over the horse (ARS-211), 40 vh; off: the 12 km dive over bare sand, 80 vh */
+  shortdive: true,
+  /** owner, 2026-12-21: "every scene should end with 3 scrolls" (ARS-214): a scene's length is at most THREE_SCROLLS (lib/story/scenes.ts);
+   *  the horse scene first, 280 -> 150 vh. Off: the lengths before */
+  threescrolls: true,
+  /** owner, 2026-12-21 (master plan §50.6): the stand-in town loaded by area along the film (lib/scene04/townStream.ts); off: built whole */
+  townstream: true,
+  /** owner, 2026-12-21 (master plan §50: "make them yourself"): real kit buildings in place of the stand-in houses along the route
+   *  (lib/scene04/townKit.ts); off: the stand-ins as before */
+  townkit: true,
+  // phone tuning (2026-12-22, measurement switch): the library's maps on the kit's buildings (?p12=-kitlook: their plain colours only)
+  kitlook: true,
+};
+const GROUPS = { p1: Object.keys(DEFAULTS), p3: Object.keys(PHASE3), p4: Object.keys(PHASE4), p5: Object.keys(PHASE5), p6: Object.keys(PHASE6), p7: Object.keys(PHASE7), p8: Object.keys(PHASE8), p9: Object.keys(PHASE9), p10: Object.keys(PHASE10), p11: Object.keys(PHASE11), p12: Object.keys(PHASE12) } as const;
+export type Feature = keyof typeof DEFAULTS | keyof typeof PHASE3 | keyof typeof PHASE4 | keyof typeof PHASE5 | keyof typeof PHASE6 | keyof typeof PHASE7 | keyof typeof PHASE8 | keyof typeof PHASE9 | keyof typeof PHASE10 | keyof typeof PHASE11 | keyof typeof PHASE12;
 
 let parsed: Record<Feature, boolean> | null = null;
 const asked = new Set<Feature>();
 function read(): Record<Feature, boolean> {
   if (parsed) return parsed;
-  const out: Record<Feature, boolean> = { ...DEFAULTS, ...PHASE3, ...PHASE4, ...PHASE5, ...PHASE6, ...PHASE7, ...PHASE8, ...PHASE9, ...PHASE10, ...PHASE11 };
+  const out: Record<Feature, boolean> = { ...DEFAULTS, ...PHASE3, ...PHASE4, ...PHASE5, ...PHASE6, ...PHASE7, ...PHASE8, ...PHASE9, ...PHASE10, ...PHASE11, ...PHASE12 };
   if (typeof window !== 'undefined') {
     const params = new URLSearchParams(window.location.search);
     for (const [name, keys] of Object.entries(GROUPS) as [keyof typeof GROUPS, readonly string[]][]) {

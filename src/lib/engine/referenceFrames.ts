@@ -22,6 +22,11 @@ const FRAMES: RefFrame[] = [
   { id: 'car-boulevard', label: 'S4 Boulevard', P: 0.85 },
   { id: 'car-garage', label: 'S4 Garage', P: 0.97 },
   // ARS-124: the remaining scenes (listed only while their scene is live)
+  // ARS-199 (Studio v1): Scenes 05-08 where their heading comes in (the menu's landing point, StoryScene.land), and the final card
+  { id: 'paid-heading', label: 'S05 Paid parking — heading in', scene: 'paid', at: 0.15 },
+  { id: 'hardware-heading', label: 'S06 Hardware — heading in', scene: 'hardware', at: 0.15 },
+  { id: 'ticketless-heading', label: 'S07 Ticketless — heading in', scene: 'ticketless', at: 0.14 },
+  { id: 'ev-heading', label: 'S08 EV charging — heading in', scene: 'ev', at: 0.14 },
   { id: 'valet-city', label: 'S9 Valet — over the city', scene: 'valet', at: 0.4 },
   { id: 'valet-podium', label: 'S9 Valet — hotel podium, digital ticket', scene: 'valet', at: 0.9 },
   { id: 'onstreet-bays', label: 'S10 On-street — bays and guidance', scene: 'onstreet', at: 0.6 },
@@ -31,6 +36,7 @@ const FRAMES: RefFrame[] = [
   { id: 'scale-night', label: 'S14 Scale — the Kingdom at night, counters', scene: 'scale', at: 0.9 },
   { id: 'sectors-health', label: 'S15 Sectors — Healthcare, the hospital and its helipad, card 04 / 08', scene: 'sectors', at: 0.457 },
   { id: 'corridor-end', label: 'S16 Corridor — the road at dusk, the last view (where Scene 17\'s card will sit)', scene: 'corridor', at: 0.995 },
+  { id: 'final-card', label: 'S17 Final card — over Scene 16\'s last view', scene: 'final', at: 0.5 },
 ];
 
 /** ARS-124: the live scenes when the approved references were taken (RC1, production fdb71aa: scenes 01–08). Story spans are proportional

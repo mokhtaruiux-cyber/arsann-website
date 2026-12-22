@@ -30,13 +30,16 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true, args:
 try {
   const page = await (await browser.newContext({ viewport: { width: vw, height: vh }, deviceScaleFactor: dsf })).newPage();
   const errors = []; page.on('pageerror', e => errors.push(String(e).slice(0, 200)));
-  await page.goto(`http://localhost:${port}/arsann-website/en/?quality=ultra${query ? `&${query}` : ''}&p1=-pvs`, { timeout: 120000 });
+  await page.goto(`http://localhost:${port}/arsann-website/en/?quality=ultra${query ? `&${query}` : ''}&p1=-pvs${/(^|&)p3=/.test(query) ? '' : '&p3=-mirroridle'}`, { timeout: 120000 });
   await page.waitForFunction(() => window.__arsann && window.__engine && !document.querySelector('.arsann-loader'), null, { timeout: 180000 });
   await page.evaluate(() => window.__arsann.jump(window.__arsann.splits()[2] + 0.002));
   await page.waitForFunction(() => window.__car && window.__carAudio, null, { timeout: 240000 });
   await page.evaluate(() => window.__car.complete);
   await page.waitForFunction(() => window.__car.caughtUp(), null, { timeout: 120000 }).catch(() => {});
   await page.waitForTimeout(3000);   // mirror captures and the warm-up finish
+  // 2026-12-22: the live page captures the mirrors only once the story stands still (mirroridle); the recorder turns that off (above,
+  // unless --query sets p3) and waits until every mirror carries its capture, so each film shows the mirrors as the live page does
+  await page.waitForFunction(() => { let n = 0, done = 0; window.__car.scene.traverse(o => { if (/^mirror(\.\d+)?$/.test(o.material?.name ?? '')) { n++; if (o.material.isMeshBasicMaterial) done++; } }); return n === 0 || done === n; }, null, { timeout: 60000 });
   await page.evaluate(() => window.__engine.freeze(12));
   const size = await page.evaluate(() => { const c = window.__car.renderer.domElement; return { width: c.width, height: c.height }; });
   const at = count > 1 ? Array.from({ length: count }, (_, i) => +(from + i * (to - from) / (count - 1)).toFixed(4)) : Array.from({ length: to - from + 1 }, (_, i) => from + i);

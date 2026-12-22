@@ -216,6 +216,14 @@ html[data-car-cover] .s01-stills{ visibility:hidden; }
 .s03-block{ position:absolute; bottom:calc(max(13svh, 96px) + var(--vh-gap)); inset-inline-start:var(--m); width:min(1000px, 52.08vw); display:flex; flex-direction:column; gap:clamp(12px,1.2vw,24px); will-change:transform,opacity; }
 .s03-block[data-left="true"]{ inset-inline-start:auto; left:var(--m); }
 .s03-ui{ position:absolute; inset-inline-end:var(--m); bottom:calc(max(36px, env(safe-area-inset-bottom)) + var(--vh-gap)); display:flex; align-items:center; gap:14px; opacity:0; }
+/* ARS-218 (owner 2026-12-21: "one not dashed and without numbers"): every scene's progress is one line, filled as far as the reader is
+   through the scene on screen (Scene 01: SceneProgress; 02-17: Scene03Content). The fill grows from the reading side (right in Arabic). */
+.s-line{ position:relative; display:block; width:176px; height:2px; border-radius:2px; overflow:hidden; background:rgba(var(--edge),.35); }
+.s-line > b{ position:absolute; inset:0; display:block; background:var(--arsann-pearl); transform:scaleX(0); transform-origin:left center; will-change:transform; }
+[dir="rtl"] .s-line > b{ transform-origin:right center; }
+.s01-progress .s-line > b{ background:var(--arsann-light-gold); }
+.s-line-btn{ display:grid; place-items:center; height:44px; padding:0; background:transparent; border:0; cursor:pointer; }
+@media (max-width:640px){ .s-line{ width:120px; } }
 .s03-ticks{ display:flex; gap:6px; align-items:center; } .s03-ticks i{ display:block; width:34px; height:2px; background:rgba(var(--edge),.35); transition:width .3s ease, background .3s ease; } .s03-ticks i[data-active="true"]{ width:56px; background:var(--arsann-pearl); }
 @media (max-width:640px){ .s03-block{ width:calc(100% - 2 * var(--m)); bottom:calc(max(15svh, 110px) + var(--vh-gap)); } .s03-ticks i{ width:20px; } .s03-ticks i[data-active="true"]{ width:34px; } }
 
@@ -416,10 +424,11 @@ html:has(.arsann-loader){ overflow:hidden; overscroll-behavior:none; }
 }
 
 /* ARS-193 (owner 2026-12-17): the phone and tablet header is the logo, a speaker and the menu button; the language is inside the menu.
-   Above 1024 px the header and the menu are as before. */
+   ARS-213 (owner 2026-12-21, "Yes, desktop too"): the same at every width; a desktop keeps its text links (Solutions ... Contact) between
+   the logo and the icons (hidden at 1024 px and below, as before). */
 .s01-burger, .s03-sound-icon, .s01-menu-x, .s01-menu-lang{ display:none; }
 .s03-sound[data-shown="false"]{ display:none; }
-@media (max-width: 1024px){
+@media all{
   .s01-logo{ flex:none; }
   .s01-logo img{ max-width:none; }   /* ARS-189: the logo keeps its shape at every width */
   .s01-header-end{ gap:8px; }
@@ -449,6 +458,6 @@ html:has(.arsann-loader){ overflow:hidden; overscroll-behavior:none; }
   .s01-langs > [aria-current="true"]{ background:var(--arsann-light-gold); color:#1E1E14; }
   .s01-menu ul.s01-menu-nav{ margin-top:0; }
 }
-@media (max-width: 1024px) and (prefers-reduced-motion: reduce){
+@media (prefers-reduced-motion: reduce){
   .s01-burger line, .s03-sound-waves, .s03-sound-mute, .s01-menu{ transition:none; }
 }

@@ -1,0 +1,437 @@
+{
+ "about": "The materials library's web files (public/materials) as shipped: scripts/materials/package.mjs. Generated; do not edit.",
+ "version": "3cd9b83b4156",
+ "written": "2026-12-22T00:04:04.893Z",
+ "package": {
+  "name": "materials-3cd9b83b4156.tar",
+  "bytes": 60899840,
+  "sha256": "8dbef850d08648d02dd880f424788802c5d4ac24710121ef0f4a49528db533f6"
+ },
+ "files": [
+  {
+   "path": "clean_asphalt/colour.1024.8278ee4f.ktx2",
+   "bytes": 202179,
+   "sha256": "8278ee4fd4e95c41f61303f66209174d0aa782e6381d922646f0b5ca99316dce"
+  },
+  {
+   "path": "clean_asphalt/colour.2048.8ec50094.ktx2",
+   "bytes": 768950,
+   "sha256": "8ec500943a3bdddb27560b5ba2f66431f6a337c07104bb01f0709cad8c10f2b3"
+  },
+  {
+   "path": "clean_asphalt/material.json",
+   "bytes": 1027,
+   "sha256": "cdb40cc585457971d33dbfc3a4afce12418da7ad3d5d892b88bd2ee2876801c4"
+  },
+  {
+   "path": "clean_asphalt/normal.1024.cb698d32.ktx2",
+   "bytes": 613903,
+   "sha256": "cb698d32118201063e6df10e318f079941a3ad06be249795f0746194023ae041"
+  },
+  {
+   "path": "clean_asphalt/normal.2048.d142973f.ktx2",
+   "bytes": 3585915,
+   "sha256": "d142973f2dca2bebb3a762204176aa8a76cd217b3eed04a8ba36bb1dbee32ccf"
+  },
+  {
+   "path": "clean_asphalt/orm.1024.c9dea51e.ktx2",
+   "bytes": 201278,
+   "sha256": "c9dea51e33aa35fc0e7d75e79fba1554eebd4a1b6cfcd59c265413802ee7d249"
+  },
+  {
+   "path": "clean_asphalt/orm.2048.b6c576aa.ktx2",
+   "bytes": 782134,
+   "sha256": "b6c576aaa9e04f67604b1d263a30a060d99ff4cd137422593494f1b9921c1427"
+  },
+  {
+   "path": "concrete046/colour.1024.cb3462d1.ktx2",
+   "bytes": 214344,
+   "sha256": "cb3462d1c9901e2f3ce357f9a13dfb00fc97e61739162f6b8dee8fa0363aebee"
+  },
+  {
+   "path": "concrete046/colour.2048.5226f909.ktx2",
+   "bytes": 778987,
+   "sha256": "5226f909010fba178e10a2154861d16c38e6b262686c705dd932fa4856d19c52"
+  },
+  {
+   "path": "concrete046/material.json",
+   "bytes": 1006,
+   "sha256": "e672df73a4b683678093df73eaef2a6e28f96c234fdd9dea96195d7327ae4dca"
+  },
+  {
+   "path": "concrete046/normal.1024.ef647492.ktx2",
+   "bytes": 520975,
+   "sha256": "ef6474927f05df899258fe6963bf4852b95eb4e78a47b59686ad951aaef87762"
+  },
+  {
+   "path": "concrete046/normal.2048.488c24e4.ktx2",
+   "bytes": 2249646,
+   "sha256": "488c24e4d5c1d5b5273c938713ec24c8cae624f1ad9d4806c968163bf9356d51"
+  },
+  {
+   "path": "concrete046/orm.1024.c8900595.ktx2",
+   "bytes": 191541,
+   "sha256": "c8900595269ff245f95b1bdb7fb875b3ada2c592571fc8cf2105c9bbe0d453e0"
+  },
+  {
+   "path": "concrete046/orm.2048.8d6306d2.ktx2",
+   "bytes": 717899,
+   "sha256": "8d6306d23f9065858cd75681fa2a7b744e482de7cb43777b3ac6cc61c7e44874"
+  },
+  {
+   "path": "concrete048/colour.1024.50f1bc43.ktx2",
+   "bytes": 217687,
+   "sha256": "50f1bc43ec039ef8bd0355503283e3f6758734ade1b6905d0e7702745c74e77d"
+  },
+  {
+   "path": "concrete048/colour.2048.d9e5ce01.ktx2",
+   "bytes": 801150,
+   "sha256": "d9e5ce01fafee0901fc5b304f7d6f0b30b86e5e2729a17c1b83480a3619ae279"
+  },
+  {
+   "path": "concrete048/material.json",
+   "bytes": 1025,
+   "sha256": "1515e86fd7b9171eae93cda7fc3d95c1a0d54c02d1a51fc380026e9f6edde67a"
+  },
+  {
+   "path": "concrete048/normal.1024.ea7fe568.ktx2",
+   "bytes": 741115,
+   "sha256": "ea7fe568ee8103373ac7e7ccb58b3fc896b2b79ca5a615d1ad880903b8a104f8"
+  },
+  {
+   "path": "concrete048/normal.2048.039cc113.ktx2",
+   "bytes": 3774286,
+   "sha256": "039cc113bd631d81f0c73ba0dee4e05f44cb5a2a4e8d236b6bc9e611bbfa09f8"
+  },
+  {
+   "path": "concrete048/orm.1024.12fe90b0.ktx2",
+   "bytes": 200041,
+   "sha256": "12fe90b03d57fa7c8035f46111c09804dc1c12ce208f0b1fe2809dc0e5acb059"
+  },
+  {
+   "path": "concrete048/orm.2048.4aa3700a.ktx2",
+   "bytes": 781788,
+   "sha256": "4aa3700a261f39ff0c0edeabb56ffd403be7d99a8ae3ed0ceca665fbd447144b"
+  },
+  {
+   "path": "concrete_wall_001/colour.1024.1e646598.ktx2",
+   "bytes": 160352,
+   "sha256": "1e6465985fd9a068da811dcb4e578b567bee0c94237fd16e845a9dd7c435fe0d"
+  },
+  {
+   "path": "concrete_wall_001/colour.2048.a45d68a0.ktx2",
+   "bytes": 566432,
+   "sha256": "a45d68a0dee04d02dca9763f39056d82f550e1b90fef164d0e725274cf23965b"
+  },
+  {
+   "path": "concrete_wall_001/material.json",
+   "bytes": 1076,
+   "sha256": "bba84976b1083d78325e7a14f00cac560a1450cc37c9d3d9066eaa2549fc0b46"
+  },
+  {
+   "path": "concrete_wall_001/normal.1024.1d7fd986.ktx2",
+   "bytes": 818880,
+   "sha256": "1d7fd986fe3355bf1229801afdbd38105c1077ade0cab6d0bc14e123c335ce11"
+  },
+  {
+   "path": "concrete_wall_001/normal.2048.5e188e4d.ktx2",
+   "bytes": 3582498,
+   "sha256": "5e188e4d56005957f9a1b95df6878eeb476edde0353bb099e9c4659abe921059"
+  },
+  {
+   "path": "concrete_wall_001/orm.1024.87aeed51.ktx2",
+   "bytes": 162157,
+   "sha256": "87aeed51ed41e7f7345475c049456f61522df723f141306192e1c0410dd25f45"
+  },
+  {
+   "path": "concrete_wall_001/orm.2048.d196748f.ktx2",
+   "bytes": 629287,
+   "sha256": "d196748f3dbdc6251595c1ea84cc66ce366601d911dfd868013b4e5de19dd77b"
+  },
+  {
+   "path": "floor_tiles_02/colour.1024.b7040e52.ktx2",
+   "bytes": 210731,
+   "sha256": "b7040e52193f022f10cb3affe9886ce6d66a48e6a9f9ff6049f511d68817307c"
+  },
+  {
+   "path": "floor_tiles_02/colour.2048.c2def831.ktx2",
+   "bytes": 749916,
+   "sha256": "c2def831e0f92b8648ac50a36e54823e2cfc2fbf7eb3ffeedbf70beeae1a26a0"
+  },
+  {
+   "path": "floor_tiles_02/material.json",
+   "bytes": 1027,
+   "sha256": "01c6c8b4c5a1f9a014483c98c23e960434af2e53b6d218385003722c9a712718"
+  },
+  {
+   "path": "floor_tiles_02/normal.1024.81284612.ktx2",
+   "bytes": 584496,
+   "sha256": "81284612e5ebab3693124beae26b1eece8c651a90d89a902a4c19c0f48ea64c9"
+  },
+  {
+   "path": "floor_tiles_02/normal.2048.e7e9b127.ktx2",
+   "bytes": 1897456,
+   "sha256": "e7e9b12771c6cb188bf624f106bebcb2f670140010f2a4a7eff5d3f9f7c83eaf"
+  },
+  {
+   "path": "floor_tiles_02/orm.1024.583b9958.ktx2",
+   "bytes": 222216,
+   "sha256": "583b9958628b5b12f0df95fc9795d610e97b0f3dc4ca9696e585a84d6b657d3f"
+  },
+  {
+   "path": "floor_tiles_02/orm.2048.b4e82e30.ktx2",
+   "bytes": 819743,
+   "sha256": "b4e82e30b667d4f150fe032e5f24b97f563666ad358c29edc8c0e708698f84ae"
+  },
+  {
+   "path": "manifest.json",
+   "bytes": 14177,
+   "sha256": "92f49536ba755a152307371ff367b0acdfe2207806fc1bee6119288d762e5930"
+  },
+  {
+   "path": "marble_01/colour.1024.62bb40e3.ktx2",
+   "bytes": 194636,
+   "sha256": "62bb40e3b147dea174851b76c7dc7957aa663e96e2492b4c2caadeae1722ac2c"
+  },
+  {
+   "path": "marble_01/colour.2048.146e76d4.ktx2",
+   "bytes": 705526,
+   "sha256": "146e76d41c31ca57a219193a6531c69e3da7aaa84b715be40a30e4a4e1caaf69"
+  },
+  {
+   "path": "marble_01/material.json",
+   "bytes": 990,
+   "sha256": "dcfee7e7f8dd8ec6e68c633ebe74dc4a7a952a1e8fcec048f372fdcf84fd7327"
+  },
+  {
+   "path": "marble_01/normal.1024.0c0d6bdc.ktx2",
+   "bytes": 610680,
+   "sha256": "0c0d6bdce769277b4b5a0dadc3dec83c6137159a073261317054e02cb2461004"
+  },
+  {
+   "path": "marble_01/normal.2048.9fa5090f.ktx2",
+   "bytes": 1918242,
+   "sha256": "9fa5090f0552e6ca4c4357d86aaef09ed0cde44db007ff6347a608cbe1cc8775"
+  },
+  {
+   "path": "marble_01/orm.1024.46d32b65.ktx2",
+   "bytes": 91956,
+   "sha256": "46d32b6502cdbcf1d09d2f720f8c07a183761bd846e8c787fb866bae0da1e629"
+  },
+  {
+   "path": "marble_01/orm.2048.63da2ff7.ktx2",
+   "bytes": 393039,
+   "sha256": "63da2ff79cb4ad840e6c3ea54673718e6fd4cf968884396943816c0967b6a838"
+  },
+  {
+   "path": "marble_tiles/colour.1024.0d82462b.ktx2",
+   "bytes": 240566,
+   "sha256": "0d82462bdd87cc0368018eec2e53d7a772a007ece6c4a3168cb4e92f87c75587"
+  },
+  {
+   "path": "marble_tiles/colour.2048.6bb6ca02.ktx2",
+   "bytes": 836149,
+   "sha256": "6bb6ca024faf599232eef33bb18e1406b97af3c00dae418e47b53942ae0f49ed"
+  },
+  {
+   "path": "marble_tiles/material.json",
+   "bytes": 1019,
+   "sha256": "2313ca7c38bc7f14d7cb34168b7ed79a4e2042de5f89ca539323c676e5695832"
+  },
+  {
+   "path": "marble_tiles/normal.1024.bc2cdaca.ktx2",
+   "bytes": 563506,
+   "sha256": "bc2cdacae5bb38ee4d954acc08b1179472659a96048496b1f93491f012b471d2"
+  },
+  {
+   "path": "marble_tiles/normal.2048.236575d3.ktx2",
+   "bytes": 2230937,
+   "sha256": "236575d35ce7644b583efec22f0976651606fcff85aba2f92afc16f602edd2e9"
+  },
+  {
+   "path": "marble_tiles/orm.1024.edc10c9e.ktx2",
+   "bytes": 226490,
+   "sha256": "edc10c9e51a2da4ae1f721f14b7d329982cc6efb8fcde94fbf0ef325dd7c7d90"
+  },
+  {
+   "path": "marble_tiles/orm.2048.245c7576.ktx2",
+   "bytes": 789718,
+   "sha256": "245c7576969590ecbe6e5a35d0dfbeaf831104e3e7ad36053fc8b1447f393510"
+  },
+  {
+   "path": "metal049a/colour.1024.478a3de2.ktx2",
+   "bytes": 80397,
+   "sha256": "478a3de2e904ba12ef46821ebbe6a0b8559c3e00de0fadace6d3e029f9844d11"
+  },
+  {
+   "path": "metal049a/colour.2048.3fee4897.ktx2",
+   "bytes": 386224,
+   "sha256": "3fee4897a2018fbad779a03bd16b18112ae5ccd6ed0a754042c69c47a55261c6"
+  },
+  {
+   "path": "metal049a/material.json",
+   "bytes": 1004,
+   "sha256": "d10f045296f0a2c1bbedfaca1b943b34f7743323565c42587bc5d48487c29131"
+  },
+  {
+   "path": "metal049a/normal.1024.d9eb51da.ktx2",
+   "bytes": 415798,
+   "sha256": "d9eb51da33547c46f483d266c5b466110eca37a45bc1644b7c4f1d2590d771d5"
+  },
+  {
+   "path": "metal049a/normal.2048.e652616f.ktx2",
+   "bytes": 1786341,
+   "sha256": "e652616f168701a58489508038cf0576ddabe889ce7fefad84535abafbf3479e"
+  },
+  {
+   "path": "metal049a/orm.1024.2c3bbe4d.ktx2",
+   "bytes": 29827,
+   "sha256": "2c3bbe4d123bf3814f0193d401f899077846614ac7707fd1732b690e9083cbea"
+  },
+  {
+   "path": "metal049a/orm.2048.a9b5af17.ktx2",
+   "bytes": 168074,
+   "sha256": "a9b5af178af886c044764c71c0018368d0de28d19d63036b13bbf6332385502d"
+  },
+  {
+   "path": "oak_veneer_01/colour.1024.89741690.ktx2",
+   "bytes": 209815,
+   "sha256": "89741690fc1d8cf2f45d785992bd0e00149f17ba85c0f925f318a5c3d3b04154"
+  },
+  {
+   "path": "oak_veneer_01/colour.2048.459261b2.ktx2",
+   "bytes": 790781,
+   "sha256": "459261b2eb98fdb95302e1286e4680c077d2b160216157456390c77053d6eff7"
+  },
+  {
+   "path": "oak_veneer_01/material.json",
+   "bytes": 1031,
+   "sha256": "920ca202002e8d982694e432a299d3eab48fda00db43d060151bbd97822873c5"
+  },
+  {
+   "path": "oak_veneer_01/normal.1024.0bb5e9ef.ktx2",
+   "bytes": 381128,
+   "sha256": "0bb5e9efa8d73bf61ce647d3af93f977c4f2f3006ad5c14efbf46c2131ce8a3b"
+  },
+  {
+   "path": "oak_veneer_01/normal.2048.5d45f691.ktx2",
+   "bytes": 1614038,
+   "sha256": "5d45f6916da99bbcafe7f67b577978b41fcd8cc472fbc84c44a46c0349362c86"
+  },
+  {
+   "path": "oak_veneer_01/orm.1024.e14d03c7.ktx2",
+   "bytes": 215832,
+   "sha256": "e14d03c79986e33ca44bec4574eb7b264c7189b08689306106360e100d28d46e"
+  },
+  {
+   "path": "oak_veneer_01/orm.2048.0f5ee7d0.ktx2",
+   "bytes": 824139,
+   "sha256": "0f5ee7d0065d5f6b3ec34a8074d18679205a73ebff4f915dfcf16f06ca0be18b"
+  },
+  {
+   "path": "sparse_grass/colour.1024.a236ac77.ktx2",
+   "bytes": 246026,
+   "sha256": "a236ac77d10320f56bd6026e3e44df49b5de46ff40ca306b17b422eae1dbff6c"
+  },
+  {
+   "path": "sparse_grass/colour.2048.89e436ac.ktx2",
+   "bytes": 902513,
+   "sha256": "89e436acdbf8293d84a97e28efc4a3acba25b8da0aba34697a34d201f3e5d767"
+  },
+  {
+   "path": "sparse_grass/material.json",
+   "bytes": 1012,
+   "sha256": "c0523337442abf1c940ecda088c9eef0fd448d826be6eb2f6e667dbf4828a388"
+  },
+  {
+   "path": "sparse_grass/normal.1024.7f08b232.ktx2",
+   "bytes": 1310368,
+   "sha256": "7f08b232a321ab6ac51b848093f376be9389224b221e4f1acfaa38b1ab614cb3"
+  },
+  {
+   "path": "sparse_grass/normal.2048.fa42f43b.ktx2",
+   "bytes": 5223444,
+   "sha256": "fa42f43b9dcb7d1ced5b4b35c74488c79b2fb7dfe18c8d8ce2051f0c917d4d75"
+  },
+  {
+   "path": "sparse_grass/orm.1024.4b720ab2.ktx2",
+   "bytes": 231716,
+   "sha256": "4b720ab2ffa7b2f44a39b1b7b78be74a3afdbd739d31a551a30f4a421e86c5d9"
+  },
+  {
+   "path": "sparse_grass/orm.2048.5c18d4bd.ktx2",
+   "bytes": 833472,
+   "sha256": "5c18d4bd3a613e9de33e6a3e158adafa6df0ddf774bcbd79ece1edfd644f1d96"
+  },
+  {
+   "path": "travertine009/colour.1024.431cef00.ktx2",
+   "bytes": 208176,
+   "sha256": "431cef00e9ef55169e7af9729af06c183d5923c992d358800d6a7bf7f3762c4e"
+  },
+  {
+   "path": "travertine009/colour.2048.519df14a.ktx2",
+   "bytes": 750889,
+   "sha256": "519df14a8f04754e822f9edb8af64849665d5df4202cb6837bd156ab5dbae879"
+  },
+  {
+   "path": "travertine009/material.json",
+   "bytes": 1025,
+   "sha256": "4162202184b97b8efc0b485d8cb40b9903b0dd301aa961785b50650699983ff4"
+  },
+  {
+   "path": "travertine009/normal.1024.c07e5de0.ktx2",
+   "bytes": 380055,
+   "sha256": "c07e5de07a0ae0d7c472145981f6d618345e37f37a157f9c4e95d43d3e62e655"
+  },
+  {
+   "path": "travertine009/normal.2048.050c6051.ktx2",
+   "bytes": 1727817,
+   "sha256": "050c605162dc482c29cc6d5094fec7e34a924e551b6281c69dce40bd867db48f"
+  },
+  {
+   "path": "travertine009/orm.1024.1289481d.ktx2",
+   "bytes": 88614,
+   "sha256": "1289481d5991cac76bff6090ad2dc18540545cc8a89dd06ca6a02ca010361648"
+  },
+  {
+   "path": "travertine009/orm.2048.d7fc9913.ktx2",
+   "bytes": 308773,
+   "sha256": "d7fc99131303ac6a8289222ee3eca58a26b2b0f8e61c2e11f50f8fbd4c00ecda"
+  },
+  {
+   "path": "wood_textured_concrete/colour.1024.1038fed1.ktx2",
+   "bytes": 203486,
+   "sha256": "1038fed16a12ac1c421c0ad061e982fbf5ff0a676b8c98048746d3a8f6074b10"
+  },
+  {
+   "path": "wood_textured_concrete/colour.2048.dcdf6613.ktx2",
+   "bytes": 746282,
+   "sha256": "dcdf66136894e807cbdd5bf94b2ef957305c0ac394426816a73b854feda221de"
+  },
+  {
+   "path": "wood_textured_concrete/material.json",
+   "bytes": 1099,
+   "sha256": "ecccd43f3e73290d0354581355ad3930cfd8a337e27de45ee03801064958b63f"
+  },
+  {
+   "path": "wood_textured_concrete/normal.1024.8e95641d.ktx2",
+   "bytes": 614224,
+   "sha256": "8e95641d6612fcd03f411e6dd684bafcbf0dcb5f66270e46a79b67d37c0609a6"
+  },
+  {
+   "path": "wood_textured_concrete/normal.2048.024686a4.ktx2",
+   "bytes": 2645979,
+   "sha256": "024686a43d77c23132adb61380e46e2046ea969a495e14d176641cbbc9f98bd6"
+  },
+  {
+   "path": "wood_textured_concrete/orm.1024.4b1a4ded.ktx2",
+   "bytes": 195700,
+   "sha256": "4b1a4ded50d788c56455f2ba6e5c7c2c3a721b74d82822ed2010c161201f44ec"
+  },
+  {
+   "path": "wood_textured_concrete/orm.2048.8bd53fec.ktx2",
+   "bytes": 736668,
+   "sha256": "8bd53fec00d7ffd99e0f43f7dd517d3555e714a8a83646dc38b112786c81202a"
+  }
+ ]
+}

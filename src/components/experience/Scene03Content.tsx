@@ -6,7 +6,7 @@ import { scene03Progress, scene04Progress, storyProgress } from '@/lib/scene01/p
 import { SCENE5, SCENE5_EYEBROW, SCENE5_NUM, SCENE6, SCENE6_EYEBROW, SCENE6_NUM, SCENE7, SCENE7_EYEBROW, SCENE7_NUM, SCENE8, SCENE8_EYEBROW, SCENE8_NUM, SCENE9, SCENE9_EYEBROW, SCENE9_NUM, SCENE10, SCENE10_EYEBROW, SCENE10_NUM, SCENE11, SCENE11_EYEBROW, SCENE11_NUM, SCENE12, SCENE12_EYEBROW, SCENE12_NUM, SCENE13, SCENE13_EYEBROW, SCENE13_NUM, SCENE14, SCENE14_EYEBROW, SCENE14_NUM, SCENE15, SCENE15_EYEBROW, SCENE15_NUM, SCENE16, SCENE16_EYEBROW, SCENE16_NUM } from '@/content/scene05';
 import { CORRIDOR, FINAL, SECTORS, corridor, darkness, final, scale, sectors } from '@/lib/scene01/scale';
 import { SCENE17, SCENE17_CTA, SCENE17_NUM } from '@/content/final';
-import { goToScene, isLive } from '@/lib/story/nav';
+import { goToScene, isLive, storyNav } from '@/lib/story/nav';
 import { asset } from '@/lib/asset';
 
 const paid = storyProgress('paid'), hardware = storyProgress('hardware'), ticketless = storyProgress('ticketless'), ev = storyProgress('ev'), valet = storyProgress('valet'), onstreet = storyProgress('onstreet'), wash = storyProgress('wash'), digital = storyProgress('digital'), app = storyProgress('app');
@@ -31,7 +31,7 @@ export function Scene03Content({ lang }: { lang: Lang }) {
   const [carMode, carFailed] = useCarMode();
   useEffect(() => {
     const el = root.current; if (!el) return;
-    const blocks = Array.from(el.querySelectorAll<HTMLElement>('[data-shot]')); const ticks = Array.from(el.querySelectorAll<HTMLElement>('[data-tick]'));
+    const blocks = Array.from(el.querySelectorAll<HTMLElement>('[data-shot]')); const fill = el.querySelector<HTMLElement>('[data-fill]'); let fillAsked = 0;
     const heads = blocks.map(b => riseController(b, b.querySelector('[data-sub]') ? 'head' : 'all')); const subs = blocks.map(b => { const n = b.querySelector<HTMLElement>('[data-sub]'); return n ? riseController(n, 'sub') : null; });
     const brows = Array.from(el.querySelectorAll<HTMLElement>('[data-brow]')); const num = el.querySelector<HTMLElement>('[data-num]'); let inCar: boolean | null = null;
     const s5 = el.querySelector<HTMLElement>('[data-shot5]'), list5 = el.querySelector<HTMLElement>('[data-list5]'), head5 = s5 ? riseController(s5, 'all') : null; let in5 = false;
@@ -141,7 +141,10 @@ export function Scene03Content({ lang }: { lang: Lang }) {
       const car = p4 > 0; if (car !== inCar) { inCar = car; brows.forEach(b => { b.textContent = (car ? SCENE4_EYEBROW : SCENE3_EYEBROW)[lang]; }); if (num) num.textContent = (in17 ? SCENE17_NUM : in16 ? SCENE16_NUM : in15 ? SCENE15_NUM : in14 ? SCENE14_NUM : in13 ? SCENE13_NUM : in12 ? SCENE12_NUM : in11 ? SCENE11_NUM : in10 ? SCENE10_NUM : in9 ? SCENE9_NUM : in8 ? SCENE8_NUM : in7 ? SCENE7_NUM : in6 ? SCENE6_NUM : in5 ? SCENE5_NUM : car ? SCENE4_NUM : SCENE3_NUM)[lang]; }   // the car drive is scene 04
       el.dataset.car = p4 > 0 ? 'true' : 'false'; if (scrim) scrim.style.opacity = String(textOpacity * (0.64 - .30*ss(0,.08,p4)));
       if (sun) sun.style.opacity = String(ss(0, 0.1, p4) * (1 - ss(0.58, 0.68, p4)));   // warm midday sun over the daylight part of the drive, gone inside the garage
-      let cur = 0; SCENE3_SHOTS.forEach((sh, i) => { const p = sh.scene === 3 ? p3 : p4; if (p >= sh.at[0] && (sh.scene === 3 || p4 > 0)) cur = i; }); ticks.forEach((t, i) => { t.dataset.active = String(i === cur); });
+      // ARS-218 (owner 2026-12-21: "one not dashed and without numbers"): one line, filled as far as the reader is through the scene on screen
+      // read in the next frame: the scroll controller stores the story position after it has told every scene
+      if (fill && !fillAsked) { fillAsked = requestAnimationFrame(() => { fillAsked = 0; const P = storyNav.at(), sp = storyNav.spans.find(x => P < x.end || x.end === 1);
+        fill.style.transform = `scaleX(${sp ? Math.min(1, Math.max(0, (P - sp.start) / (sp.end - sp.start))) : 0})`; }); }
       if (ui) ui.style.opacity = String(ss(0.0, 0.08, p3));
     };
     apply(); const o1 = scene03Progress.subscribe(apply), o2 = scene04Progress.subscribe(apply), o5 = paid.subscribe(apply), o6 = hardware.subscribe(apply), o7 = ticketless.subscribe(apply), o8 = ev.subscribe(apply), o9 = valet.subscribe(apply), o10 = onstreet.subscribe(apply), o11 = wash.subscribe(apply), o12 = digital.subscribe(apply), o13 = app.subscribe(apply), o14 = scale.subscribe(apply), o15 = sectors.subscribe(apply), o16 = corridor.subscribe(apply), o17 = final.subscribe(apply); return () => { o14(); o15(); o16(); o17(); head17?.kill(); head16?.kill(); heads15.forEach(h => h.kill()); subs15.forEach(h => h?.kill()); head14?.kill(); o1(); o2(); o5(); o6(); o7(); o8(); o9(); o10(); o11(); o12(); o13(); head13?.kill(); subC13?.kill(); head10?.kill(); head11?.kill(); subC11?.kill(); head12?.kill(); subC12?.kill(); head5?.kill(); head6?.kill(); head7?.kill(); head8?.kill(); head9?.kill(); subC9?.kill(); heads.forEach(h => h.kill()); subs.forEach(h => h?.kill()); };
@@ -261,7 +264,7 @@ export function Scene03Content({ lang }: { lang: Lang }) {
           <p className="s17-contact"><span>{SCENE17[lang].cities}</span><a href={`mailto:${SCENE17[lang].email}`} dir="ltr">{SCENE17[lang].email}</a></p>
         </div>
       </section>
-      <nav data-ui className="s03-ui" aria-hidden="true"><span className="s01-progress-num" data-num="">{SCENE3_NUM[lang]}</span><div className="s03-ticks">{SCENE3_SHOTS.map(s => <i key={s.id} data-tick={s.id} data-active="false" />)}</div></nav>
+      <nav data-ui className="s03-ui" aria-hidden="true"><span className="s01-progress-num" data-num="" hidden>{SCENE3_NUM[lang]}</span><span className="s-line"><b data-fill="" /></span></nav>
     </div>
   );
 }

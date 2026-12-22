@@ -1,6 +1,8 @@
 /** Scroll-to-scene progress maps. Each scene keeps its own 0..1 timeline (camera keys, copy windows, clouds); a warp only decides how much
  *  scroll each part of that timeline takes, so a passage can be made shorter without retiming the scene itself (owner, 2026-12-05:
  *  shorter clouds, a faster landing, less trackpad distance). Knots are [scroll share, scene progress], both rising from [0,0] to [1,1]. */
+import { feature } from '@/lib/engine/features';
+
 export type Warp = { f: (u: number) => number; inv: (p: number) => number };
 
 function piecewise(knots: [number, number][], a: 0 | 1, b: 0 | 1) {
@@ -17,11 +19,30 @@ export const warp = (knots: [number, number][]): Warp => ({ f: piecewise(knots, 
 export const IDENTITY: Warp = { f: x => x, inv: x => x };
 
 /** Scene 01: the Earth part keeps 90 % of the scroll, and the white cloud cover at the end (84 % .. 100 %) passes in the last 10 %, about half its previous distance. */
-export const EARTH_WARP = warp([[0, 0], [0.9, 0.84], [1, 1]]);
+const EARTH_WARP_OLD = warp([[0, 0], [0.9, 0.84], [1, 1]]);
+/** ARS-219 (owner 2026-12-21: "hold the last two Earth lines longer"), with the Earth at three scrolls (ARS-217, 150 vh): the scroll is
+ *  shared by the lines, not by the globe's travel. Each line's full-on window (lib/scene01/timeline.ts) gets a stretch of scroll in which
+ *  the globe barely moves: "Across the Kingdom." (0.64-0.68) 12 vh, "Every place, connected." (0.76-0.79) 18 vh, "Every arrival,
+ *  handled." (0.86-0.89) 22 vh (they had 5, 5 and 3 vh). The opening and "Built in Saudi Arabia." take 63 vh (was 114), the clouds
+ *  the last 8. ?p12=-threescrolls: the old map with the old length. */
+const EARTH_WARP_HOLD = warp([[0, 0], [0.42, 0.58], [0.45, 0.64], [0.53, 0.68], [0.58, 0.76], [0.70, 0.79], [0.75, 0.86], [0.90, 0.89], [0.95, 0.93], [1, 1]]);
+export const EARTH_WARP = feature('threescrolls') ? EARTH_WARP_HOLD : EARTH_WARP_OLD;
 /** Scene 02, the landing over Riyadh. Owner 2026-12-13: keep the clouds, pass the bare high desert quickly and arrive at the horse and man.
  *  The landing shrank from 150 to 80 vh (lib/story/scenes.ts): the clouds keep about their scroll, the stretch between them and the horse
  *  (marker and gold arcs over empty sand) goes from 100 vh to 18, the final descent to the horse keeps about 40. */
-export const DIVE_WARP = warp([[0, 0], [0.28, 0.25], [0.5, 0.75], [1, 1]]);
+export const DIVE_WARP_OLD = warp([[0, 0], [0.28, 0.25], [0.5, 0.75], [1, 1]]);
+/** ARS-211 (owner 2026-12-21: "shorten desert landing and sand material ... land on next screenshot frame instead of first"): the landing
+ *  no longer flies down from 12 km over bare sand. The camera starts at DIVE_START of the old descent (high over the horse and man, the
+ *  dunes soft below, the same sand and look as the rest of the desert), the Earth's white fades into it with RIYADH marked on it, and it
+ *  comes down to the horse as before. The scene's own 0..1 timeline is
+ *  kept for everything that listens to it (the desert's fade-in, sound, car preloading, the phone film's frames): only the camera, the
+ *  clouds, the marker and the scroll changed. Landing 80 -> 40 vh (lib/story/scenes.ts): the white fades in the first 5 vh, the descent takes 35.
+ *  ?p12=-shortdive: the old landing (80 vh, DIVE_WARP_OLD, the 12 km dive). */
+export const DIVE_START = 0.79;   // owner, 2026-12-21 (second pass): "remove first desert frames and start from second one": one desert look from the first frame
+export const DIVE_WARP_SHORT = warp([[0, 0], [0.12, 0.1], [1, 1]]);
+export const DIVE_WARP: Warp = { f: x => (feature('shortdive') ? DIVE_WARP_SHORT : DIVE_WARP_OLD).f(x), inv: p => (feature('shortdive') ? DIVE_WARP_SHORT : DIVE_WARP_OLD).inv(p) };
+/** the camera's place in the old descent for a landing progress (the short landing starts at DIVE_START) */
+export const diveCamera = (dive: number) => feature('shortdive') ? DIVE_START + (1 - DIVE_START) * dive : dive;
 /** Scene 04, the car film (owner 2026-12-07: "camera feeling fix", the flight to the garage gentle, nothing else changed). Measured from the
  *  live camera: the climb to the city view (film frames ~70-100) and the drop to the garage (~140-190) change height by up to 40 % per frame.
  *  Those passages get more scroll (weight 1 + 3 x height-change rate, smoothed over ±10 frames, height changes below 4 m ignored); the drive's

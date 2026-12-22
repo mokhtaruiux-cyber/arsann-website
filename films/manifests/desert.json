@@ -1,9 +1,9 @@
 {
  "film": "desert",
  "title": "Scenes 02-03: the dive and the man with the horse",
- "version": "e0d9d0922033",
- "written": "2026-12-17T03:33:49.857Z",
- "frames": 363,
+ "version": "b2dddcc4a8ec",
+ "written": "2026-12-22T00:36:44.755Z",
+ "frames": 209,
  "timeline": {
   "kind": "desert",
   "pace": 25,
@@ -17,19 +17,19 @@
    "codec": "hvc1.1.6.L93.B0",
    "size": "540x1080",
    "keyint": 6,
-   "bytes": 1346920,
-   "chunks": 16,
-   "psnr": 49.422648,
-   "ssim": 0.994753
+   "bytes": 1032288,
+   "chunks": 9,
+   "psnr": 48.69042,
+   "ssim": 0.99569
   },
   "h264-540-g6": {
    "codec": "avc1.64001f",
    "size": "540x1080",
    "keyint": 6,
-   "bytes": 1838626,
-   "chunks": 16,
-   "psnr": 49.026775,
-   "ssim": 0.995188
+   "bytes": 1128351,
+   "chunks": 9,
+   "psnr": 47.664417,
+   "ssim": 0.995696
   }
  },
  "reproduce": {
@@ -38,8 +38,8 @@
   "recording": {
    "script": "record-desert.mjs",
    "args": [
-    "/var/folders/x3/7wkxr2zd1zgdzz1s60xd8dt40000gn/T//arsann-builds/rec-fix",
-    "/private/tmp/claude-501/s/437265025681/scratchpad/rec-desert-off",
+    "/var/folders/x3/7wkxr2zd1zgdzz1s60xd8dt40000gn/T//arsann-builds/rec1222",
+    "/private/tmp/claude-501/s/313970835791/scratchpad/rec-1222/desert",
     "--size",
     "360x720",
     "--dsf",
@@ -53,267 +53,157 @@
     "--min-walk",
     "16"
    ],
-   "at": "2026-12-17T02:08:39.872Z",
-   "browser": "159.0.8154.59",
+   "at": "2026-12-22T00:36:27.551Z",
+   "browser": "159.0.8154.113",
    "build": {
-    "sha": "4d14bb7906cda1fdf07302ba8962a420bf5e4962",
-    "ref": "release/2026-12-17-rc-scenes-11-12",
-    "dirty": false,
+    "sha": "664cf5d80e0432fb892e7cd53b88448945b17857",
+    "ref": "engine/2026-12-21-studio-v1-materials",
+    "dirty": true,
     "runId": null,
-    "builtAt": "2026-12-17T02:06:46.547Z",
+    "builtAt": "2026-12-22T00:07:07.823Z",
     "basePath": "/arsann-website"
    },
-   "git": "70c49f54701c60d6850117f776ae18e7aede35fb",
-   "patched": [
-    {
-     "frames": [
-      191,
-      192
-     ],
-     "recording": {
-      "script": "record-desert.mjs",
-      "args": [
-       "/var/folders/x3/7wkxr2zd1zgdzz1s60xd8dt40000gn/T//arsann-builds/rec-fix",
-       "/private/tmp/claude-501/s/437265025681/scratchpad/rec-desert-fix",
-       "--size",
-       "360x720",
-       "--dsf",
-       "1.5",
-       "--step",
-       "0.03",
-       "--pace",
-       "25",
-       "--screens",
-       "0.42-0.5675",
-       "--min-walk",
-       "16",
-       "--query",
-       "p11=+desertfix"
-      ],
-      "at": "2026-12-17T02:13:14.440Z",
-      "browser": "159.0.8154.59",
-      "build": {
-       "sha": "77551b0cbcd19f5b9702d261d797bc2435dc7186",
-       "ref": "release/2026-12-17-rc-scenes-11-12",
-       "dirty": false,
-       "runId": null,
-       "builtAt": "2026-12-17T02:12:54.135Z",
-       "basePath": "/arsann-website"
-      },
-      "git": "77551b0cbcd19f5b9702d261d797bc2435dc7186"
-     }
-    }
-   ]
+   "git": "e2e953e6c806b60ec36e87371cad18fd102308d4"
   },
   "recordedAt": "ARS-168 working tree on 5acc594 (2026-12-16), Ultra, desktop Chromium; master plan §46.18"
  },
  "sources": {
-  "fingerprint": "76d6ec10b3664b0b",
-  "takenAt": "9b66a4b996b6f19d1b5d48f75f46ecb4ea1acbe1",
+  "fingerprint": "c560ef4976ff98f6",
+  "takenAt": "c5fa8dd3105135e0b8dab6e295bbb684f8b38525",
   "dirty": false,
   "files": {
    "public/models/scene03/heritage-blender.glb": "e13fb63cca4c245de17a1c4b1b0f8fc415bf857257896306d7ad3c078e264eec",
    "public/models/scene03/derived/horse-surface-hits.v1.json": "edc5e89ce7ec6f481d6952fb98c6e9f3aed5601e47e2c42d96b5b8ea562ca22c",
    "public/textures/scene01/v4/puffs.webp": "75e0d01f52e22f681cd5f69286fbe7b34cc9760755dcc1db07b370f1e133b1f0",
-   "src/components/experience/Scene03BlenderCanvas.tsx": "192db7d54b24ea96599d9338ccc7fab53dfeb7d10fef62180d6a33e751037ea7",
+   "src/components/experience/Scene03BlenderCanvas.tsx": "8faeb20c50168bc2b50621f6e05762daebc1af47d040e9f41cc6c334e6116b6e",
    "src/components/experience/Scene03BlenderFinish.ts": "4fbd634ae4c25b7c1e5a6c728e0dba1b705c2e3244e8ea4795ab69214dc31428",
    "src/components/experience/Scene03SandTracks.ts": "032627e39fd8bfa036babc0357408c21df6db491ac38b579e0a6d7faf117f9bb",
    "src/components/experience/Scene03GoldLink.ts": "75985dc5a681120955ff3d83f9d55174b6d6d37f5623dcd9b7105134e41c7970",
-   "src/components/experience/DesertDiveAtmosphere.ts": "e55e7e0706300d28fc3a9cb941b4098c0d4bcf79779db6ba88cbb8f0176ed2e1",
+   "src/components/experience/DesertDiveAtmosphere.ts": "c62f0bfbc7f859a50489c3a3769ba998c0187aa2f3fd4a9283777135349bdad5",
    "src/components/experience/Scene03FarDunes.ts": "e34d073ab79892198ad20d3c3aeea3b48c553c39d939667aa7fd8080e6ffcb47",
    "src/components/experience/Scene03DesertPlants.ts": "b58a1c8b3d4fb03d5832661237fe565576e6b631eab7f033501a6e8bfb06c010",
    "src/lib/scene01/desertWalk.ts": "6274e6d60780256178c997b3a07599445cbb9f1de2b10298874abf982c018468",
    "src/lib/scene01/cloudDeck.ts": "f8ae2d270fc91fa786d949cbc0ed09d88123079d34a6165501a56d98ad0dcf61",
-   "src/lib/scene01/warp.ts": "ac9f31ca8b876f93ccd5dc63a6a1d43a69e05f44234ce85a8649288dbed3b783",
+   "src/lib/scene01/warp.ts": "a73dd11e72c964944acf44e43bb1c6ccae4a4a9f6142f5499e300b19131030ff",
    "src/lib/scene03/surfaceHits.ts": "19cc48f136c93ca047571477da28609e1de96250e278446867faba94d9802859",
-   "src/lib/story/scenes.ts": "c5acc9f3d84158511b201d17e7fd70c557a070dabc942b89c6ce933ee97c4bc3",
-   "scripts/film/record-desert.mjs": "1faba6c7bb8f40c406a64a57086796fe079490c12019745b67d7bc56caad62cc",
+   "src/lib/story/scenes.ts": "9773ac13d30826082ea7efaa1a6a13168b16c8a063051de35c33016bbb047755",
+   "scripts/film/record-desert.mjs": "f4cfa0d28d63833a81299e62d961df3c6a5b95d0f75a1da3a749fac3490b8712",
    "scripts/film/encode.mjs": "b99e7341f19a00a68a16f31cc8d716fa09ab6091cd5871f2e074f1c24c9a4e6a"
   }
  },
  "files": [
   {
    "path": "variants.json",
-   "bytes": 510,
-   "sha256": "02c00b5218811dbac1a29615d93c326b33374990b18ad644887f4e4522fcd025"
+   "bytes": 504,
+   "sha256": "646da81c349d497cef4d951c6070e01d369b498b613cd379c1cac199111d354b"
   },
   {
    "path": "meta.json",
-   "bytes": 28758,
-   "sha256": "ad367bb79d052f3f4e20c0641d6005e9d6d7694140f396972666d315eee2a1a0"
+   "bytes": 16907,
+   "sha256": "cd53c1399a061e5fbe5e976d2a31449960f2a4830ab14ac3802aeb7ae8e6236d"
   },
   {
    "path": "hevc-540-g6/c000.bin",
-   "bytes": 82232,
-   "sha256": "5953f494bf5d73410bee3033c06e63b3391624190e66c8e46a198ff15d150491"
+   "bytes": 49264,
+   "sha256": "126f709d58ffc1672137f2768fb9deb6ccb53a0ace24ae000c014af8de6da777"
   },
   {
    "path": "hevc-540-g6/c001.bin",
-   "bytes": 87699,
-   "sha256": "085d76517ddd5dfe71ff419bad417399b6d9e687ba3f6c087ff4f663f8fac26a"
+   "bytes": 67582,
+   "sha256": "d6a1a0e5c613d288169f4003b70c29be490f9ea4d0de0ab505f2b1d7927f959a"
   },
   {
    "path": "hevc-540-g6/c002.bin",
-   "bytes": 55289,
-   "sha256": "8946327860f2b324dd23f7252d501e8108ec4f9a65ca17a11cd5afa8b6b86000"
+   "bytes": 96818,
+   "sha256": "250461b995f5ea232e5ab68a83f5321fa6f8512f6725ecbb702d85bba27113f0"
   },
   {
    "path": "hevc-540-g6/c003.bin",
-   "bytes": 31705,
-   "sha256": "1c765abcdc0701f448eb5cceb20c700d181a308b58ebd2fa1457d35f9d6723bd"
+   "bytes": 114901,
+   "sha256": "3fb96faab503a206c484ddec6dcdfad2c414a53f4a9f594a84336d7e84f2b4f7"
   },
   {
    "path": "hevc-540-g6/c004.bin",
-   "bytes": 27772,
-   "sha256": "6297969340533e9ea2304f067e11e5b8fc602414a394eb29db74ca26763a49d1"
+   "bytes": 162130,
+   "sha256": "43e8b7dd02220be8dc7876cbe542d1bad3a94d6b49f4f140ad0df7dada703a62"
   },
   {
    "path": "hevc-540-g6/c005.bin",
-   "bytes": 29614,
-   "sha256": "2098e195fb736eb48854e14bd7682f2d277a50f0e6d6fc3130696511f3492bda"
+   "bytes": 142843,
+   "sha256": "aa0d677b8cd8801cf955e0723ecfc86c6ca0f289524f949f7d0b837d42c45a93"
   },
   {
    "path": "hevc-540-g6/c006.bin",
-   "bytes": 38282,
-   "sha256": "6672a3dc7bb62f13df2c78945cdc0a6e3f42d41328565bd4572c27adafdd86f0"
+   "bytes": 139784,
+   "sha256": "875cb0eaf0caab727fb218367ceaca6d783d871832bc7d5d1a7e7044e0cf7bd0"
   },
   {
    "path": "hevc-540-g6/c007.bin",
-   "bytes": 51794,
-   "sha256": "1bbf06cb6387e9a435bc401dba19a91e0e0fc9fabee68397da94be6a5497c742"
+   "bytes": 149779,
+   "sha256": "cfce3958cb790bc7909d6dd5303f7e7fae829a372e8594925d8ea5199b15c063"
   },
   {
    "path": "hevc-540-g6/c008.bin",
-   "bytes": 89148,
-   "sha256": "070d0a2bfa60c7e679eecded7107ae5375410fc3e6c1f0747bd100d480d44a81"
-  },
-  {
-   "path": "hevc-540-g6/c009.bin",
-   "bytes": 102114,
-   "sha256": "6279a186c350dc556390d57d3bc2ce00ce8cc966fa73d2a566a609581ff3e2bd"
-  },
-  {
-   "path": "hevc-540-g6/c010.bin",
-   "bytes": 143256,
-   "sha256": "d124d421561959deeb4904e5408adef7898fa9e5d14162f5a21a21008b9bee8a"
-  },
-  {
-   "path": "hevc-540-g6/c011.bin",
-   "bytes": 148016,
-   "sha256": "f246c9710b99a063ea1e0bb1aec7d5ebe67b9e9d4c05b5e90e42b411715ffbcc"
-  },
-  {
-   "path": "hevc-540-g6/c012.bin",
-   "bytes": 145775,
-   "sha256": "554d15906eaa537e67d721bce7360f0790c80ae145911569d88af4d029c76db8"
-  },
-  {
-   "path": "hevc-540-g6/c013.bin",
-   "bytes": 134783,
-   "sha256": "dfd62136c8c2a6290d61691cfd8d5b226755af4d0b6b5c1181e3ee879b412228"
-  },
-  {
-   "path": "hevc-540-g6/c014.bin",
-   "bytes": 155871,
-   "sha256": "01e9237dded964cc7b87466d24f80c9a39b34be4b49586a558ae5c0ddfc1e3f4"
-  },
-  {
-   "path": "hevc-540-g6/c015.bin",
-   "bytes": 23570,
-   "sha256": "866ac2ca02ff36780c2a8338d7006de18688a8fc24afb795b7281029815cc69f"
+   "bytes": 109187,
+   "sha256": "da89d8a8970b44b56d629d26bccfeebf450626b9f2b9e0053fb1a5f9f542a41e"
   },
   {
    "path": "hevc-540-g6/index.json",
-   "bytes": 7228,
-   "sha256": "ef8d6c8d14f9307928e083362fdcfe53fa749bba5d1c1fa4d5bfb86b5da26555"
+   "bytes": 4220,
+   "sha256": "b4dd7171e9cf52000a2af29a67a55482b4af1fb64fd78c8eb3ee8864c85f8701"
   },
   {
    "path": "h264-540-g6/c000.bin",
-   "bytes": 200821,
-   "sha256": "c703c823bb70a0c6891794dffbb46f2995281b3573fcddc7c5bca75b230a36c2"
+   "bytes": 79077,
+   "sha256": "a005a7a2f41a04dbbaa8708808ea5103479c4d8bec4b858be21fa69e12990f51"
   },
   {
    "path": "h264-540-g6/c001.bin",
-   "bytes": 190464,
-   "sha256": "fc216e3b2f94659ecc3df3eee8572e7a81f4749be06aa06be08f93c5b2fd5574"
+   "bytes": 80790,
+   "sha256": "54b56141ed1b610a7067a8ad04d6f1dc6d4c56977130b82ea72bd58087e96df0"
   },
   {
    "path": "h264-540-g6/c002.bin",
-   "bytes": 123971,
-   "sha256": "241a47168ea7737c60fa86a4ef1b5c47301eafa8c433b38a079b90c3a0184e0b"
+   "bytes": 106628,
+   "sha256": "553cf1d111e53438555b28b413edfe81936e1b1f8733ceb10612266a5b155446"
   },
   {
    "path": "h264-540-g6/c003.bin",
-   "bytes": 67920,
-   "sha256": "72f2b71037d34987872b55d3bd8ed3b75a20f2568ab75acd97997b9775c02a7f"
+   "bytes": 115416,
+   "sha256": "d39c68796616b1d80be0c8e1453ed4a252254bae4bdadc1d956f006a0437fe9b"
   },
   {
    "path": "h264-540-g6/c004.bin",
-   "bytes": 59164,
-   "sha256": "708e763a735ecc0f924d225679c5d6ad96be05890a93ec0d5576bd5e2224e375"
+   "bytes": 162768,
+   "sha256": "f06bd176a53f2a5f467a847209c2fd76ccaf0ff8cd189a70d24d2fd6e6ae8442"
   },
   {
    "path": "h264-540-g6/c005.bin",
-   "bytes": 61591,
-   "sha256": "2ac7aa9a936bb1cff555784f7f6d0c1aa42f09f0e2ae711ca58839518f255aef"
+   "bytes": 149355,
+   "sha256": "2b7fab126bcf261feba437c1dcc48b2f7065521cd2ed630ca2fdb510ba9505fc"
   },
   {
    "path": "h264-540-g6/c006.bin",
-   "bytes": 60370,
-   "sha256": "f61f45540efc79d03457a2d730270509c7cf02d69f05dab2c8650e14f8752417"
+   "bytes": 150077,
+   "sha256": "95175ea073475870c1a2a2be4b834616d4b43ca9e222ef01c6b8ccf070f9427e"
   },
   {
    "path": "h264-540-g6/c007.bin",
-   "bytes": 65842,
-   "sha256": "a26f8fa2e3c6667cf4cb1823daf022b536f90768797dafccbfb3cef583a858db"
+   "bytes": 161792,
+   "sha256": "77dcaae42c1ebba721c67a863c45238a90a168e086493894c96a01fa13d23563"
   },
   {
    "path": "h264-540-g6/c008.bin",
-   "bytes": 102039,
-   "sha256": "6b223232a499ee4d4c3e081b95ece8d9b569662c1d5182a9c16b123a6804e0b4"
-  },
-  {
-   "path": "h264-540-g6/c009.bin",
-   "bytes": 105937,
-   "sha256": "f85072f63ff089b97c054a9eaf6402ca5ae2917e781d858cc869cbf57589eeff"
-  },
-  {
-   "path": "h264-540-g6/c010.bin",
-   "bytes": 145198,
-   "sha256": "19d485b3458354b37797cd49a07f978434cd5b3421fc85aebfcc5244785aec9f"
-  },
-  {
-   "path": "h264-540-g6/c011.bin",
-   "bytes": 152895,
-   "sha256": "21668592ebd5aba6a260e1171447152b4b7b1b85a81aafda3445f9102b9b1e58"
-  },
-  {
-   "path": "h264-540-g6/c012.bin",
-   "bytes": 154063,
-   "sha256": "dceeaa0acc3aae63196509be4698e79282961c379c5973845d09f87891deed18"
-  },
-  {
-   "path": "h264-540-g6/c013.bin",
-   "bytes": 145846,
-   "sha256": "92e4d0fa5589a10aa77eba5f8c07b2b0e3a715981a4b795dbe2c3b0d6dc3fd04"
-  },
-  {
-   "path": "h264-540-g6/c014.bin",
-   "bytes": 174995,
-   "sha256": "b6315a856813c95d8b88ca2def2cc31b3044fa4d6c82fbb23322edc38f722415"
-  },
-  {
-   "path": "h264-540-g6/c015.bin",
-   "bytes": 27510,
-   "sha256": "bff0d06b1306c2f61ef6d2bdb61dce7789937df0e6f4a6c405ce0e2188855a57"
+   "bytes": 122448,
+   "sha256": "aa42cdf7d8596f079e4ec6278c7dedf77b208f6565263c4bee1c9ba95d97ebf1"
   },
   {
    "path": "h264-540-g6/index.json",
-   "bytes": 7376,
-   "sha256": "9d419463f0e25750d65657ba51e9b4b5c9ed80e508f77d46293b63a93e6f43c8"
+   "bytes": 4231,
+   "sha256": "606173ececa2384a9cf4fc13cfb50c92730bbd9dd79e2e1457915c08c651ca91"
   }
  ],
- "bytes": 3229418,
+ "bytes": 2186501,
  "history": [
   {
    "version": "075693498307",
@@ -338,11 +228,17 @@
    "at": "2026-12-17T03:33:49.858Z",
    "sources": "76d6ec10b3664b0b",
    "note": "ARS-192 (owner approved): desert film frames 191-192 recorded again with ?p11=+desertfix and spliced into the recording; chunks c007 and c008 change, every other chunk is byte-identical"
+  },
+  {
+   "version": "b2dddcc4a8ec",
+   "at": "2026-12-22T00:36:44.756Z",
+   "sources": "c560ef4976ff98f6",
+   "note": "ARS-223: re-recorded for the story since ARS-209..214 (real sun, short landing, three scrolls) from rec1222 (664cf5d)"
   }
  ],
  "package": {
-  "name": "film-desert-e0d9d0922033.tar",
-  "bytes": 3257344,
-  "sha256": "49aa093522201a314af5f541613a05190fa4739a96f6920dc205b3550be297e5"
+  "name": "film-desert-b2dddcc4a8ec.tar",
+  "bytes": 2204672,
+  "sha256": "360c2bbbdb186ca41d7e9244ae0f56b45a67328f77b5f0842c61781105d9588b"
  }
 }

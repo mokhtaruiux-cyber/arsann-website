@@ -1,4 +1,5 @@
 import type { Lang } from './scene01';
+import { PLATE_EN, PLATE_AR } from '@/lib/scene04/plateNumber';   // owner, 2026-12-21: our car's plate replaces RUH 4821
 /** Scene 05 Paid parking (plan §1 s04, §11). Driven by storyProgress('paid'). Arabic is drafted by Claude for owner/PM review. */
 export const SCENE5 = {
   /** [fade-in start, fully in, start fading out, fully out] on Scene 05's own 0..1 progress (it holds to the end until Scene 06 exists) */
@@ -28,8 +29,8 @@ export const SCENE7 = {
   at: [0.04, 0.12, 1.2, 1.3] as [number, number, number, number],
   stepsAt: [0.08, 0.16] as [number, number],
   step: [0.12, 0.22, 0.28, 0.33, 0.40],
-  en: { head: 'No ticket. No stop. Just arrive.', steps: [['Vehicle', 'RUH 4821'], ['Camera', 'ANPR 01 · read'], ['Arsann OS', 'matched · 0.4 s'], ['Account', 'paid · wallet'], ['Access', 'barrier open']] as [string, string][] },
-  ar: { head: 'بلا تذكرة. بلا توقف. فقط وصول.', steps: [['المركبة', 'RUH 4821'], ['الكاميرا', 'ANPR ٠١ · تمت القراءة'], ['نظام أرسان', 'مطابقة · ٠٫٤ ث'], ['الحساب', 'مدفوع · المحفظة'], ['الدخول', 'الحاجز مفتوح']] as [string, string][] },
+  en: { head: 'No ticket. No stop. Just arrive.', steps: [['Vehicle', PLATE_EN], ['Camera', 'ANPR 01 · read'], ['Arsann OS', 'matched · 0.4 s'], ['Account', 'paid · wallet'], ['Access', 'barrier open']] as [string, string][] },
+  ar: { head: 'بلا تذكرة. بلا توقف. فقط وصول.', steps: [['المركبة', PLATE_AR], ['الكاميرا', 'ANPR ٠١ · تمت القراءة'], ['نظام أرسان', 'مطابقة · ٠٫٤ ث'], ['الحساب', 'مدفوع · المحفظة'], ['الدخول', 'الحاجز مفتوح']] as [string, string][] },
 };
 export const SCENE7_EYEBROW: Record<Lang, string> = { en: '07 — TICKETLESS', ar: '٠٧ — بلا تذاكر' };
 export const SCENE7_NUM: Record<Lang, string> = { en: '07', ar: '٠٧' };
@@ -53,8 +54,8 @@ export const SCENE9 = {
   at: [0.04, 0.12, 1.2, 1.3] as [number, number, number, number],
   stepsAt: [0.72, 0.78] as [number, number],
   step: [0.80, 0.90, 0.96],
-  en: { head: 'Hospitality, engineered.', sub: 'Registered, parked, returned — every step an event.', steps: [['Registered', 'RUH 4821 · podium 01'], ['Parked', 'keys in cabinet · bay B2'], ['Returned', 'on request · 4 min']] as [string, string][] },
-  ar: { head: 'ضيافة بهندسة دقيقة.', sub: 'تسجيل، صفّ، إعادة — كل خطوة حدث.', steps: [['مسجّلة', 'RUH 4821 · المنصة ٠١'], ['مصفوفة', 'المفاتيح في الخزانة · الموقف B2'], ['مُعادة', 'عند الطلب · ٤ دقائق']] as [string, string][] },
+  en: { head: 'Hospitality, engineered.', sub: 'Registered, parked, returned — every step an event.', steps: [['Registered', `${PLATE_EN} · podium 01`], ['Parked', 'keys in cabinet · bay B2'], ['Returned', 'on request · 4 min']] as [string, string][] },
+  ar: { head: 'ضيافة بهندسة دقيقة.', sub: 'تسجيل، صفّ، إعادة — كل خطوة حدث.', steps: [['مسجّلة', `${PLATE_AR} · المنصة ٠١`], ['مصفوفة', 'المفاتيح في الخزانة · الموقف B2'], ['مُعادة', 'عند الطلب · ٤ دقائق']] as [string, string][] },
 };
 export const SCENE9_EYEBROW: Record<Lang, string> = { en: '09 — VALET', ar: '٠٩ — خدمة صفّ السيارات' };
 export const SCENE9_NUM: Record<Lang, string> = { en: '09', ar: '٠٩' };
@@ -95,7 +96,7 @@ export const SCENE12 = {
   en: {
     head: 'One operating system. Every movement.', sub: 'The physical city, as the Arsann Parking OS sees it.',
     panels: [
-      ['Live occupancy · Site 042', '1,284 / 1,520', 'B1 412 · B2 498 · B3 374'], ['ANPR · Entry 02', '3.1 s', 'average entry · RUH 4821 read'],
+      ['Live occupancy · Site 042', '1,284 / 1,520', 'B1 412 · B2 498 · B3 374'], ['ANPR · Entry 02', '3.1 s', `average entry · ${PLATE_EN} read`],
       ['Valet operations · Hotel', '38', 'vehicles in custody'], ['EV charging · Level 1', '6 / 8', 'chargers in use'],
       ['Revenue · Site 042', '| 18,420', 'today'], ['Device health · All sites', '212 / 214', 'devices online'],
       ['Parking duration · Street', '1 h 42 m', 'average stay'], ['Steam wash · Active bay', '27', 'washes today'],
@@ -104,7 +105,7 @@ export const SCENE12 = {
   ar: {
     head: 'نظام تشغيل واحد. كل حركة.', sub: 'المدينة كما يراها نظام أرسان لإدارة المواقف.',
     panels: [
-      ['الإشغال المباشر · الموقع ٠٤٢', '١٬٢٨٤ / ١٬٥٢٠', 'B1 ٤١٢ · B2 ٤٩٨ · B3 ٣٧٤'], ['قراءة اللوحات · المدخل ٠٢', '٣٫١ ث', 'متوسط الدخول · قراءة RUH 4821'],
+      ['الإشغال المباشر · الموقع ٠٤٢', '١٬٢٨٤ / ١٬٥٢٠', 'B1 ٤١٢ · B2 ٤٩٨ · B3 ٣٧٤'], ['قراءة اللوحات · المدخل ٠٢', '٣٫١ ث', `متوسط الدخول · قراءة ${PLATE_AR}`],
       ['صفّ السيارات · الفندق', '٣٨', 'مركبة في العهدة'], ['شحن المركبات · الطابق ١', '٦ / ٨', 'شواحن قيد الاستخدام'],
       ['الإيرادات · الموقع ٠٤٢', '١٨٬٤٢٠ |', 'اليوم'], ['سلامة الأجهزة · جميع المواقع', '٢١٢ / ٢١٤', 'جهاز متصل'],
       ['مدة الوقوف · الشارع', '١ س ٤٢ د', 'متوسط المدة'], ['الغسيل بالبخار · الموقف النشط', '٢٧', 'غسلة اليوم'],

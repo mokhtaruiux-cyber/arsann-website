@@ -9,14 +9,21 @@ import { createFxaa } from '@/lib/engine/fxaa';
 import { carFiles, LATER_SCENES } from './carFiles';
 import { createSteam } from './steam';
 import { createDataLayer, type DataPath, type DataRing } from './dataLayer';
-import { decodeStageAsync, bakeStageAsync, dropStage, kept as keptByWorker, type Decoded } from './unpack';
+import { decodeStageAsync, bakeStageAsync, bakeTownAsync, dropStage, kept as keptByWorker, type Decoded } from './unpack';
 import { STORY } from '@/lib/story/scenes';
+import { overrides } from '@/lib/engine/registry';
+import { carLibraryLook, hasCarLook } from '@/lib/materials/carLook';
+import { addPlates } from './plate';
+import { libraryManifest, type LibraryHandle } from '@/lib/materials/library';
 import { createTrails, type TrailPath } from './lightTrails';
 import { adopt, perf, PERF_BUILD } from '@/lib/perf/flags';
 import { feature, featureAsked } from '@/lib/engine/features';
 import { gfx } from '@/lib/engine/stability';
 import { desktopUltra, quality } from '@/lib/perf/quality';
-import { batchKey, cellKey, digestArrays, type BakeJob, type BakedBatch } from './bakeCore';
+import { batchKey, folded, cellKey, digestArrays, type BakeJob, type BakedBatch } from './bakeCore';
+import { fetchTable, isTownMaterial, makeTownStream, type TownStream } from './townStream';
+import { buildTownKit, fetchPlacements, isHousePiece, kitKeys } from './townKit';
+import { asset } from '@/lib/asset';
 
 /** ARS-162 (?p6=-pacedcar): while a car world is prepared under a budget (Scene 04 as film: the live world is for Scene 05), each pause
  *  between two pieces of the build also waits for the page's pacer (the reader not scrolling the film, or near Scene 05) */
@@ -31,6 +38,62 @@ const gunzip = async (blob: Blob) => {
         return blob.arrayBuffer();
     return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 };
+type GeomData = Decoded['geoms'] extends Map<number, infer G> ? G : never;
+/** Owner, 2026-12-21 ("a bug in the car front glass"): the exported glass of our car stops about 12 cm above the bottom of the windscreen
+ *  opening, so a light, untinted band of the cabin showed under a straight line. Its open bottom edge (the boundary of the glass's
+ *  largest outline, within 3 cm of its front, +y in the car's own space) is continued 12 cm down the slope of the glass, under the
+ *  bonnet, in the same mesh and material. The Blender files are not touched. */
+function closeWindscreen(d: GeomData, length = 0.12): GeomData {
+    const { position: p, index: ix, normal: nr, uv } = d, nv = p.length / 3;
+    const key = (a: number, b: number) => a < b ? a * nv + b : b * nv + a;
+    const uses = new Map<number, number>();
+    for (let t = 0; t < ix.length; t += 3) for (let e = 0; e < 3; e++) { const k = key(ix[t + e], ix[t + (e + 1) % 3]); uses.set(k, (uses.get(k) ?? 0) + 1); }
+    // outlines: vertices joined by open edges; the largest one is the glass's outer edge
+    const next = new Map<number, number[]>();
+    for (let t = 0; t < ix.length; t += 3) for (let e = 0; e < 3; e++) { const a = ix[t + e], b = ix[t + (e + 1) % 3];
+        if (uses.get(key(a, b)) === 1) { (next.get(a) ?? next.set(a, []).get(a)!).push(b); (next.get(b) ?? next.set(b, []).get(b)!).push(a); } }
+    const loop = new Map<number, number>(), size: number[] = [];
+    for (const s of next.keys()) { if (loop.has(s)) continue; const st = [s]; let n = 0;
+        while (st.length) { const v = st.pop()!; if (loop.has(v)) continue; loop.set(v, size.length); n++; st.push(...next.get(v)!); } size.push(n); }
+    const outer = size.indexOf(Math.max(...size));
+    let front = -Infinity; for (let v = 0; v < nv; v++) front = Math.max(front, p[v * 3 + 1]);
+    const at = (v: number) => new THREE.Vector3(p[v * 3], p[v * 3 + 1], p[v * 3 + 2]);
+    // open edges along the front, in their triangle's order, with the direction away from the triangle's third corner (down the glass)
+    const edges: [number, number][] = [], down = new Map<number, THREE.Vector3>();
+    for (let t = 0; t < ix.length; t += 3) for (let e = 0; e < 3; e++) {
+        const a = ix[t + e], b = ix[t + (e + 1) % 3], c = ix[t + (e + 2) % 3];
+        if (uses.get(key(a, b)) !== 1 || loop.get(a) !== outer || p[a * 3 + 1] < front - 0.03 || p[b * 3 + 1] < front - 0.03) continue;
+        edges.push([a, b]);
+        const A = at(a), E = at(b).sub(A), T = at(c).sub(A), out = T.sub(E.clone().multiplyScalar(T.dot(E) / E.lengthSq())).negate().normalize();
+        for (const v of [a, b]) (down.get(v) ?? down.set(v, new THREE.Vector3()).get(v)!).add(out);
+    }
+    let span = 0; for (const [a, b] of edges) span += Math.abs(p[a * 3] - p[b * 3]);
+    if (span < 1) return d;   // not the glass this was made for: leave it as exported
+    const ends = [...down.keys()], extra = new Map(ends.map((v, k) => [v, nv + k]));
+    const P = new Float32Array(p.length + ends.length * 3), N = new Int8Array(nr.length + ends.length * 3), U = uv ? new Float32Array(uv.length + ends.length * 2) : null;
+    P.set(p); N.set(nr); U?.set(uv!);
+    ends.forEach((v, k) => { const q = at(v).addScaledVector(down.get(v)!.normalize(), length), o = nv + k;
+        P.set([q.x, q.y, q.z], o * 3); N.set(nr.subarray(v * 3, v * 3 + 3), o * 3); if (U) U.set(uv!.subarray(v * 2, v * 2 + 2), o * 2); });
+    const I = nv + ends.length > 65535 ? new Uint32Array(ix.length + edges.length * 6) : new Uint16Array(ix.length + edges.length * 6);
+    I.set(ix);
+    edges.forEach(([a, b], k) => { const a2 = extra.get(a)!, b2 = extra.get(b)!; I.set([b, a, a2, b, a2, b2], ix.length + k * 6); });
+    return { position: P, normal: N, uv: U, index: I } as GeomData;
+}
+
+/** Owner, 2026-12-21 ("barrier must be rounded not squared .. with metallic metal material"): the exported barrier arms are box pieces
+ *  (0.62 m long, 18 x 16 cm, red and white in turn). Each becomes a tube of the same length along its longest side, 16 cm across,
+ *  centred where the box was; the pieces still meet end to end, so the arm is one round, banded pole. The Blender files are not touched. */
+function roundBar(box: THREE.BufferGeometry) {
+    box.computeBoundingBox();
+    const b = box.boundingBox!, size = b.getSize(new THREE.Vector3()), centre = b.getCenter(new THREE.Vector3());
+    const axis = size.x >= size.y && size.x >= size.z ? 'x' : size.y >= size.z ? 'y' : 'z';
+    const across = axis === 'x' ? Math.min(size.y, size.z) : axis === 'y' ? Math.min(size.x, size.z) : Math.min(size.x, size.y);
+    const tube = new THREE.CylinderGeometry(across / 2, across / 2, size[axis], 20, 1, false);   // along y
+    if (axis === 'x') tube.rotateZ(Math.PI / 2); else if (axis === 'z') tube.rotateX(Math.PI / 2);
+    tube.deleteAttribute('uv');
+    return tube.translate(centre.x, centre.y, centre.z);
+}
+
 export type CarScene = Awaited<ReturnType<typeof createCarScene>>;
 
 /** ARS-191: a one-frame glitch in an exported scene. At frame i the car's body stands about 1 m above the road (its wheels do not) and
@@ -42,6 +105,57 @@ function smoothFrame(frames: { cam: number[]; car: number[] }[], i: number) {
   if (!frames[i - 1] || !frames[i] || !frames[i + 1]) return;
   const at = read(i, 'cam'), a = read(i - 1, 'car'), b = read(i + 1, 'car');
   frames[i] = { ...frames[i], cam: write(at.p, read(i - 1, 'cam').q.slerp(read(i + 1, 'cam').q, 0.5), at.s), car: write(a.p.lerp(b.p, 0.5), a.q.slerp(b.q, 0.5), a.s.lerp(b.s, 0.5)) };
+}
+
+/** Owner, 2026-12-21 ("edit car path to turn on pave road not stone area"; again, with screenshots: "first fix car turn position as agreed
+ *  before to be on pav not on stone area"): Scene 09, scene frames 104-236. The car comes down the garage drive (Blender x 93.5, heading
+ *  south), turns right onto the cross street, drives west and turns right onto the road north (x 47). As exported:
+ *  - along the cross street it drove at y -71.5. The garage forecourt's limestone paving covers the street's asphalt down to y -70.5
+ *    (x 65-131), so the car's right side ran 7 cm from the stone and its mirror over it (frames 140-185);
+ *  - both turns were long sweeps (about 9.5 m and 6.6 m radius) that cut the inside corners: the forecourt's corner at the drive
+ *    (x 88.9, y -70.5) and the pavement's kerb corner at the road north (x 48.9, y -67.2), 17 cm from the car's side.
+ *  Here the same drive and road north are joined through the middle of the westbound lane (y -72.75: between the centre line, y -75,
+ *  and the stone), with 5 m turns (a Model 3's own turning circle). The car's side keeps at least 1.3 m from the stone along the
+ *  street and about 0.9 m and 1.3 m from the two corners; the outer sweeps stay on asphalt (both checked). Each frame keeps its share of
+ *  the distance travelled, its height, pitch and roll; the heading follows the new line; the camera is as exported. Matrices are
+ *  row-major, Blender z up; the files on disk are untouched. */
+function reshapePath(frames: { car: number[] }[], a: number, b: number, corners: { x: number; y: number; r: number }[]) {
+    if (!frames[a] || !frames[b]) return;
+    const at = (f: number) => [frames[f].car[3], frames[f].car[7]] as [number, number];
+    const done: number[] = [0];
+    for (let f = a + 1; f <= b; f++) { const [x0, y0] = at(f - 1), [x1, y1] = at(f); done.push(done[done.length - 1] + Math.hypot(x1 - x0, y1 - y0)); }
+    const old = done[done.length - 1];
+    // the new line: straight legs between the corners, each corner rounded to its radius
+    type Piece = { len: number; at: (d: number) => [number, number, number, number] };   // x, y, heading x, heading y
+    const pts: [number, number][] = [at(a), ...corners.map(c => [c.x, c.y] as [number, number]), at(b)];
+    const pieces: Piece[] = [];
+    let from: [number, number] = pts[0];
+    for (let i = 1; i < pts.length - 1; i++) {
+        const K = pts[i], P = pts[i - 1], N = pts[i + 1], r = corners[i - 1].r;
+        const lu = Math.hypot(K[0] - P[0], K[1] - P[1]), lv = Math.hypot(N[0] - K[0], N[1] - K[1]);
+        const u = [(K[0] - P[0]) / lu, (K[1] - P[1]) / lu], v = [(N[0] - K[0]) / lv, (N[1] - K[1]) / lv];
+        const turn = Math.acos(Math.max(-1, Math.min(1, u[0] * v[0] + u[1] * v[1]))), side = Math.sign(u[0] * v[1] - u[1] * v[0]) || 1, t = r * Math.tan(turn / 2);
+        const s0: [number, number] = [K[0] - u[0] * t, K[1] - u[1] * t], centre = [s0[0] - side * u[1] * r, s0[1] + side * u[0] * r];
+        const f0 = from, leg = Math.hypot(s0[0] - f0[0], s0[1] - f0[1]);
+        if (leg < 0 || Math.hypot(N[0] - K[0], N[1] - K[1]) < t) return;   // not the path this was made for: leave it as exported
+        pieces.push({ len: leg, at: d => [f0[0] + u[0] * d, f0[1] + u[1] * d, u[0], u[1]] });
+        pieces.push({ len: r * turn, at: d => { const ph = side * d / r, c = Math.cos(ph), sn = Math.sin(ph), rx = s0[0] - centre[0], ry = s0[1] - centre[1];
+            return [centre[0] + rx * c - ry * sn, centre[1] + rx * sn + ry * c, u[0] * c - u[1] * sn, u[0] * sn + u[1] * c]; } });
+        from = [K[0] + v[0] * t, K[1] + v[1] * t];
+    }
+    const end = pts[pts.length - 1], f1 = from, lastLen = Math.hypot(end[0] - f1[0], end[1] - f1[1]), w = [(end[0] - f1[0]) / lastLen, (end[1] - f1[1]) / lastLen];
+    pieces.push({ len: lastLen, at: d => [f1[0] + w[0] * d, f1[1] + w[1] * d, w[0], w[1]] });
+    const total = pieces.reduce((n, p) => n + p.len, 0);
+    if (!(old > 0) || !(total > 0)) return;
+    for (let f = a; f <= b; f++) {
+        let d = done[f - a] / old * total, k = 0;
+        while (k < pieces.length - 1 && d > pieces[k].len) d -= pieces[k++].len;
+        const [x, y, dx, dy] = pieces[k].at(Math.min(d, pieces[k].len));
+        const m = frames[f].car, turn = Math.atan2(-dx, dy) - Math.atan2(m[4], m[0]), c = Math.cos(turn), sn = Math.sin(turn), out = m.slice();
+        for (let j = 0; j < 3; j++) { out[j] = c * m[j] - sn * m[4 + j]; out[4 + j] = sn * m[j] + c * m[4 + j]; }
+        out[3] = x; out[7] = y;
+        frames[f] = { ...frames[f], car: out };
+    }
 }
 
 export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSignal, { onStage, pace }: { onStage?: (stage: number) => void; pace?: () => Promise<void> } = {}) {
@@ -66,6 +180,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     // ARS-125 (?p4=-lookahead: one file after another, as before): every live later scene's files are asked for at once (shared with the
     // look-ahead's downloads, or read from the store); they are still unpacked and merged one scene after another, in the same order
     const laterLive = LATER_SCENES.filter(L => STORY.find(s => s.id === L.id)?.live);
+    const baseMaterials = data.materials.length;   // Scene 04's own; later scenes' materials come after (see bakeShadows: short shadows)
     const asked = feature('lookahead') ? new Map(laterLive.map(L => [L.dir, carFiles(L.dir).then(f => { const got = new Map(['scene.json.gz', 's1.bin.gz', 's2.bin.gz', 's3.bin.gz'].map(n => [n, f.file(n)])); got.forEach(g => g.catch(() => {})); return got; })])) : null;
     asked?.forEach(a => a.catch(() => {}));
     for (const L of laterLive) {
@@ -78,10 +193,15 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         data.instances.push(...d.instances.map((it: any) => ({ ...it, g: it.g + nGeom })));
         // pieces that switch on inside a later scene (e.g. Scene 08's charging cable) are hidden through everything before it
         for (const k of Object.keys(d.vis)) if (!(k in data.vis)) data.vis[k] = new Array(from).fill(0);
-        for (const [k, v] of Object.entries(data.vis) as [string, number[]][]) data.vis[k] = v.concat(d.vis[k] ?? new Array(d.frames.length).fill(v[v.length - 1]));
+        // owner, 2026-12-21 ("cable still on floor after car moved from charge to next scene"): Scene 08 added the cable's contact shadow; the
+        // scenes exported after it do not list it, so it kept its last state (on) to the end. A piece a later scene does not list follows the
+        // piece it belongs to (VIS_WITH) when that scene lists it, and only otherwise keeps its last state
+        const VIS_WITH: Record<string, string> = { 'EV | cable contact shadow': 'EV | charging cable our car' };
+        for (const [k, v] of Object.entries(data.vis) as [string, number[]][]) data.vis[k] = v.concat(d.vis[k] ?? d.vis[VIS_WITH[k]] ?? new Array(d.frames.length).fill(v[v.length - 1]));
         data.frames.push(...d.frames);
         // ARS-191 (?p11=+spikefix, candidate): Scene 09, scene frame 95: the car hops 1 m up for one frame and the camera follows it
         if (L.id === 'valet' && feature('spikefix')) smoothFrame(data.frames, from + 95);
+        if (L.id === 'valet') reshapePath(data.frames, from + 104, from + 236, [{ x: 93.5, y: -72.75, r: 5 }, { x: 47, y: -72.75, r: 5 }]);   // owner, 2026-12-21: on the road, off the stone
         await breathe();
         segments.push({ id: L.id, from, to: data.frames.length - 1 });
         // ARS-146: a label with its own window (f0/f1, film frames into its scene: Scene 15's sector names) is shown only then
@@ -274,8 +394,9 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     // ARS-076: junction mouths cut out of the boulevard's paving strips and kerbs (three.js world x/z ranges); filled by openJunction() below
     const CUT = { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, CUTS = { value: 0 };
     const CUTOUT = 'for (int i = 0; i < 16; i++) { if (i >= uCuts) break; vec4 r = uCut[i]; if (vP.x > r.x && vP.x < r.y && vP.z > r.z && vP.z < r.w) discard; }';
-    const detail = (m: any, { layers, tone, space = 'position', extra = '', cat = 'building' }: any) => {
+    const detail = (m: any, { layers, tone, space = 'position', extra = '', cat = 'building', flat = false }: any) => {
         if (perf.off(`detail.${cat}`)) return;   // Phase 0 switch (diagnostics builds only)
+        if (flat) m.userData.flatGround = true;   // bakeShadows: its slab edges take the ground's baked shadow too
         const bumps = layers.map(([sc, h]: any) => `{ vec3 q = vP*vec3(${sc.map((v: number) => v.toFixed(2)).join(',')}); H += (vnoise(q)-0.5)*${h.toFixed(5)}*aa(q); }`).join('\n');
         m.onBeforeCompile = (sh: any) => {
             sh.uniforms.weaveMap = { value: weave }; sh.uniforms.uCut = CUT; sh.uniforms.uCuts = CUTS;
@@ -297,6 +418,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
                 .replace('#include <color_fragment>', `#include <color_fragment>
           ${tone ? `diffuseColor.rgb *= 1.0 + (vnoise(vP*${tone[0].toFixed(2)})*0.65 + vnoise(vP*${(tone[0] * 4).toFixed(2)})*0.35 - 0.5)*${tone[1].toFixed(3)};` : ''}
           ${extra}`)
+                .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+          ${flat ? '{ normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); nonPerturbedNormal = normal; }' : ''}`)
                 .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           { float H = 0.0;
             ${bumps}
@@ -305,7 +428,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             float det = dot(sx, r1);
             normal = normalize(abs(det)*normal - sign(det)*(dFdx(H)*r1 + dFdy(H)*r2)); }`);
         };
-        m.customProgramCacheKey = () => bumps + space + extra + (tone || '');
+        m.customProgramCacheKey = () => bumps + space + extra + (tone || '') + (flat ? '|flat' : '');
     };
     // paving: slabs in the world plan with a tone per slab
     const pavers = (s: number, jw: number) => `{ vec2 g = vP.xz/${s.toFixed(2)};
@@ -345,6 +468,10 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         }
         if (d.e.some((v: number) => v > 0))
             m.emissive.setRGB(d.e[0], d.e[1], d.e[2]);
+        if (/^live barrier /.test(d.name)) {   // owner, 2026-12-21: painted metal (roundBar): the sky in it, a tight highlight
+            m.metalness = 0.6;
+            m.roughness = 0.28;
+        }
         const map = d.tex && maps.get(d.tex);
         if (d.name.startsWith('KT |')) { // Kingdom Centre: silver reflective curtain wall and satin silver edges
             // ARS-122 W7: the prefiltered sky the scene already has (the same PMREMGenerator conversion of the same sky.webp that three made
@@ -405,8 +532,13 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         }
         else if (!d.e.some((v: number) => v > 0) && d.a >= 0.99) {
             const g = GROUND.find(([re]) => re.test(d.name));
+            // ARS-201: with a library material (the materials switch) the real map replaces the procedural bump (on the roads it read as
+            // water ripples in low sun); the tone and the slab joints stay
             if (g)
-                detail(m, { ...g[1], space: 'world', cat: 'road' });
+                // owner, 2026-12-21 ("unify this separate line"): where Scene 09's side street meets the cross street there is a 5 cm groove (the
+                // cross street's bevelled edge). Its walls, the two slabs' edges, are vertical, so they took no baked ground shadow and showed as a
+                // warm line in the shaded street. The city's roads are level: every asphalt face is lit, and shadowed, as level road
+                detail(m, { ...g[1], ...(feature('materials') && hasCarLook(d.name) ? { layers: [] } : {}), space: 'world', cat: 'road', flat: /asphalt/i.test(d.name) });
         }
         if (d.a < 0.99) {
             m.transparent = true;
@@ -428,7 +560,14 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     });
     // Long golden-hour shadows were computed once in Blender; the page only looks them up by position.
     const [bx0, bx1, by0, by1] = bake.area;
-    const bakeShadows = (m: any, ground: boolean) => {
+    // Owner, 2026-12-21 ("unify this separate line and check this wide paint mark"): the bake (7 Dec) predates the later scenes' exports
+    // (13 Dec). Scene 09 laid a side street, level with the cross street (0.125 m), where the bake still had the desert 0.225 m lower, so the
+    // cross street's edge left a 0.9 m baked shadow (the sun is 14 degrees up) beside its stop line: a dark band and a line across the
+    // junction. On the ground of a later scene's pieces a shadow is kept only if the bake is dark 1.2 m towards the sun too: the shadow of
+    // anything lower than about 0.3 m goes, buildings' and trees' long shadows stay. Scene 04's own ground is unchanged.
+    const sunB = new THREE.Vector2(data.sun.dir[0], data.sun.dir[1]).normalize();   // Blender x, y (the bake's plan) towards the sun
+    const SHORT = 1.2;   // m
+    const bakeShadows = (m: any, ground: boolean, later = false) => {
         if (m.isMeshBasicMaterial || m.transparent || m.userData.baked) return;
         m.userData.baked = true;
         const before = m.onBeforeCompile, key = m.customProgramCacheKey();
@@ -446,14 +585,23 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
                 .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
               { vec2 uv = vec2((vBk.x - (${bx0.toFixed(1)})) / ${(bx1 - bx0).toFixed(1)}, (-vBk.z - (${by0.toFixed(1)})) / ${(by1 - by0).toFixed(1)});
                 vec2 e = smoothstep(vec2(0.0), vec2(0.04), uv) * smoothstep(vec2(0.0), vec2(0.04), 1.0 - uv);
-                float k = e.x * e.y * (1.0 - smoothstep(${ground ? '0.8, 1.6' : '3.0, 12.0'}, vBk.y))${ground ? ' * smoothstep(0.35, 0.75, abs(vUp))' : ''};
-                vec2 b = texture2D(bakeMap, uv).rg;
+                float k = e.x * e.y * (1.0 - smoothstep(${ground ? '0.8, 1.6' : '3.0, 12.0'}, vBk.y))${ground && !m.userData.flatGround ? ' * smoothstep(0.35, 0.75, abs(vUp))' : ''};
+                vec2 b = texture2D(bakeMap, uv).rg;${ground && later ? `
+                b = max(b, texture2D(bakeMap, uv + vec2(${(sunB.x * SHORT / (bx1 - bx0)).toFixed(6)}, ${(sunB.y * SHORT / (by1 - by0)).toFixed(6)})).rg);` : ''}
                 float sunK = mix(1.0, b.r, k${ground ? '' : ' * 0.85'}), skyK = ${ground ? 'mix(1.0, 0.35 + 0.65 * b.g, k)' : '1.0'};
                 reflectedLight.directDiffuse *= sunK; reflectedLight.directSpecular *= sunK;
                 reflectedLight.indirectDiffuse *= skyK; reflectedLight.indirectSpecular *= skyK; }`);
         };
-        m.customProgramCacheKey = () => key + (ground ? '|bakeG' : '|bakeM');
+        m.customProgramCacheKey = () => key + (ground ? '|bakeG' : '|bakeM') + (ground && later ? 'L' : '');
     };
+    if (feature('materials')) void libraryManifest();
+    // §50.6 (?p12=-townstream: off): the stand-in town by area needs the visibility table before the stages build (with the table off, as the
+    // film recorder runs, or without one, the town is built whole, as before)
+    const townTable = feature('townstream') && feature('pvs') ? fetchTable(asset('/data/pvs-car.json')) : Promise.resolve(null);   // ARS-199: asked early, so it is in before the materials are attached below
+    // §50: the stand-in houses that kit buildings replace are folded away while the stages are decoded (unpackCore.ts)
+    const kitHouses = feature('townkit') ? await fetchPlacements(asset('/models/town-kit/placements.json')) : null;
+    if (kitHouses?.houses.length)
+        data.hide = { inst: data.instances.flatMap((it: any, i: number) => isHousePiece(data.materials[data.geoms[it.g].mat].name) ? [i] : []), keys: kitKeys(kitHouses) };
     const first = await decodeStageAsync(data, 1, await pack('s1.bin.gz'), feature('workerbuild'));
     gfx.setPhase('car:build');
     const tFetched = performance.now();
@@ -484,6 +632,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         groups[key].matrixAutoUpdate = false;
         world.add(groups[key]);
     }
+    const plates = addPlates(groups.car, renderer);   // owner, 2026-12-21: Saudi plates front and back (plate.ts)
     // our car's four wheels (roll + steering), placed relative to the car in every frame (frames[i].w)
     const WHEELS = (data.frames[0].w ?? []).length;
     for (let k = 0; k < WHEELS; k++) {
@@ -586,13 +735,14 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     };
     // Small, rarely repeated pieces are baked together per material, which turns thousands of draw calls into a few hundred.
     // [material, furthest distance it is drawn at from a low camera, from a high camera]
+    const ghosts = new Set<string>();   // ids kept for fully folded batches (below, after each stage's merge)
     const LIMITS: [RegExp, [number, number]][] = [[/grass blade/i, [45, 45]], [/T leaf b/, [140, 300]], [/T leaf/, [260, 450]], [/T window/, [450, 700]],
         [/T roof|T water tank/, [180, 600]], [/T wall/, [1200, 1200]], [/Cycad|leaflet/i, [220, 420]], [/aluminium|black finished iron|chrome|g100m6|alcantara/i, [150, 150]]];
     const limitFor = (name: string) => LIMITS.find(([re]) => re.test(name))?.[1] ?? null;
     const cells: { mesh: THREE.Object3D; centre: THREE.Vector3; radius: number; max: [number, number] }[] = [];   // { mesh, centre, radius, max }
     const register = (mesh: any, max: [number, number] | null) => {
         if (!max) return;
-        const s = mesh.isInstancedMesh ? mesh.boundingSphere : (mesh.geometry.computeBoundingSphere(), mesh.geometry.boundingSphere);
+        const s = mesh.isInstancedMesh || mesh.isBatchedMesh ? mesh.boundingSphere : (mesh.geometry.computeBoundingSphere(), mesh.geometry.boundingSphere);
         cells.push({ mesh, centre: s.center.clone().applyMatrix4(Z_UP), radius: s.radius, max });
     };
     /** Split a list into square cells so that whatever is off screen or far away is skipped. */
@@ -605,7 +755,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const moving = new Set<number>(), still = new Set<number>();
     for (const it of data.instances) (it.group === 'static' ? still : moving).add(data.geoms[it.g].mat);
     const detailed = new Set(materials.filter(m => m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile));
-    still.forEach(i => { if (!moving.has(i)) bakeShadows(materials[i], true); });
+    still.forEach(i => { if (!moving.has(i)) bakeShadows(materials[i], true, i >= baseMaterials); });
     moving.forEach(i => { if (!still.has(i)) bakeShadows(materials[i], false); });
     /** ARS-076: discard a (shadow-baked) material's fragments below 12 m inside the opened junction mouths. */
     const cutOut = (m: any) => {
@@ -617,6 +767,13 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         m.customProgramCacheKey = () => k0 + '|cut';
     };
     materials.forEach((m: any) => { if (/^T lamp/.test(m.name)) cutOut(m); });   // street lamp heads (their poles are in the static palette)
+    // ARS-199 (on by default since ARS-205; ?p12=-materials: off): the materials library (lib/materials) on the materials CAR_LOOK names, after their own
+    // patches and before the first compile; the maps load in the background and blend in when they are all in
+    const library: LibraryHandle[] = feature('materials') ? await carLibraryLook(renderer, materials) : [];
+    // a world dropped while it loads ends by throwing (signal.throwIfAborted), so dispose() below never runs for it: release here too
+    // (ARS-200; seen as every library material attached twice after React's dev double mount). detach() is safe to call twice.
+    const dropLibrary = () => library.forEach(h => h.detach());
+    if (signal.aborted) dropLibrary(); else signal.addEventListener('abort', dropLibrary, { once: true });
     const palette = new Map<string, number>();
     // ARS-122 W3a (?p3=-onepalette: off): one palette material per group; each part brings its roughness and metalness on its vertices
     // ('rm', flat: an index into a table holding exactly the value its own material had as a uniform), so ~20 palette materials and their
@@ -639,8 +796,10 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
                 .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRM.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;'); };
         m.customProgramCacheKey = () => k0 + '|rm';
     };
+    // ARS-200: a material with a library material attached keeps its own batches (merged into a palette it would lose the library look)
+    const libraryLook = new Set<THREE.Material>(library.map(h => h.material));
     const plainLook = (m: any) => m.type === 'MeshStandardMaterial' && !m.map && !m.transparent && !m.envMap && !m.emissive.getHex()
-        && !detailed.has(m) && !/^ARSANN|^mirror|^Sedan paint \| instanced|road paint/.test(m.name);
+        && !detailed.has(m) && !libraryLook.has(m) && !/^ARSANN|^mirror|^Sedan paint \| instanced|road paint/.test(m.name);
     const plain = (m: any) => plainLook(m) && !/^T window|grass|T leaf|T roof|T water|T wall/.test(m.name) && !limitFor(m.name);
     /** W3a: a distance-limited static-only piece of plain look joins the 'static|lim' palette (same baked ground shading, no junction cut-out) */
     const limitClass = (i: number) => {
@@ -688,7 +847,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const build = async ({ geoms, rows: placements }: Decoded, stage = 0) => {
         slice = mark = performance.now(); doing = 'geoms';
         const made = new Map<number, THREE.BufferGeometry>(), batches = new Map<string, { m: number; group: string; parts: THREE.BufferGeometry[]; merged?: THREE.BufferGeometry }>(), baked = new Set<number>(), kept = new Set<number>();
-        for (const [id, d] of geoms) {
+        for (const [id, d0] of geoms) {
+            const d = materials[data.geoms[id].mat]?.name === 'Our car | tinted glass' ? closeWindscreen(d0) : d0;
             const geo = new THREE.BufferGeometry();
             geo.setAttribute('position', new THREE.BufferAttribute(d.position, 3));
             geo.setAttribute('normal', new THREE.BufferAttribute(d.normal, 3, true));
@@ -697,11 +857,19 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             made.set(id, keep(geo));
             await rest();   // ARS-111: the bounding spheres of a whole stage were one 0.2 s task on a phone
         }
-        const jobs: BakeJob[] = [];
+        const jobs: BakeJob[] = [], bars = new Map<string, THREE.BufferGeometry[]>();
         for (const [index, rows] of placements) {
             const it = data.instances[index], g = data.geoms[it.g], source = made.get(it.g)!;
             doing = `place ${materials[g.mat].name} n${it.n} ni${g.ni}`;
             const at = (k: number) => { const r = rows.subarray(k * 12, k * 12 + 12); return place.set(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11], 0, 0, 0, 1); };
+            // the barrier arms: round tubes (roundBar), merged here per group and colour rather than in the bake
+            if (!it.tog && /^live barrier /.test(materials[g.mat].name)) {
+                baked.add(it.g);
+                const key = `${it.group}|${g.mat}`, list = bars.get(key) ?? bars.set(key, []).get(key)!;
+                for (let k = 0; k < rows.length / 12; k++) list.push(roundBar(source).applyMatrix4(at(k)));
+                await rest();
+                continue;
+            }
             // Small, rarely repeated pieces are merged together per material, which turns thousands of draw calls into a few hundred.
             if (!it.tog && !materials[g.mat].transparent && (it.n === 1 || it.n * g.ni < 30000)) {
                 baked.add(it.g);
@@ -746,11 +914,28 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         }
         // ARS-120 item 4: the decode worker kept this stage: it copies, transforms and merges every part there (bakeCore.ts, same three.js code
         // and order, byte-identical). Without a worker, if it cannot, or with ?p1=-workerbuild, the parts are made and merged here as before.
+        // §50.6: the batches made only of the stand-in town's pieces are left to the town stream (built by area, townStream.ts); a batch that
+        // mixes them with other pieces is built here as before, so every batch keeps its id and its contents
+        let streamedJobs: BakeJob[] = [];
+        if (town && jobs.length) {
+            const isTown = (j: BakeJob) => isTownMaterial(materials[data.geoms[j.g].mat].name), mixed = new Set<string>(), keysOf = new Map<BakeJob, Set<string>>();
+            for (const j of jobs) { const rows = placements.get(j.index)!, ks = new Set<string>(); for (let k = 0; k < rows.length / 12; k++) ks.add(batchKey(j, rows[k * 12 + 3], rows[k * 12 + 7])); keysOf.set(j, ks); }
+            for (const j of jobs) if (!isTown(j)) for (const k of keysOf.get(j)!) mixed.add(k);
+            const streamed = jobs.filter(j => isTown(j) && ![...keysOf.get(j)!].some(k => mixed.has(k)));
+            if (streamed.length) {
+                const out = new Set(streamed); jobs.splice(0, jobs.length, ...jobs.filter(j => !out.has(j)));
+                town.add(stage, streamed, placements, made, g => data.geoms[g].nv); streamedJobs = streamed;
+            }
+        }
+        // §50: every batch id this stage's copies give, folded ones included (gathered before the worker takes the rows; see below)
+        const allKeys = new Set<string>();
+        if (data.hide) for (const job of [...jobs, ...streamedJobs]) { const rows = placements.get(job.index)!; for (let k = 0; k < rows.length / 12; k++) allKeys.add(batchKey(job, rows[k * 12 + 3], rows[k * 12 + 7])); }
         let fromWorker: BakedBatch[] | null = null;
-        if (feature('workerbuild') && keptByWorker(stage)) { doing = 'bake'; fromWorker = await bakeStageAsync(stage, jobs); slice = mark = performance.now(); }
+        if (feature('workerbuild') && keptByWorker(stage)) { doing = 'bake'; fromWorker = await bakeStageAsync(stage, jobs, streamedJobs); if (fromWorker && streamedJobs.length) town?.inWorker(stage); slice = mark = performance.now(); }
         else dropStage(stage);
         if (fromWorker)
             for (const b of fromWorker) {
+                if (b.empty) { allKeys.add(b.key); continue; }   // §50: every copy folded away: only its id is kept (below)
                 const geo = new THREE.BufferGeometry();
                 b.names.forEach((n, i) => geo.setAttribute(n, new THREE.BufferAttribute(b.arrays[i], n === 'uv' ? 2 : n === 'rm' ? 1 : 3, n === 'normal' || n === 'color')));
                 geo.setIndex(new THREE.BufferAttribute(b.index, 1));
@@ -762,6 +947,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
                 doing = `place ${materials[data.geoms[job.g].mat].name} n${rows.length / 12} ni${data.geoms[job.g].ni}`;
                 const at = (k: number) => { const r = rows.subarray(k * 12, k * 12 + 12); return place.set(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11], 0, 0, 0, 1); };
                 for (let k = 0; k < rows.length / 12; k++) {
+                    if (folded(rows, k)) continue;   // §50: a stand-in a kit building replaces
                     const o = rows.subarray(k * 12, k * 12 + 12);
                     const key = batchKey(job, o[3], o[7]);
                     if (!batches.has(key))
@@ -791,6 +977,23 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             if (b.group === 'static') register(mm, li ? LIMITS[+li[1]][1] : limitFor(materials[b.m].name));
             finish(merged);
             await rest();
+        }
+        // §50 phone tuning (2026-12-22): a batch whose every copy a kit building replaced (the far skyline's) is empty and never made; an
+        // empty placeholder keeps its id, so the visibility table (keyed to the exact id list) still matches and keeps culling the city
+        if (allKeys.size) {
+          const have = new Set<string>(); world.traverse(o => { if (typeof o.userData.vid === 'string') have.add(o.userData.vid); });
+          for (const key of allKeys) {
+            const id = `b${stage}|${key}`; if (batches.has(key) || have.has(id) || ghosts.has(id)) continue;
+            const o = new THREE.Object3D(); o.name = 'folded batch (id only)'; o.userData.vid = id; o.visible = false;
+            ghosts.add(id); statics.add(o);
+          }
+        }
+        for (const [key, parts] of bars) {
+            const [group, m] = [key.slice(0, key.lastIndexOf('|')), +key.slice(key.lastIndexOf('|') + 1)], merged = mergeGeometries(parts, false);
+            parts.forEach(p => p.dispose());
+            if (!merged) continue;
+            const mm = add(keep(merged), m, group, 0); mm.userData.vid = `bar${stage}|${key}`;
+            finish(merged);
         }
         for (const [geo, m] of toMeasure.splice(0)) { doing = `measure ${materials[m].name}`; await measure(geo, m); await rest(); }
         made.forEach((geo, id) => { if (kept.has(id)) finish(geo); else if (baked.has(id)) geo.dispose(); });
@@ -897,7 +1100,37 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         list.forEach(([mesh, group]) => { if (group === 'static') addStatic(settle(mesh)); else groups[group].add(settle(mesh)); }); castersChanged(); slow('add', t);
         mergeInstanced(list.map(([mesh]) => mesh));
     };
+    // §50.6: the stand-in town by area (townStream.ts); null: built whole with the rest, as before
+    const townTab = await townTable;
+    let town: TownStream | null = null; let townPortraitAsked = false;
+    if (townTab) {
+        const townRoot = new THREE.Group(); townRoot.name = 'town by area'; townRoot.matrixAutoUpdate = false; townRoot.matrixWorldNeedsUpdate = true; statics.add(townRoot);
+        town = makeTownStream(townTab, {
+            materials, parent: townRoot,
+            added: (mesh, key) => {
+                const li = /\|L(\d+)(\||$)/.exec(key);
+                if (mesh.userData.group === 'static') register(mesh, li ? LIMITS[+li[1]][1] : limitFor(mesh.material ? (mesh.material as THREE.Material).name : ''));
+                const cb = /\|clear (\d+)$/.exec(key); if (cb) clearBatches.push([mesh, +cb[1]]);
+            },
+            removed: mesh => {
+                const i = cells.findIndex(c => c.mesh === mesh); if (i >= 0) cells.splice(i, 1);
+                const j = clearBatches.findIndex(([m]) => m === mesh); if (j >= 0) clearBatches.splice(j, 1);
+            },
+            compile: mesh => renderer.compileAsync(mesh, camera, scene),
+            bake: (stage, keys) => bakeTownAsync(stage, keys),
+        });
+    }
     await build(first, 1);
+    // §50: the kit buildings, made beside the first stage's build (their file is small; nothing waits for them)
+    let kit: Awaited<ReturnType<typeof buildTownKit>> | null = null;
+    // phone tuning (2026-12-22): built in small pieces (rest), and the scene counts as complete only once it is in, so the warm-up
+    // uploads its meshes before they are first seen (vivo: a 1.2-2.9 s stall at Scene 08 when they were uploaded on first sight)
+    const kitReady = !kitHouses?.houses.length ? Promise.resolve() :
+        buildTownKit(asset('/models/town-kit/kit.glb'), kitHouses, data.materials, rest).then(async k => {
+            if (feature('materials') && feature('kitlook')) library.push(...await carLibraryLook(renderer, k.materials));   // the library's surfaces (carLook.ts), before the first draw
+            kit = k; statics.add(k.group); statics.matrixWorldNeedsUpdate = true;
+            for (const m of k.group.children) register(m, m.userData.reach ?? null); },   // far cells drop out by distance (phone tuning, 2026-12-22)
+            e => { console.warn('[town kit] not built:', e); });
     for (const [stage, bytes] of laterStages) await build(await decodeStageAsync(data, stage, bytes, feature('workerbuild')), stage);
     // far city: a list of boxes drawn as instances
     const unit = new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5);
@@ -1017,6 +1250,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const last = data.frames.length - 1;
     const a = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() }, b = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() };
     const carPos = new THREE.Vector3(), ma = new THREE.Matrix4();
+    /** ARS-216: our car in Blender space (x, y) and its width axis (c, s), for the traffic that waits for it */
+    const carBl = { x: 0, y: 0, c: 1, s: 0 }, carAxis = new THREE.Vector3();
     // the car's speed in the film (m/s, 24 fps), for the drive sound (ARS-074); the frame matrices are row-major, translation at 3, 7, 11
     const speeds = Array.from({ length: last + 1 }, (_, i) => { const g = data.frames[Math.min(last, i + 1)], h = data.frames[Math.max(0, i - 1)];
         return Math.hypot(g.car[3] - h.car[3], g.car[7] - h.car[7], g.car[11] - h.car[11]) / Math.max(1, Math.min(last, i + 1) - Math.max(0, i - 1)) * 24; });
@@ -1045,8 +1280,10 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             blend(key, out);
             groups[key].matrix.compose(out.p, out.q, out.s);
             groups[key].matrixWorldNeedsUpdate = true;
-            if (key === 'car')
+            if (key === 'car') {
                 carPos.copy(out.p).applyMatrix4(Z_UP);
+                carAxis.set(1, 0, 0).applyQuaternion(out.q); carBl.x = out.p.x; carBl.y = out.p.y; carBl.c = carAxis.x; carBl.s = carAxis.y;
+            }
         }
         for (let k = 0; k < WHEELS; k++) {
             const fw = f.w?.[k] ?? g.w?.[k], gw = g.w?.[k] ?? fw;
@@ -1166,13 +1403,15 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const duskDome = new THREE.Mesh(duskGeo, duskMat); duskDome.visible = false; duskDome.renderOrder = -1; duskDome.frustumCulled = false; scene.add(duskDome);
     geometries.push(duskGeo); materials.push(duskMat);
     const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
-    let nightNow = 0, duskNow = 0;
+    let nightNow = 0, duskNow = 0, exposureNow = DAY.exposure;
+    /** ARS-199: Studio's exposure factor on top of the scene's own (1 in production: exactly the scene's value) */
+    const exposure = () => { renderer.toneMappingExposure = exposureNow * overrides.carExposure; };
     /** k: night (Scenes 12-13), u: dusk (Scene 16); both 0 = the day exactly as before */
     const setNight = (k: number, u = 0) => {
         if (k === nightNow && u === duskNow) return;
         nightNow = k; duskNow = u;
         const mix = (a: number, b: number, c: number) => lerp(lerp(a, b, k), c, u);
-        renderer.toneMappingExposure = mix(DAY.exposure, NIGHT.exposure, DUSK.exposure);
+        exposureNow = mix(DAY.exposure, NIGHT.exposure, DUSK.exposure); exposure();
         scene.environmentIntensity = mix(DAY.env, NIGHT.env, DUSK.env);
         hemi.intensity = mix(DAY.hemi, NIGHT.hemi, DUSK.hemi); hemi.color.copy(DAY.hemiSky).lerp(NIGHT.hemiSky, k).lerp(DUSK.hemiSky, u); hemi.groundColor.copy(DAY.hemiGround).lerp(NIGHT.hemiGround, k).lerp(DUSK.hemiGround, u);
         sun.intensity = mix(DAY.sun, NIGHT.sun, DUSK.sun); sun.color.copy(DAY.sunColor).lerp(NIGHT.sunColor, k).lerp(DUSK.sunColor, u);
@@ -1258,10 +1497,16 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         void Promise.all([renderer.compileAsync(holder, camera, scene), compileShadowDepth([...fleet.near, ...fleet.far])]).then(() => { lateReady.fleet = true; });
         [...fleet.near, ...fleet.far].forEach(im => world.add(settle(im))); castersChanged();
     };
-    /** Drive the boulevard traffic for this moment: constant speed per lane, wrapping at the boulevard's ends (the far end is behind
-     *  the opening camera, the near end at Kingdom Centre's canopy); the near copy within TRAFFIC.near metres of the camera, the far copy beyond.
-     *  A car that would touch ours (only where our car turns across its lane) is left out for that moment. Positions in Blender space. */
+    /** Drive the boulevard traffic: two lanes, a car per instance, wrapping at the boulevard's ends (the far end is behind the opening
+     *  camera, the near end at Kingdom Centre's canopy); the near copy within TRAFFIC.near metres of the camera, the far copy beyond.
+     *  ARS-216 (owner 2026-12-21: "review every car path as it intersect with each others and some of them hidden then appeared in buggy
+     *  look"): a car used to vanish while it was within 6 m of ours, so the cars overtaking ours in the next lane blinked out beside it and
+     *  the ones crossing its turn went through it and popped back. Now every car keeps its own place and speed: it brakes for the car ahead
+     *  in its lane and for ours where ours stands in or crosses its lane, waits, and drives on; a car in the next lane simply passes.
+     *  Only a car that ours would still touch (a jump of the scroll onto it) is left out for that moment. Positions in Blender space. */
     const trafficShadow: number[] = [];   // ARS-122 W1: car, copy (near/far) and position of each traffic car within reach of the sun's shadow box
+    const HALF_L = 2.35, HALF_W = 0.95, GAP = 2.5, BRAKE = 4.5, PULL = 2.5;   // metres; braking and pulling away in m/s²
+    let lane: { u: number; v: number }[] | null = null, laneTime = 0;   // u: metres along the car's own direction from its lane's start
     const drive = (frame: number, time: number) => {
         makeFleet();
         if (!fleet || !TRAFFIC) return false;
@@ -1269,13 +1514,35 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         for (const im of [...fleet.near, ...fleet.far]) im.visible = on;
         if (!on) return false;
         const [y0, y1] = TRAFFIC.span, L = y1 - y0, cx = camera.position.x, cy = -camera.position.z, cz = camera.position.y;
+        const speed = (dir: number) => TRAFFIC.speed[dir > 0 ? 0 : 1];
+        const toU = (y: number, dir: number) => dir > 0 ? y - y0 : y1 - y, toY = (u: number, dir: number) => dir > 0 ? y0 + u : y1 - u;
+        const wrap = (u: number) => ((u % L) + L) % L;
+        if (!lane) lane = TRAFFIC.cars.map(([, y, , dir]) => ({ u: wrap(toU(y, dir) + speed(dir) * time), v: speed(dir) }));   // the old timetable
+        const dt = Math.min(0.1, Math.max(0, time - laneTime)); laneTime = time;
+        // our car's reach across a lane (x) and along it (y), from its heading
+        const ex = Math.abs(carBl.c) * HALF_W + Math.abs(carBl.s) * HALF_L, ey = Math.abs(carBl.s) * HALF_W + Math.abs(carBl.c) * HALF_L;
+        const cars = TRAFFIC.cars;
+        const next = cars.map(([x, , , dir], k) => {
+            const me = lane![k];
+            let room = Infinity;   // metres this car may still go
+            cars.forEach(([x2, , , dir2], j) => { if (j !== k && x2 === x && dir2 === dir) room = Math.min(room, wrap(lane![j].u - me.u) - 2 * HALF_L - GAP); });
+            if (Math.abs(carBl.x - x) < ex + HALF_W + 0.4) {   // ours stands in or crosses this lane
+                const ahead = wrap(toU(carBl.y, dir) - me.u);
+                if (ahead < L / 2) room = Math.min(room, ahead - ey - HALF_L - GAP);
+            }
+            const free = Math.max(0, room);
+            const v = Math.min(speed(dir), me.v + PULL * dt, Math.sqrt(2 * BRAKE * free));
+            return { u: wrap(me.u + Math.min(v * dt, free)), v };
+        });
+        lane = next;
         trafficShadow.length = 0;
-        TRAFFIC.cars.forEach(([x, y, z, dir], k) => {
-            const v = TRAFFIC.speed[dir > 0 ? 0 : 1], yy = ((((y - y0 + dir * v * time) % L) + L) % L) + y0;
-            const clear = Math.hypot(x - carPos.x, yy + carPos.z) > 6, near = Math.hypot(x - cx, yy - cy, z - cz) < TRAFFIC.near;
+        cars.forEach(([x, , z, dir], k) => {
+            const yy = toY(lane![k].u, dir);
+            const touching = Math.abs(carBl.x - x) < ex + HALF_W && Math.abs(carBl.y - yy) < ey + HALF_L;
+            const clear = !touching, near = Math.hypot(x - cx, yy - cy, z - cz) < TRAFFIC.near;
             tm.makeRotationZ(dir > 0 ? Math.PI : 0).setPosition(x, yy, z);
             // wheels roll with the road covered: the sedan's front is its -Y, so forward rolling is a positive turn about X
-            const turn = (time * v / 0.315 + k) % (Math.PI * 2);
+            const turn = (lane![k].u / 0.315 + k) % (Math.PI * 2);
             for (const [im, shown] of [...fleet!.near.map(m => [m, clear && near] as const), ...fleet!.far.map(m => [m, clear && !near] as const)]) {
                 const y = im.userData.axle as number;
                 if (!shown) im.setMatrixAt(k, ZERO);
@@ -1293,6 +1560,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     // ARS-174: `steamTime` is the steam's own clock, for a film recorder that holds the world's clock (traffic, trails and pulses held as in
     // ARSANN Studio) but must let the steam's jets switch on and off with the frames (their easing runs on elapsed time). Live: the same clock.
     const render = (frame: number, time = performance.now() / 1000, steamTime = time) => {
+        if (town && !frozen) town.update(frame, frame < lastFrame);   // §50.6: what this frame sees is built before it is drawn
+        if (Math.abs(frame - lastFrame) > 0.01) movedAt = performance.now();
         lastFrame = frame; apply(frame); makeTrails(); if (!frozen) trafficLive = drive(frame, time);
         carAudio.frame = frame; carAudio.speed = speeds[Math.min(last, Math.max(0, Math.round(frame)))] ?? 0; carAudio.gap = camera.position.distanceTo(carPos); carAudio.height = camera.position.y; carAudio.garage = inGarage(frame) ? 1 : 0; carAudio.ready = true;
         renderer.getDrawingBufferSize(buffer);
@@ -1301,8 +1570,10 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             steamLive = steam ? steam.update(frame, steamTime, buffer.y, camera.fov) : false;
         }
         setClears(frame);
+        // ARS-199: ARSANN Studio's look controls (production defaults: fog on, factor 1, night and dusk as the film)
+        scene.fog = overrides.carFog ? fogDay : null; exposure();
         if (digital) {
-            setNight(nightAt(frame), duskAt(frame));
+            setNight(overrides.carNight >= 0 ? overrides.carNight : nightAt(frame), overrides.carDusk >= 0 ? overrides.carDusk : duskAt(frame));
             if (dome.visible) dome.position.copy(camera.position);
             if (duskDome.visible) duskDome.position.copy(camera.position);
             const f = frame - digital.from;
@@ -1313,9 +1584,11 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         if (trails) trails.group.visible = lateReady.trails;
         if (fleet && !lateReady.fleet) for (const im of [...fleet.near, ...fleet.far]) im.visible = false;
         culled = cull ? cull.hide(frame) : 0;   // ARS-120 item 5 (proof of concept, ?p1=+pvs): pieces that cannot be seen from this film frame
+        if (town && !townPortraitAsked && camera.aspect <= 1) { townPortraitAsked = true; void fetchTable(asset('/data/pvs-car-portrait.json')).then(t => { if (t) town?.setPortrait(t); }); }
+        culled += town?.hide(frame, camera.aspect) ?? 0;   // §50.6: the same for the town's built batches
         renderer.render(scene, camera);
         fxaa?.apply();
-        cull?.restore();
+        cull?.restore(); town?.restore();
     };
     /** true while light trails or the boulevard traffic are on screen: they move on their own, so the page keeps drawing */
     const animating = () => trailsLive || trafficLive || steamLive || dataLive;
@@ -1330,7 +1603,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     const tCompiled = performance.now();
     const timings = { fetchMs: Math.round(tFetched - t0), buildMs: Math.round(tBuilt - tFetched), compileMs: Math.round(tCompiled - tBuilt), firstViewMs: Math.round(tCompiled - t0), fullMs: 0,
         get buildCpuMs() { return Object.fromEntries(Object.entries(buildCpu).map(([k, v]) => [k, Math.round(v)])); }, get bakeDigest() { return bakeDigest.toString(16); } };
-    let lastFrame = 0, frozen = false;   // frozen: ARS-112 mirror capture in progress
+    let lastFrame = 0, movedAt = 0, frozen = false;   // frozen: ARS-112 mirror capture in progress
     let stagesDone = false, warmedAll = () => {}, stagesBuilt = () => {};
     const stages = new Promise<void>(r => { stagesBuilt = r; });
     const warmDone = new Promise<void>(r => { warmedAll = r; });
@@ -1344,6 +1617,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             onStage?.(stage);
         }
         timings.fullMs = Math.round(performance.now() - t0);
+        await kitReady;   // phone tuning: the kit's meshes are in before the warm-up may finish
+        if (town) await town.verify(scene, data.frames.length, rest);   // §50.6: the table must match, stand-ins included; else the whole town now
         stagesDone = true; stagesBuilt();   // ARS-125: every piece exists now (the visibility table can apply)   // ARS-111: until now the warm-up must keep going (it used to stop for good if it caught up before stage 2 arrived)
         await breathe();
         if (perf.on('reflect') && materials.some((m: any) => mirrorNames.test(m.name))) {
@@ -1351,7 +1626,16 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
             // ARS-111: the capture used to stall the page 0.35 s (desktop) because it was the first draw in a cube render target: every
             // material compiled again (a render target has no tone mapping, so the programs differ) and the whole city uploaded in one task.
             // Now it waits until the warm-up has uploaded the city, and the render-target programs are compiled in parallel first.
-            await Promise.race([warmDone, new Promise(r => setTimeout(r, 15000))]);
+            const tWait = performance.now();
+            const waited = await Promise.race([warmDone.then(() => 'warm'), new Promise(r => setTimeout(() => r('timeout'), 15000))]);
+            performance.measure(`car:mirror wait ${waited}`, { start: tWait - 41, end: performance.now() });   // (phone probe, 2026-12-22)
+            // Phone tuning (2026-12-22, ?p3=-mirroridle: off). The first capture face links every material's render-target program (~40) in
+            // one go: on a phone without parallel compiling (vivo) 1.4-1.6 s, wherever the warm-up ended (Scenes 06-08). Linked a few per
+            // frame they cost 3.3 s in all, so the batch stays; it waits until the story has stood still for 1.5 s (a visitor reading, not
+            // scrolling). The mirrors keep their plain glass until then.
+            if (feature('mirroridle')) { const tIdle = performance.now();
+                while (performance.now() - movedAt < 1500) { await new Promise(r => setTimeout(r, 250)); signal.throwIfAborted(); }
+                performance.measure('car:mirror wait still', { start: tIdle - 41, end: performance.now() }); }
             signal.throwIfAborted();
             const make = () => new THREE.WebGLCubeRenderTarget(512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
             // ARS-112: one cube face per task (the six faces were 80-120 ms in one go on a phone). Between faces the page may draw a film
@@ -1487,7 +1771,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
         });
     }
     const dispose = () => {
-        pacer = null;
+        pacer = null; library.forEach(h => h.detach()); plates.dispose(); town?.dispose();
         scene.traverse(o => { if (o instanceof THREE.InstancedMesh)
             o.dispose(); });
         geometries.forEach(g => g.dispose());
@@ -1502,5 +1786,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, signal: AbortSig
     };
     return { renderer, scene, camera, render, animating, resize, labels, dispose, warmStep, caughtUp: () => caught, frames: carFrames, total: data.frames.length, segments, timings, complete, stages, lastFrame: () => lastFrame,
         /** ARS-120 item 5: visibility table along the film (lib/scene04/pvs.ts); null = off */
-        setCull: (c: typeof cull) => { cull = c; }, culled: () => culled };
+        setCull: (c: typeof cull) => { cull = c; }, culled: () => culled,
+        /** §50.6: the town by area (null: built whole, as before) */
+        town: () => town?.stats() ?? null, kit: () => kit?.stats ?? null };
 }

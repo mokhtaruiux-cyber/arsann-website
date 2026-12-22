@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useRef } from 'react';
 import { readiness } from '@/lib/engine/readiness';
-import { registry } from '@/lib/engine/registry';
+import { overrides, registry } from '@/lib/engine/registry';
+import { onLibraryReady } from '@/lib/materials/library';
 import { scheduler } from '@/lib/engine/scheduler';
 import { adaptiveDpr } from '@/lib/engine/adaptiveDpr';
 import { quality } from '@/lib/perf/quality';
@@ -92,7 +93,8 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
     const still = document.createElement('img'); still.alt = ''; still.decoding = 'async'; still.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none'; canvas.after(still);
     const abort = new AbortController();
     const stills = new Map<number, string>(); let wanted = -1;
-    let car: CarScene | null = null, started = false, dirty = false, q = scene04Progress.ref.current, vis = 0;
+    let car: CarScene | null = null, started = false, dirty = false, q = scene04Progress.ref.current, vis = 0, looked = overrides.version, libraryReady = 0;
+    const offLibrary = onLibraryReady(() => { libraryReady++; });   // ARS-199 (on by default, ?p12=-materials: off): the maps blend in once loaded   // looked: ARS-199, the Studio controls last drawn
     // ARS-155 (prototype, ?film=s04): Scene 04 drawn by its pre-rendered film (lib/film); the live car world then loads only for Scene 05
     // onwards, once the reader is FILM_LIVE_AT into Scene 04 (?filmlive=<0-1>|never), and takes over at Scene 05's first frame
     const FILM = backendFor('s04') === 'film', PACED = FILM && feature('pacedcar');
@@ -216,11 +218,14 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
         const k = Math.min(1, Math.max(0, (frame() - (film.frames - 1)) / 2)); canvas.style.visibility = 'visible';
         film.canvas.style.opacity = String(1 - k); film.canvas.style.visibility = k >= 1 ? 'hidden' : 'visible';
       }
+      if (looked !== overrides.version + libraryReady) { looked = overrides.version + libraryReady; dirty = true; }   // ARS-199: a Studio control changed, or library maps came in
       if (!car || vis <= 0 || !(dirty || car.animating())) return; dirty = false; car.render(frame(), scheduler.ambient()); placeLabels(); scheduler.markRender('car');
       sharp ??= adaptiveDpr(d => { if (!car) return; car.renderer.setPixelRatio(d); car.resize(el.clientWidth, el.clientHeight); redraw(); }, car.renderer.getPixelRatio(), quality().car.floor, 'car'); sharp.frame(); };   // ARS-171: 'car': a slow car world is recorded
     const offFrame = scheduler.add('render', draw, 30, 'car');
     const ro = new ResizeObserver(() => { if (!car) return; car.resize(el.clientWidth, el.clientHeight); redraw(); }); ro.observe(el);
-    const offRegistry = registry.register({ id: 'car', label: FILM ? 'Car drive (Scene 04 film, then live three.js)' : 'Car drive (live three.js)', info: () => chain ? { city: chain.stats() } : filmOwns() ? { film: film!.stats() } : car ? { frame: +frame().toFixed(1), drawCalls: car.renderer.info.render.calls, triangles: car.renderer.info.render.triangles, geometries: car.renderer.info.memory.geometries, textures: car.renderer.info.memory.textures, culled: car.culled(), ...car.timings } : { loading: started } });
+    const offRegistry = registry.register({ id: 'car', label: FILM ? 'Car drive (Scene 04 film, then live three.js)' : 'Car drive (live three.js)',
+      // ARS-199: the car world is built after this registration, so its renderer and camera are read when asked (Studio captures, cameras)
+      get renderer() { return car?.renderer; }, camera: () => car?.camera ?? null, info: () => chain ? { city: chain.stats() } : filmOwns() ? { film: film!.stats() } : car ? { frame: +frame().toFixed(1), drawCalls: car.renderer.info.render.calls, triangles: car.renderer.info.render.triangles, geometries: car.renderer.info.memory.geometries, textures: car.renderer.info.memory.textures, culled: car.culled(), ...car.timings } : { loading: started } });
     // ARS-161: with ?p6=+recover (default) the page rebuilds itself after a lost context (lib/engine/stability.ts sees every canvas);
     // the earlier rule switched Scene 04 to its picture sequence here
     const lost = (e: Event) => { e.preventDefault(); if (!abort.signal.aborted && !feature('recover')) onError(); };
@@ -231,7 +236,7 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
         const { createCarScene } = await import('@/lib/scene04/carScene');
         const made = await createCarScene(canvas, abort.signal, { onStage: () => { dirty = true; }, pace: PACED ? pace : undefined });
         if (abort.signal.aborted) { made.dispose(); return; }
-        if (process.env.NODE_ENV !== 'production' || PERF_BUILD) Object.assign(window, { __car: made, __carAudio: carAudio });   // dev and diagnostics builds only: inspection hooks (the film recorder reads both)
+        if (process.env.NODE_ENV !== 'production' || PERF_BUILD || process.env.NEXT_PUBLIC_STUDIO === '1') Object.assign(window, { __car: made, __carAudio: carAudio });   // dev and diagnostics builds only: inspection hooks (the film recorder reads both)
         built = made; builtAt = performance.now(); made.resize(el.clientWidth, el.clientHeight);
         // ARS-116: the scroll gate opens now, as before ARS-111; the still picture stays up during the warm-up (at most 1.5 s, was 3 s)
         void standIn().then(() => { if (!car && built && still.style.display === 'block' && still.src) readiness.mark('car'); });
@@ -256,7 +261,7 @@ export function Scene04CarLive({ onError, lang }: { onError: () => void; lang: L
     const offLater = ['paid', 'hardware', 'ticketless', 'ev', 'valet', 'onstreet', 'wash', 'digital', 'app'].map(id => storyProgress(id).subscribe(() => { dirty = true; }));
     offLater.push(scale.subscribe(() => { dirty = true; show(); }), sectors.subscribe(() => { dirty = true; show(); }), corridor.subscribe(() => { dirty = true; })); const offPaid = () => offLater.forEach(o => o());
     const off1 = scene04Progress.subscribe(onP4), off2 = scene02Progress.subscribe(early), off3 = scene03Progress.subscribe(early); onP4(q); early();
-    return () => { abort.abort(); film?.dispose(); chain?.dispose(); CITY.forEach(s => readiness.unmark(`city:${s.scene}`)); handoff.carFading = false; delete root.dataset.carCover; offReady(); readiness.unmark('car'); readiness.unmark('carLive'); gfx.setFilm(false); offRegistry(); offFrame(); offPaid(); off1(); off2(); off3(); ro.disconnect(); canvas.removeEventListener('webglcontextlost', lost); (car ?? built)?.dispose(); canvas.remove(); still.remove(); stills.forEach(u => URL.revokeObjectURL(u)); };
+    return () => { abort.abort(); offLibrary(); film?.dispose(); chain?.dispose(); CITY.forEach(s => readiness.unmark(`city:${s.scene}`)); handoff.carFading = false; delete root.dataset.carCover; offReady(); readiness.unmark('car'); readiness.unmark('carLive'); gfx.setFilm(false); offRegistry(); offFrame(); offPaid(); off1(); off2(); off3(); ro.disconnect(); canvas.removeEventListener('webglcontextlost', lost); (car ?? built)?.dispose(); canvas.remove(); still.remove(); stills.forEach(u => URL.revokeObjectURL(u)); };
   }, [onError]);
   return (
     <div ref={box} className="s04-car" aria-hidden="true" style={{ opacity: 0, visibility: 'hidden' }}>

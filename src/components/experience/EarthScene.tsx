@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import type { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { acquireKTX2 } from '@/lib/engine/ktx2';
 import { perf } from '@/lib/perf/flags';
+import { feature } from '@/lib/engine/features';
 import { COL, CITIES, CAMERA_JSON, GLB_SECONDS, NOTEX_GLB, NOTEX_GLB_V3, R, REGION, REGION_V4, TEX_BASE, TIER_SETS_KTX2, TIER_SETS_V4, TIER_SETS_WEBP, lonLatToVec3, type Tier } from '@/lib/recon/config';
 import { ATMO_FRAG, BORDER_FRAG, BORDER_VERT, CLOUD_BAKE_FRAG, CLOUD_BAKE_VERT, CLOUD_FRAG, CLOUD_REAL_FRAG, EARTH_FRAG, EARTH_NIGHT_FRAG, NIGHT_FRAG, OCEAN_FRAG, SHELL_FRAG, VERT } from '@/lib/recon/shaders';
 import { drive, fitCamera, playAll } from '@/lib/glbOps';
@@ -321,19 +322,51 @@ const SUN_GLOW_GLSL = `if (uGlow > 0.0) { vec2 q = vec2((vUv.x - 0.62) / 0.30, (
   vec3 c0 = vec3(1.0, 0.839, 0.549) * 0.20, c1 = vec3(1.0, 0.804, 0.471) * 0.09;
   vec3 g = d < 0.45 ? mix(c0, c1, d / 0.45) : mix(c1, vec3(0.0), clamp((d - 0.45) / 0.33, 0.0, 1.0));
   gl_FragColor.rgb += g * uGlow * (1.0 - gl_FragColor.rgb); }`;
+/** Owner, 2026-12-21 ("for first scene we want realistic sun instead of current dummy yellow neon light"; ?p12=-realsun: the glow above).
+ *  The globe's true sun (the GLB's SUN) is behind the camera, to the right, about 100 degrees from the view, so a real camera would not show it.
+ *  Owner's choice: the sun stands at the frame's left edge (uSun) when the scene loads, and the globe hides it as the Earth grows over that
+ *  edge during the fly-in (earthAt(): read from the scene picture; a 3D test against the globe's sphere missed the visible edge by 1-2 degrees). Drawn in linear light before the tone map (AgX makes the core white, as a camera does), in
+ *  space (no air):
+ *  - the disc: 0.53 degrees of sky is about 0.026 of the half height at this lens; drawn at 0.03, with limb darkening, 40x the white point;
+ *  - glare: three falloffs (lens and eye scatter), white with the faint warmth of a 5800 K sun;
+ *  - six hair-thin diffraction spikes (a camera's aperture blades) and three faint lens ghosts on the line through the frame's centre. */
+const REAL_SUN_GLSL = `if (uGlow > 0.0) { vec2 asp = vec2(uAspect, 1.0); vec2 p = (vUv * 2.0 - 1.0) * asp;
+  vec2 s = uSun / max(1.0, max(abs(uSun.x), abs(uSun.y)) / 0.955); vec2 S = s * asp; vec2 q = p - S; float d = length(q); float rd = 0.03;
+  // the Earth hides it: how much of the sun's spot the rendered globe covers (the scene picture, before the sun is added; space is near black)
+  vec2 su = s * 0.5 + 0.5, px = vec2(rd / uAspect, rd) * 0.5; float cov = 0.0;
+  for (int k = 0; k < 16; k++) { float an = float(k) * 0.3927, rr = k < 8 ? 1.3 : 2.6; cov += earthAt(su + vec2(cos(an), sin(an)) * px * rr); }
+  float vis = 1.0 - smoothstep(0.0, 0.12, (cov + 2.0 * earthAt(su)) / 18.0); vis *= vis * vis;   // sets as the Earth's edge nears; gone before the edge reaches the disc, since its glare spreading over the Earth reads as the sun lying on it;
+  // cubed: the disc is 40x the white point, so anything less than a steep fade still shows it white
+  float hide = 1.0 - earthAt(vUv);   // the sun goes down behind the globe's edge (and its glare with it)
+  vec3 warm = vec3(1.0, 0.93, 0.84);
+  float disc = d < rd ? 40.0 * (0.4 + 0.6 * sqrt(max(0.0, 1.0 - (d * d) / (rd * rd)))) : 0.0;
+  float glare = 1.6 * exp(-d / 0.022) + 0.22 * exp(-d / 0.08) + 0.025 * exp(-d / 0.4);
+  float a = atan(q.y, q.x), spikes = 0.0; for (int k = 0; k < 3; k++) { float th = 0.35 + float(k) * 1.0472; spikes += exp(-d * abs(sin(a - th)) / 0.0022); }
+  spikes *= 0.5 * exp(-d / 0.09) * smoothstep(rd * 0.8, rd * 2.0, d);
+  vec3 ghosts = vec3(0.0); for (int k = 0; k < 3; k++) { float t = k == 0 ? -0.35 : k == 1 ? -0.8 : -1.25; float r = k == 0 ? 0.05 : k == 1 ? 0.11 : 0.07;
+    float g = smoothstep(r, r * 0.6, length(p - S * t)) * 0.012; ghosts += g * (k == 0 ? vec3(0.6, 1.0, 0.8) : k == 1 ? vec3(0.75, 0.7, 1.0) : vec3(1.0, 0.85, 0.6)); }
+  c += (warm * (disc * hide + glare + spikes) + ghosts) * uGlow * vis; }`;
+/** 1 where the scene picture shows the Earth (its lit ground, clouds or blue haze), 0 on black space (a star is too small to count) */
+const EARTH_AT_GLSL = `float earthAt(vec2 uv) { vec3 c = texture2D(tDiffuse, clamp(uv, 0.0, 1.0)).rgb * uExp; return smoothstep(0.012, 0.04, dot(c, vec3(0.2126, 0.7152, 0.0722))); }`;
 export function Composer({ exposure, samples, glow = false, nightRef }: { exposure: number; samples: number; /** draw the opening's sun glow in this pass */ glow?: boolean; /** ARS-145: the glow goes as night falls (Scene 14) */ nightRef?: React.RefObject<number> }) {
   const gl = useThree(s => s.gl); const size = useThree(s => s.size); const dpr = useThree(s => s.viewport.dpr);
   const rt = useMemo(() => new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples, depthBuffer: true, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }), [samples]);
-  const pass = useMemo(() => { const mat = new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: null as THREE.Texture | null }, uExp: { value: 1 }, uGlow: { value: 0 } }, depthTest: false, depthWrite: false,
+  const realSun = feature('realsun');
+  const pass = useMemo(() => { const mat = new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: null as THREE.Texture | null }, uExp: { value: 1 }, uGlow: { value: 0 }, uSun: { value: new THREE.Vector2(-9, 0) }, uAspect: { value: 1 } }, depthTest: false, depthWrite: false,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: 'uniform sampler2D tDiffuse; uniform float uExp; uniform float uGlow; varying vec2 vUv; void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb * uExp; gl_FragColor = vec4(c, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n' + SUN_GLOW_GLSL + '}' });
-    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); quad.frustumCulled = false; const sc = new THREE.Scene(); sc.add(quad); return { mat, sc, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1) }; }, []);
+    fragmentShader: 'uniform sampler2D tDiffuse; uniform float uExp; uniform float uGlow; uniform vec2 uSun; uniform float uAspect; varying vec2 vUv;\n' + (realSun ? EARTH_AT_GLSL : '') + '\nvoid main(){ vec3 c = texture2D(tDiffuse, vUv).rgb * uExp;\n' + (realSun ? REAL_SUN_GLSL : '') + '\ngl_FragColor = vec4(c, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n' + (realSun ? '' : SUN_GLOW_GLSL) + '}' });
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); quad.frustumCulled = false; const sc = new THREE.Scene(); sc.add(quad); return { mat, sc, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1) }; }, [realSun]);
   useEffect(() => { rt.setSize(Math.max(2, Math.floor(size.width * dpr)), Math.max(2, Math.floor(size.height * dpr))); }, [rt, size, dpr]);
   useEffect(() => { setUniform(pass.mat, 'uExp', exposure); }, [pass, exposure]);
   useEffect(() => { setUniform(pass.mat, 'uGlow', glow ? 1 : 0); }, [pass, glow]);
   useEffect(() => () => { rt.dispose(); pass.mat.dispose(); pass.sc.children.forEach(c => (c as THREE.Mesh).geometry.dispose()); }, [rt, pass]);
-  const tm = useRef(true);
+  const tm = useRef(true); 
   useFrame(({ scene, camera }) => { if (glow && nightRef) setUniform(pass.mat, 'uGlow', 1 - (nightRef.current ?? 0));
+    if (realSun && glow) {
+      // owner, 2026-12-21: "sun appear when scene load then hidden when earth come on top of it". It stands at the left edge, where the opening
+      // shows it, and the globe hides it as the camera flies in and the Earth grows over that edge (earthAt() in the shader)
+      (pass.mat.uniforms.uSun.value as THREE.Vector2).set(-1, 0);
+      setUniform(pass.mat, 'uAspect', size.width / Math.max(1, size.height)); }
     if (perf.off('post')) { gl.setRenderTarget(null); gl.render(scene, camera); drawDeck(gl, size.width / size.height); return; }   // Phase 0 switch: no HDR target, no final pass
     applyComposerOverrides(gl, pass.mat, exposure, tm); renderHdr(gl, rt, scene, camera, pass); drawDeck(gl, size.width / size.height); }, 1);
   return null;

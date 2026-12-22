@@ -17,7 +17,7 @@ export type BakeJob = { index: number; g: number; key0: string; cell: boolean; t
   /** ARS-147: clearing boxes of a later scene (Scene 16's corridor), 4 numbers each: centre x, y and half size x, y (metres) */
   clear?: number[] | null };
 export type BakedArray = Float32Array<ArrayBuffer> | Int8Array<ArrayBuffer> | Uint16Array<ArrayBuffer> | Uint8Array<ArrayBuffer>;
-export type BakedBatch = { key: string; m: number; group: string; names: string[]; arrays: BakedArray[]; index: Uint16Array<ArrayBuffer> | Uint32Array<ArrayBuffer> };
+export type BakedBatch = { key: string; m: number; group: string; names: string[]; arrays: BakedArray[]; index: Uint16Array<ArrayBuffer> | Uint32Array<ArrayBuffer>; empty?: true };
 
 /** Batch cell of a static piece: fine cells in the centre, coarse ones far out (shared with carScene.ts). */
 export const cellKey = (x: number, y: number, fine: number) => (Math.abs(x) < 300 && y > -450 && y < 250) ? `${Math.floor(x / fine)},${Math.floor(y / fine)}` : `far ${Math.floor(x / 900)},${Math.floor(y / 900)}`;
@@ -30,13 +30,19 @@ export const batchKey = (job: BakeJob, x: number, y: number) => {
   return key;
 };
 
-export function bake(d: Decoded, jobs: BakeJob[]): BakedBatch[] {
+/** §50 (town kit): a copy folded to nothing (unpackCore.ts data.hide: a stand-in a kit building replaces) is left out of every merge */
+export const folded = (rows: Float32Array, k: number) => rows[k * 12] === 0 && rows[k * 12 + 1] === 0 && rows[k * 12 + 2] === 0 && rows[k * 12 + 5] === 0 && rows[k * 12 + 10] === 0;
+
+/** `only` (§50.6, the town by area): bake just these batch keys */
+export function bake(d: Decoded, jobs: BakeJob[], only?: Set<string>): BakedBatch[] {
   // 1. every copy to its batch, in the order the main thread visits them (placements in index order, copies in order)
-  const batches = new Map<string, { m: number; group: string; parts: [BakeJob, number][] }>();
+  const batches = new Map<string, { m: number; group: string; parts: [BakeJob, number][] }>(), emptied = new Map<string, BakeJob>();
   for (const job of jobs) {
     const rows = d.rows.get(job.index); if (!rows) throw new Error(`bake: no rows for ${job.index}`);
     for (let k = 0; k < rows.length / 12; k++) {
+      if (folded(rows, k)) { if (!only) emptied.set(batchKey(job, rows[k * 12 + 3], rows[k * 12 + 7]), job); continue; }
       const key = batchKey(job, rows[k * 12 + 3], rows[k * 12 + 7]);
+      if (only && !only.has(key)) continue;
       let b = batches.get(key); if (!b) batches.set(key, b = { m: job.m, group: job.group, parts: [] });
       b.parts.push([job, k]);
     }
@@ -68,6 +74,8 @@ export function bake(d: Decoded, jobs: BakeJob[]): BakedBatch[] {
     }
     out.push({ key, m: b.m, group: b.group, names: first.split(','), arrays: [position, normal, ...(extra ? [extra] : []), ...(rm ? [rm] : [])], index });
   }
+  // §50 phone tuning: a batch every copy of which was folded away comes back empty, so the main thread keeps its id (visibility table)
+  for (const [key, job] of emptied) if (!batches.has(key)) out.push({ key, m: job.m, group: job.group, names: [], arrays: [], index: new Uint16Array(0), empty: true });
   return out;
 }
 

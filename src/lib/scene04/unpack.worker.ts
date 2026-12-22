@@ -4,15 +4,33 @@ import { bake, type BakeJob } from './bakeCore';
 
 /** ARS-120 item 4: a decoded stage kept here until its merged batches are asked for (then freed) */
 const kept = new Map<number, Decoded>();
+/** §50.6: per stage, the stand-in town's jobs and just the geometry and rows they use, kept for the page's life (a few MB) */
+const town = new Map<number, { d: Decoded; jobs: BakeJob[] }>();
 
 /** ARS-112: send a stage as a few large arrays plus an offset table, not thousands of small ones: receiving each small array
  *  costs the main thread (stage 2 arrived as one 95 ms message on a phone). unpack.ts slices them back into views. */
-self.onmessage = (e: MessageEvent<{ id: number; meta: unknown; stage: number; buffer: ArrayBuffer; keep?: boolean; bake?: BakeJob[]; drop?: boolean }>) => {
+self.onmessage = (e: MessageEvent<{ id: number; meta: unknown; stage: number; buffer: ArrayBuffer; keep?: boolean; bake?: BakeJob[]; town?: BakeJob[]; townKeys?: string[]; drop?: boolean }>) => {
   const { id, meta, stage, buffer } = e.data;
   if (e.data.drop) { kept.delete(stage); return; }
+  if (e.data.townKeys) {   // §50.6: some of the town's batches, by key
+    try {
+      const t = town.get(stage); if (!t) throw new Error(`stage ${stage}: no town kept`);
+      const baked = bake(t.d, t.jobs, new Set(e.data.townKeys));
+      (self as unknown as Worker).postMessage({ id, baked }, baked.flatMap(b => [...b.arrays.map(a => a.buffer), b.index.buffer]));
+    } catch (err) { (self as unknown as Worker).postMessage({ id, err: String(err) }); }
+    return;
+  }
   if (e.data.bake) {   // ARS-120 item 4: the merged batches of a stage decoded here earlier
     try {
       const d = kept.get(stage); kept.delete(stage); if (!d) throw new Error(`stage ${stage} is not kept`);
+      if (e.data.town?.length) {   // §50.6: before the stage is freed, keep what the town needs (views into the stage's arrays: copied)
+        const geoms: Decoded['geoms'] = new Map(), rows: Decoded['rows'] = new Map();
+        for (const j of e.data.town) {
+          const g = d.geoms.get(j.g)!; if (!geoms.has(j.g)) geoms.set(j.g, { position: g.position.slice(), normal: g.normal.slice(), index: g.index.slice(), uv: g.uv ? g.uv.slice() : null });
+          rows.set(j.index, d.rows.get(j.index)!.slice());
+        }
+        town.set(stage, { d: { geoms, rows }, jobs: e.data.town });
+      }
       const baked = bake(d, e.data.bake);
       (self as unknown as Worker).postMessage({ id, baked }, baked.flatMap(b => [...b.arrays.map(a => a.buffer), b.index.buffer]));
     } catch (err) { (self as unknown as Worker).postMessage({ id, err: String(err) }); }

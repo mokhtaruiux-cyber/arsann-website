@@ -28,7 +28,9 @@ const [buildDir, outDir] = argv;
 if (!buildDir || !outDir) { console.error('usage: record-desert.mjs <buildDir> <outDir> [--size WxH] [--step 0.03] [--pace 25]'); process.exit(1); }
 const here = path.dirname(new URL(import.meta.url).pathname);
 // lib/scene01/warp.ts DIVE_WARP (scroll share -> dive progress) and lib/story/scenes.ts (landing 80 vh, horse 280 vh, phones x 0.55)
-const DIVE_KNOTS = [[0, 0], [0.28, 0.25], [0.5, 0.75], [1, 1]], DIVE_VH = 80 * 0.55, HORSE_VH = 280 * 0.55;
+// 2026-12-22: the story since ARS-211/214: the short landing (40 vh, DIVE_WARP_SHORT) and the horse at three scrolls (150 vh, its touch
+// length on a phone); the 16 Dec film used the lengths before (80 vh with DIVE_WARP_OLD, 280 vh x 0.55)
+const DIVE_KNOTS = [[0, 0], [0.12, 0.1], [1, 1]], DIVE_VH = 40 * 0.55, HORSE_VH = 150;
 const diveInv = p => { for (let i = 1; i < DIVE_KNOTS.length; i++) { const [a0, b0] = DIVE_KNOTS[i - 1], [a1, b1] = DIVE_KNOTS[i]; if (p <= b1 || i === DIVE_KNOTS.length - 1) return a0 + (a1 - a0) * (p - b0) / (b1 - b0); } return 1; };
 /** walk time (s) at film timeline x: phone scroll so far, at `pace` vh per second */
 const walkAt = x => (x <= 1 ? diveInv(x) * DIVE_VH : DIVE_VH + (x - 1) * HORSE_VH) / pace;

@@ -1,23 +1,25 @@
 'use client';
 import { useEffect, useRef } from 'react';
-import { CHECKPOINTS, DICT, type Lang } from '@/content/scene01';
+import { DICT, type Lang } from '@/content/scene01';
 import { scene01Progress } from '@/lib/scene01/progress';
 
-/** Where each checkpoint's message starts to appear on the Earth timeline (lib/scene01/timeline.ts): the lit tick is the message on screen. */
-const MESSAGE_FROM = [0, 0.10, 0.30, 0.58, 0.71, 0.82];
-const activeTick = (p: number) => { let a = 0; MESSAGE_FROM.forEach((m, i) => { if (p >= m) a = i; }); return a; };
-
-/** Six checkpoint buttons (44px touch targets) + numeric label. Active state is written straight to the DOM from the progress store (no React re-render while scrolling). */
+/** Scene 01's progress: one line, filled as far as the reader is through the Earth (ARS-218, owner 2026-12-21: "we want it to be one
+ *  not dashed and without numbers"; it was six checkpoint dashes and "01"). A press on the line goes to that point of the Earth.
+ *  The fill is written straight to the DOM from the progress store (no React re-render while scrolling). */
 export function SceneProgress({ lang }: { lang: Lang }) {
-  const d = DICT[lang]; const box = useRef<HTMLDivElement>(null);
+  const d = DICT[lang]; const fill = useRef<HTMLElement>(null);
   useEffect(() => {
-    const apply = (p: number) => { const a = activeTick(p); box.current?.querySelectorAll<HTMLButtonElement>('button').forEach((b, i) => { b.dataset.active = String(i === a); if (i === a) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); }); };
+    const apply = (p: number) => { if (fill.current) fill.current.style.transform = `scaleX(${Math.min(1, Math.max(0, p))})`; };
     apply(scene01Progress.ref.current); return scene01Progress.subscribe(apply);
   }, []);
+  const go = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const r = e.currentTarget.getBoundingClientRect(), rtl = getComputedStyle(e.currentTarget).direction === 'rtl';
+    const at = Math.min(1, Math.max(0, (rtl ? r.right - e.clientX : e.clientX - r.left) / r.width));
+    scene01Progress.api?.scrollTo(at);
+  };
   return (
-    <nav ref={box} className="s01-progress" aria-label={d.progressLabel}>
-      <span className="s01-progress-num" aria-hidden="true">{lang === 'ar' ? '٠١' : '01'}</span>
-      <div className="s01-ticks">{CHECKPOINTS.map((c, i) => <button key={c} type="button" data-active={i === 0} aria-label={`${d.goTo} ${lang === 'ar' ? new Intl.NumberFormat('ar').format(c) : c}%`} onClick={() => scene01Progress.api?.scrollTo(c / 100)}><i /></button>)}</div>
+    <nav className="s01-progress" aria-label={d.progressLabel}>
+      <button type="button" className="s-line-btn" aria-label={d.progressLabel} onClick={go}><span className="s-line"><b ref={fill} /></span></button>
     </nav>
   );
 }

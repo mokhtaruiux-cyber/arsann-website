@@ -23,11 +23,22 @@ export type StoryScene = {
 
 // ARS-176 (release candidate, owner's brief "Hybrid Engine Expansion and Live User Testing Release" §1): published Scenes 01-10 and the
 // next two, 11 Steam wash and 12 One operating system; 13-17 stay built but off, as on main since ARS-149.
-export const STORY: readonly StoryScene[] = [
+/** ARS-199 (Studio v1): a Studio build made with NEXT_PUBLIC_STUDIO_SCENES=all (`npm run dev:studio:all`) has every scene live, so Studio
+ *  can show and capture Scenes 13-17. Both values are fixed when the site is built (the same on the server and in the page); in every
+ *  other build this is false and the list below is used as it is. */
+const STUDIO_ALL = process.env.NEXT_PUBLIC_STUDIO === '1' && process.env.NEXT_PUBLIC_STUDIO_SCENES === 'all';
+const SHORT_DIVE = feature('shortdive');
+/** ARS-214 (owner 2026-12-21): "every scene should end with 3 scrolls". One scroll is one trackpad swipe or a short burst of wheel
+ *  notches, about half a screen with Lenis (ScrollController), so three scrolls are 150 vh. ?p12=-threescrolls: the lengths before */
+export const SCROLL_VH = 50;
+const LIMIT = feature('threescrolls');
+const THREE_SCROLLS = 3 * SCROLL_VH;
+const STORY_LIST: StoryScene[] = [
   // Owner 2026-12-05: Earth 560 (end clouds halved by EARTH_WARP), landing 150 (DIVE_WARP; 80 since 2026-12-13), horse 400 (280 since 2026-12-13), car 700 (885 since 2026-12-07).
   { id: 'earth', slug: 'earth', title: { en: 'From space' }, vh: 560, live: true },
-  { id: 'landing', slug: 'landing', title: { en: 'Into the desert' }, land: 0.15, vh: 80, live: true },
-  { id: 'horse', slug: 'heritage', title: { en: 'Where the horse walked' }, land: 0.23, vh: 280, live: true },
+  // ARS-211 (owner 2026-12-21): the landing starts high over the horse; 80 -> 40 vh (?p12=-shortdive: 80, the 12 km dive)
+  { id: 'landing', slug: 'landing', title: { en: 'Into the desert' }, land: 0.15, vh: SHORT_DIVE ? 40 : 80, live: true },
+  { id: 'horse', slug: 'heritage', title: { en: 'Where the horse walked' }, land: 0.23, vh: 280, live: true },   // ARS-214: 150 under the three-scroll rule (limited below)
   // 700 -> 885 (owner 2026-12-07): the extra scroll goes only to the climb and the flight down to the garage (CAR_WARP in lib/scene01/warp.ts)
   { id: 'car', slug: 'journey', title: { en: 'The journey' }, land: 0.08, vh: 885, live: true, touch: 270 },   // one line of text over a long climb and flight: 487 -> 270
   { id: 'paid', slug: 'paid-parking', title: { en: 'Paid parking' }, land: 0.15, vh: 400, live: true, batch: 'A', touch: 180 },
@@ -45,6 +56,11 @@ export const STORY: readonly StoryScene[] = [
   // ARS-151 (owner 2026-12-15): the final card over Scene 16's last view (the camera holds; web only), the menu's scene index and the jumps
   { id: 'final', slug: 'explore', title: { en: 'Explore' }, land: 0.5, vh: 150, live: false },
 ];
+/** ARS-214/215/217: the three-scroll rule. Every scene is at most THREE_SCROLLS long, on a phone too (`touch`: three swipes of half a
+ *  screen); the Earth too since ARS-217 (owner 2026-12-21: "Cut Earth too"). The landing is already shorter; the final card is 150. */
+const UNLIMITED = new Set(['landing', 'final']);
+const limited = (s: StoryScene): StoryScene => LIMIT && !UNLIMITED.has(s.id) && s.vh > THREE_SCROLLS ? { ...s, vh: THREE_SCROLLS, touch: THREE_SCROLLS } : s;
+export const STORY: readonly StoryScene[] = (STUDIO_ALL ? STORY_LIST.map(s => ({ ...s, live: true })) : STORY_LIST).map(limited);
 
 export const COMPACT = 0.55;
 /** ARS-184: a finger's lengths apply on a touch screen (never on a narrow desktop window) unless ?p10=-touchmap */

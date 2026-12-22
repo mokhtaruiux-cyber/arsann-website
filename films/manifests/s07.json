@@ -1,8 +1,8 @@
 {
  "film": "s07",
  "title": "Scene 07: no ticket, no stop (car film frames 720-959)",
- "version": "be67daa0e435",
- "written": "2026-12-16T19:30:48.815Z",
+ "version": "70229ce2eac5",
+ "written": "2026-12-22T00:23:55.018Z",
  "frames": 240,
  "timeline": {
   "from": 720,
@@ -14,19 +14,19 @@
    "codec": "hvc1.1.6.L90.B0",
    "size": "540x960",
    "keyint": 6,
-   "bytes": 1813993,
+   "bytes": 1564702,
    "chunks": 10,
-   "psnr": 36.07348,
-   "ssim": 0.968265
+   "psnr": 36.19432,
+   "ssim": 0.964119
   },
   "h264-540-g6": {
    "codec": "avc1.64001f",
    "size": "540x960",
    "keyint": 6,
-   "bytes": 2287883,
+   "bytes": 2091365,
    "chunks": 10,
-   "psnr": 36.001008,
-   "ssim": 0.968865
+   "psnr": 36.144119,
+   "ssim": 0.964522
   }
  },
  "reproduce": {
@@ -35,29 +35,29 @@
   "recording": {
    "script": "record.mjs",
    "args": [
-    "/var/folders/x3/7wkxr2zd1zgdzz1s60xd8dt40000gn/T//arsann-builds/rec174",
-    "/private/tmp/claude-501/s/313970835791/scratchpad/rec-s07",
+    "/var/folders/x3/7wkxr2zd1zgdzz1s60xd8dt40000gn/T//arsann-builds/rec1222",
+    "/private/tmp/claude-501/s/313970835791/scratchpad/rec-1222/s07",
     "720",
     "959"
    ],
-   "at": "2026-12-16T19:29:47.374Z",
-   "browser": "159.0.8154.59",
+   "at": "2026-12-22T00:09:26.087Z",
+   "browser": "159.0.8154.113",
    "build": {
-    "sha": "4215e62393c35d336866efc87b37ef61f5742fcf",
-    "ref": "scenes/2026-12-13-batch-c",
-    "dirty": false,
+    "sha": "664cf5d80e0432fb892e7cd53b88448945b17857",
+    "ref": "engine/2026-12-21-studio-v1-materials",
+    "dirty": true,
     "runId": null,
-    "builtAt": "2026-12-16T19:26:28.843Z",
+    "builtAt": "2026-12-22T00:07:07.823Z",
     "basePath": "/arsann-website"
    },
-   "git": "d98e390eff370a83ebed00133fea059b31cb9404"
+   "git": "664cf5d80e0432fb892e7cd53b88448945b17857"
   },
   "recordedAt": null
  },
  "sources": {
-  "fingerprint": "40ee6379e6997a59",
-  "takenAt": "9b66a4b996b6f19d1b5d48f75f46ecb4ea1acbe1",
-  "dirty": false,
+  "fingerprint": "103494b1788d778a",
+  "takenAt": "79ae67b737765b072a099024b1f7c2b6c7677db8",
+  "dirty": true,
   "files": {
    "public/models/scene04/bake.json": "e4f20a59007815f9acccbc8818eec2502d8af88acb5466dd69e7b582c7d9048b",
    "public/models/scene04/ground.webp": "c57712fb788529d042d34ce7d0a987c3116d899b34ff262edfd24da41cb70d5c",
@@ -85,28 +85,28 @@
    "public/models/scene07/s2.bin.gz": "f1b651238a58fe290baec6c5e32f3bdb1943dd2bd582f02569231f7a757c7837",
    "public/models/scene07/s3.bin.gz": "f1b651238a58fe290baec6c5e32f3bdb1943dd2bd582f02569231f7a757c7837",
    "public/models/scene07/scene.json.gz": "3b37326fc9e2062dd2d9e88d4e64664ec301cb3c618a0bb4467822298f16cee0",
-   "public/data/pvs-car.json": "d533b9d7ed74bd1e9792ed5d44d8ba427e8632e89938d65c19ba56ea51ac9b54",
-   "public/data/pvs-car-portrait.json": "02292b1fdbe819fd5c2cc6c60b5c560457ebbd7e96442b4bdf892a3828512870",
-   "src/components/experience/Scene04CarLive.tsx": "197bd06d11acbc604b3573b7a106c6413b17403d40ccc65c482cf7530b6b7de7",
-   "src/lib/scene04/carScene.ts": "bfa5d0603d08244195ff2b259211762b504a9554540c2432c63c52605e7abc43",
-   "src/lib/scene04/bakeCore.ts": "bd80664b898396cf388b113a7e654348db8fad67888a0da1b62f0f049ef460f1",
-   "src/lib/scene04/unpackCore.ts": "320ef844ac9116c727454cd242bcbd2aaa7010748c58b20f0d12dabbe8e3b6db",
+   "public/data/pvs-car.json": "c800cc4f96dc8e173509d8a170bf0455e8916dd65a70791afdd89144b368ae0f",
+   "public/data/pvs-car-portrait.json": "f3a4532eaf8b84bc41f0082c43597a605e0494dc163afea17f63c609fec171d0",
+   "src/components/experience/Scene04CarLive.tsx": "4951112a1e79a38c3627af0c026a055517bcc847d0f54f66b33a423a51e99344",
+   "src/lib/scene04/carScene.ts": "2c2cafa4283c497f506589bcdde72d42fd6ad9285bde791a075003fa84c2f373",
+   "src/lib/scene04/bakeCore.ts": "5c25983fa1a3ce13dfa027fa32c8d57c71007c486e2916b17302bdec5b0eac46",
+   "src/lib/scene04/unpackCore.ts": "b3c74bd2370d242b4fcffac3f9c3ee4aab630d72b980a1bbffe05a0f45e1e1bb",
    "src/lib/scene04/pvs.ts": "c772eb6981ff22cb5fcc8b3c854ef2f97055e03572a6d33108513dc1c7b99f54",
    "src/lib/scene04/steam.ts": "0a80d90dd754678fdc19fb2ffe06a0fb5e325429cffacbc40fe6cf23e11d2bb0",
    "src/lib/scene04/lightTrails.ts": "f1aaa040e21c9d39a5ab23ceb3f36049dcf9eaa42c178bc38ff1626efe728965",
    "src/lib/scene04/dataLayer.ts": "df8cd75d08f7214358f293351151655843d748537864758c69e0067f4e470e6a",
-   "src/lib/scene01/warp.ts": "ac9f31ca8b876f93ccd5dc63a6a1d43a69e05f44234ce85a8649288dbed3b783",
+   "src/lib/scene01/warp.ts": "a73dd11e72c964944acf44e43bb1c6ccae4a4a9f6142f5499e300b19131030ff",
    "src/lib/scene01/scale.ts": "7a902cfa98de1ae2801c5dae2062b23c8d683009d528775a6ebb98392e235b31",
-   "src/lib/story/scenes.ts": "c5acc9f3d84158511b201d17e7fd70c557a070dabc942b89c6ce933ee97c4bc3",
-   "scripts/film/record.mjs": "cb8de6f2b3572cdff6f54ce13958fc7de75c874951d2c1d67c94144bc6234a1d",
+   "src/lib/story/scenes.ts": "9773ac13d30826082ea7efaa1a6a13168b16c8a063051de35c33016bbb047755",
+   "scripts/film/record.mjs": "bc3e4fed4763acc86fee5ef26b39fe617afaa4bf466081e3063d07439bffd4d4",
    "scripts/film/encode.mjs": "b99e7341f19a00a68a16f31cc8d716fa09ab6091cd5871f2e074f1c24c9a4e6a"
   }
  },
  "files": [
   {
    "path": "variants.json",
-   "bytes": 506,
-   "sha256": "41f4cd57663715b0f5af020cf822f59c38d46d614a63289c46c631c62f35b866"
+   "bytes": 507,
+   "sha256": "4729c3c6d653e79182fbc56f54a3d5f5273d0b81598a6bd7cd404c5acdfe89b6"
   },
   {
    "path": "meta.json",
@@ -115,116 +115,116 @@
   },
   {
    "path": "hevc-540-g6/c000.bin",
-   "bytes": 173746,
-   "sha256": "436d60eb97af89cb14ff96f507c68220d8652ae7161c2b45fa9abc4df56ca862"
+   "bytes": 183597,
+   "sha256": "ed286ff3dc6bf5009741e42cf7686c6196fa1af7bf8ab662bb69d855e2cae6a1"
   },
   {
    "path": "hevc-540-g6/c001.bin",
-   "bytes": 212542,
-   "sha256": "80cec7ce456bc5fef800c4dde37099c74f710b87184ee9cd1f348bab40b14a63"
+   "bytes": 210100,
+   "sha256": "01cebe7fad02d403b4b0e42bd3d704857299cc6e5f5619d656572a3a269ad0ea"
   },
   {
    "path": "hevc-540-g6/c002.bin",
-   "bytes": 231730,
-   "sha256": "a9b6d25699bff700f8217d9ffcb12a5ae3c01bab1322f500fa3a167694e8f8fc"
+   "bytes": 165445,
+   "sha256": "3d2f18c394f096a0ec138d83671f26107a8eff973216ed8a3266746aa2788af5"
   },
   {
    "path": "hevc-540-g6/c003.bin",
-   "bytes": 222588,
-   "sha256": "8a999cb50df878825b6b9fc40175f9e022de07c27283238fcd61dd0b2bcc9bca"
+   "bytes": 159713,
+   "sha256": "f9f63007a5d7729e8ce6a568389be77c42ef75344c62880e6c6b51c7e69cd8a2"
   },
   {
    "path": "hevc-540-g6/c004.bin",
-   "bytes": 161123,
-   "sha256": "a5710ce0bc09cbc4b040551ccd36f8a6c029e1b45410a21ff15614e455bb5074"
+   "bytes": 136584,
+   "sha256": "ebd78756840ec0aa34c4261f13265d16bf15ccc436e403ce50d45f0ff446fa44"
   },
   {
    "path": "hevc-540-g6/c005.bin",
-   "bytes": 232428,
-   "sha256": "15e14737918a3e739b96bc71a67c34c984345f62cbcef79def989f68a786f594"
+   "bytes": 135396,
+   "sha256": "1b0522ca355b2f164c0386d8389360a399a8c65429bbaf7b7b3f87cfe2365e18"
   },
   {
    "path": "hevc-540-g6/c006.bin",
-   "bytes": 177760,
-   "sha256": "62c6128e9e73e5d1836c4fa4d106d5f56fa1138ce9b8ef0dd37c0403d8696cd4"
+   "bytes": 153706,
+   "sha256": "ffa932dfb5669e2637398468fa528705a0c443fb355dd7ca29afe236ddfbdb91"
   },
   {
    "path": "hevc-540-g6/c007.bin",
-   "bytes": 135723,
-   "sha256": "08fe885690a64274bd7f4bb29188191a6f27ca0d7753ebef5603806af47d5063"
+   "bytes": 149755,
+   "sha256": "f8c6529abc8303b14bb5e1aef1cd67da3031593a5c29e9a61142c08b44a21254"
   },
   {
    "path": "hevc-540-g6/c008.bin",
-   "bytes": 134961,
-   "sha256": "1ddb5d5f1fccc4f2b9cf9235ab9a03b0936c4c294aa0811ee074ea74451f2613"
+   "bytes": 143835,
+   "sha256": "2de9ca938ce1ae9ef337f20dadb10a4b78d9db8b4dd0fc5c51f4c807b0e29d67"
   },
   {
    "path": "hevc-540-g6/c009.bin",
-   "bytes": 131392,
-   "sha256": "7dcfcb8181aa097d895bbcce3d958fb125c6db5d37429742e35ceea29098129b"
+   "bytes": 126571,
+   "sha256": "e414838f5e1cfa85db69c293961a73ef3b9c89f4f27de9111e797eb60be64329"
   },
   {
    "path": "hevc-540-g6/index.json",
-   "bytes": 4909,
-   "sha256": "349e6b8f4aad9ae6547f80c8ccc392dbe9db9e7c9da1c296667d54822617d115"
+   "bytes": 4891,
+   "sha256": "3073bc4dd7e3e2ea3e666594e11bb6305af03515aeb32137b50138d52f1747c3"
   },
   {
    "path": "h264-540-g6/c000.bin",
-   "bytes": 208915,
-   "sha256": "6856328dbbf3b3b8f9a83a13a203350cf4e85db5dee83e026d7bbd833a544090"
+   "bytes": 224551,
+   "sha256": "648beac5b580b8e2a5595e8b9fc04113970df762970dda7c0c57cfc689e2009c"
   },
   {
    "path": "h264-540-g6/c001.bin",
-   "bytes": 264669,
-   "sha256": "04d8a4386cb11d2bd820d7027b7a187550a6ce5b22a5dcc661d0fa45b3da7305"
+   "bytes": 270470,
+   "sha256": "3811992e43d484ba52e20f3123969417bf4863426f5c76afbfb526553accd0ff"
   },
   {
    "path": "h264-540-g6/c002.bin",
-   "bytes": 284582,
-   "sha256": "f914ac017c3950d20ec1326eb590350cf0a7003465064cf50e936d7ae8a015e5"
+   "bytes": 223994,
+   "sha256": "59b61c23a66500809f0a464cde4638bc3d3f0efae9e2b88cac4155421c133045"
   },
   {
    "path": "h264-540-g6/c003.bin",
-   "bytes": 272373,
-   "sha256": "edd2c5c1513780fafff23c488b608c075c3fcde01009693e38cd2d4a783cd188"
+   "bytes": 212301,
+   "sha256": "bb0049ffdb7acaabddcc5cc0d702511f232fbedcb50e281a808a96b808fe5d7a"
   },
   {
    "path": "h264-540-g6/c004.bin",
-   "bytes": 208917,
-   "sha256": "8c0bac5d0bee0e57a1b3128fad144d42d4d912412d2e7db2ba3d3389a6d34994"
+   "bytes": 175674,
+   "sha256": "32e868f8134464ef8e3155c433ce8fc595b28a332ca5c861636e19c77779fc2e"
   },
   {
    "path": "h264-540-g6/c005.bin",
-   "bytes": 289530,
-   "sha256": "b848d24cf897c0257ef3264b5b6332be7a8a770169ced88abf3884c9e48120ae"
+   "bytes": 190421,
+   "sha256": "421d410daa581f34166b8d0ec9ac765f53fc2ba286906292d954ec9dc4dc3679"
   },
   {
    "path": "h264-540-g6/c006.bin",
-   "bytes": 219069,
-   "sha256": "d16d879ae86f3f3b656987a14b219546310231cc329db62c668fbec2a19d4eff"
+   "bytes": 205819,
+   "sha256": "81ef501118c3608ac400ea7b48d3db05c29f86fb4baca44c5b5d2ea40761a3de"
   },
   {
    "path": "h264-540-g6/c007.bin",
-   "bytes": 170975,
-   "sha256": "ddb190d1333e5401b2fcc42de42fd67a717326b55bb8bdd8632c5d1e22ffe8dd"
+   "bytes": 200588,
+   "sha256": "b4b078b190a632d50396b5cc1ad278e5edb141add6ac570cd424a07239c53a8e"
   },
   {
    "path": "h264-540-g6/c008.bin",
-   "bytes": 185471,
-   "sha256": "9a7747f69ab519add9116e49a8d2b3bb501e161e75874e8571f9856be73be141"
+   "bytes": 204074,
+   "sha256": "00d8753d07e191130317a9300b5473ae3777b93680f7c1a275d2e075491ea35b"
   },
   {
    "path": "h264-540-g6/c009.bin",
-   "bytes": 183382,
-   "sha256": "e16f9e9ce9c80f461220983144f118880a184fa0eaf3c003cfdfe0a05a519b4b"
+   "bytes": 183473,
+   "sha256": "a6feeb9cd9cbf505b7e9dde49cf46c83180d6965c614d0b1e264f7c6b47638ee"
   },
   {
    "path": "h264-540-g6/index.json",
-   "bytes": 4934,
-   "sha256": "4e6e48ce8a2561a0246259fd32667a1050a2ffb909089205857ae102d63088a3"
+   "bytes": 4920,
+   "sha256": "1ad7aabf392cf53931cf781280b8585b6ef2fdd16c0d40b75ea9d47c9a2c4c68"
   }
  ],
- "bytes": 4142532,
+ "bytes": 3696692,
  "history": [
   {
    "version": "be67daa0e435",
@@ -249,11 +249,23 @@
    "at": "2026-12-17T03:33:50.784Z",
    "sources": "40ee6379e6997a59",
    "note": "accepted: ARS-176: the changed sources (scroll lengths for touch screens, candidate fixes behind flags, record script options) change no recorded picture: every film re-recorded with the code of 2026-12-17 is byte-identical to its recording, or (s09, s10: 27 frames, at most 13 of 255 levels) identical to the code before these changes"
+  },
+  {
+   "version": "70229ce2eac5",
+   "at": "2026-12-22T00:23:55.019Z",
+   "sources": "3093fd677652225e",
+   "note": "ARS-220: re-recorded with the kit town and the materials library (rec1222 from 664cf5d, mirrors captured before recording)"
+  },
+  {
+   "version": "70229ce2eac5",
+   "at": "2026-12-22T00:35:30.307Z",
+   "sources": "103494b1788d778a",
+   "note": "accepted: ARS-222: the visibility tables regenerated with the kit town (8 variants). Films are recorded with the table off (scripts/film/record.mjs), so no picture can change."
   }
  ],
  "package": {
-  "name": "film-s07-be67daa0e435.tar",
-  "bytes": 4161536,
-  "sha256": "2f6cd66591ed026b4ef99b291d5d95220ef487ff9bf2e5c9409fe58a07e74774"
+  "name": "film-s07-70229ce2eac5.tar",
+  "bytes": 3715584,
+  "sha256": "dcb7a6808c99ef62de4d670869b9f9f69995752641ad3965e2a67d3c1b6db8d7"
  }
 }

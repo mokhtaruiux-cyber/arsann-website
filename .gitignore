@@ -54,3 +54,5 @@ export/car_raw/
 /perf-results/
 # ARS-155: generated film variants (scripts/film/encode.mjs); derived, never committed
 /public/film/
+# ARS-199: web copies of the materials library (scripts/materials/encode.mjs, from ~/ARSANN/materials); derived, never committed
+/public/materials/
