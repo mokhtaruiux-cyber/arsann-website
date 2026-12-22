@@ -140,6 +140,20 @@
                  "src/lib/scene04/pvs.ts", "src/lib/scene04/steam.ts", "src/lib/scene04/lightTrails.ts", "src/lib/scene04/dataLayer.ts", "src/lib/scene01/warp.ts",
                  "src/lib/scene01/scale.ts", "src/lib/story/scenes.ts", "scripts/film/record.mjs", "scripts/film/encode.mjs"]
       }
+    },
+    "s13": {
+      "title": "Scene 13: the city in your hand (car film frames 3109-3468)",
+      "dir": "public/film/s13",
+      "ship": ["hevc-540-g6", "h264-540-g6"],
+      "record": "PERF=1 scripts/perf/build.sh rec && node scripts/film/record.mjs $TMPDIR/arsann-builds/rec <recDir> 3109 3468 (720x1280, Ultra; one genuine frame per camera frame; the steam's clock runs with the frames, ARS-174; density in master plan §47.9)",
+      "encode": "node scripts/film/encode.mjs <recDir> public/film/s13 hevc-540-g6,h264-540-g6",
+      "city": {"scene": "app", "from": 3109, "to": 3468},
+      "sources": {
+        "assets": ["public/models/scene04", "public/models/scene13", "public/data/pvs-car.json", "public/data/pvs-car-portrait.json"],
+        "code": ["src/components/experience/Scene04CarLive.tsx", "src/lib/scene04/carScene.ts", "src/lib/scene04/bakeCore.ts", "src/lib/scene04/unpackCore.ts",
+                 "src/lib/scene04/pvs.ts", "src/lib/scene04/steam.ts", "src/lib/scene04/lightTrails.ts", "src/lib/scene04/dataLayer.ts", "src/lib/scene01/warp.ts",
+                 "src/lib/scene01/scale.ts", "src/lib/story/scenes.ts", "scripts/film/record.mjs", "scripts/film/encode.mjs"]
+      }
     }
   }
 }

@@ -289,7 +289,7 @@ html.lenis, html.lenis body{ height:auto; }
 /* Scene 14 Scale (ARS-145): the dark between the garage and the Earth, and the four counters under the heading (number over its label) */
 .s14-dark{ position:absolute; inset:0; background:#03050c; will-change:opacity; }
 .s14-counters{ display:grid; grid-template-columns:repeat(4, auto); justify-content:start; gap:clamp(18px, 2.4vw, 44px); margin:clamp(4px, .6vw, 10px) 0 0; will-change:transform,opacity; }
-.s14-c{ display:flex; flex-direction:column-reverse; gap:6px; margin:0; }
+.s14-c{ display:flex; flex-direction:column-reverse; justify-content:flex-end; gap:6px; margin:0; }   /* ARS-224: the figures share one line; a long label wraps down */
 .s14-v{ margin:0; font-weight:500; font-size:clamp(28px, 2.6vw, 48px); line-height:1; letter-spacing:-.01em; color:var(--arsann-stone); font-variant-numeric:tabular-nums; }
 .s14-k{ color:var(--arsann-light-gold); max-width:16ch; line-height:1.3; }
 @media (max-width:640px){ .s14-counters{ grid-template-columns:repeat(2, auto); gap:14px 26px; } .s14-v{ font-size:28px; } }

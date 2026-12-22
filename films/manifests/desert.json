@@ -68,8 +68,8 @@
   "recordedAt": "ARS-168 working tree on 5acc594 (2026-12-16), Ultra, desktop Chromium; master plan §46.18"
  },
  "sources": {
-  "fingerprint": "c560ef4976ff98f6",
-  "takenAt": "c5fa8dd3105135e0b8dab6e295bbb684f8b38525",
+  "fingerprint": "958f9dc4ac33612b",
+  "takenAt": "d56b9a3454838b20a8a0c2fe63fc95f0b081555e",
   "dirty": false,
   "files": {
    "public/models/scene03/heritage-blender.glb": "e13fb63cca4c245de17a1c4b1b0f8fc415bf857257896306d7ad3c078e264eec",
@@ -86,7 +86,7 @@
    "src/lib/scene01/cloudDeck.ts": "f8ae2d270fc91fa786d949cbc0ed09d88123079d34a6165501a56d98ad0dcf61",
    "src/lib/scene01/warp.ts": "a73dd11e72c964944acf44e43bb1c6ccae4a4a9f6142f5499e300b19131030ff",
    "src/lib/scene03/surfaceHits.ts": "19cc48f136c93ca047571477da28609e1de96250e278446867faba94d9802859",
-   "src/lib/story/scenes.ts": "9773ac13d30826082ea7efaa1a6a13168b16c8a063051de35c33016bbb047755",
+   "src/lib/story/scenes.ts": "690c04bc2d685e4d7cdd4d81a163463892366983bc5a61d6bf4ebaeb7f7988e9",
    "scripts/film/record-desert.mjs": "f4cfa0d28d63833a81299e62d961df3c6a5b95d0f75a1da3a749fac3490b8712",
    "scripts/film/encode.mjs": "b99e7341f19a00a68a16f31cc8d716fa09ab6091cd5871f2e074f1c24c9a4e6a"
   }
@@ -234,6 +234,12 @@
    "at": "2026-12-22T00:36:44.756Z",
    "sources": "c560ef4976ff98f6",
    "note": "ARS-223: re-recorded for the story since ARS-209..214 (real sun, short landing, three scrolls) from rec1222 (664cf5d)"
+  },
+  {
+   "version": "b2dddcc4a8ec",
+   "at": "2026-12-22T10:37:00.324Z",
+   "sources": "958f9dc4ac33612b",
+   "note": "accepted: ARS-224: scenes.ts only switches Scenes 13-14 on; the landing's and the horse's lengths are unchanged"
   }
  ],
  "package": {

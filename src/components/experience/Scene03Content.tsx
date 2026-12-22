@@ -231,8 +231,8 @@ export function Scene03Content({ lang }: { lang: Lang }) {
       <section data-shot14="" className="s03-block s05-block s14-ui" style={{ opacity: 0, visibility: 'hidden' }}>
         <p className="t-caption s01-eyebrow">{SCENE14_EYEBROW[lang]}</p>
         <h2 className="t-h1"><RiseWords text={SCENE14[lang].head} /></h2>
-        <dl data-counters14="" className="s14-counters" style={{ opacity: 0 }}>{SCENE14[lang].counters.map(c => (
-          <div key={c.label} className="s14-c"><dt className="t-caption s14-k">{c.label}</dt><dd className="s14-v" aria-label={digits(c.to, lang) + c.suf}><span data-n14="" aria-hidden="true">{digits(c.still ? c.to : 0, lang)}</span><span aria-hidden="true">{c.suf}</span></dd></div>))}</dl>
+        {SCENE14.showCounters && <dl data-counters14="" className="s14-counters" style={{ opacity: 0 }}>{SCENE14[lang].counters.map(c => (
+          <div key={c.label} className="s14-c"><dt className="t-caption s14-k">{c.label}</dt><dd className="s14-v" aria-label={digits(c.to, lang) + c.suf}><span data-n14="" aria-hidden="true">{digits(c.still ? c.to : 0, lang)}</span><span aria-hidden="true">{c.suf}</span></dd></div>))}</dl>}
       </section>
       <section data-shot15="" className="s03-block s05-block s15-ui" style={{ opacity: 0, visibility: 'hidden' }}>
         <p className="t-caption s01-eyebrow">{SCENE15_EYEBROW[lang]}</p>

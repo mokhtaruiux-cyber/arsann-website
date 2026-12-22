@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { asset } from '@/lib/asset';
 import { desertWalk } from '@/lib/scene01/desertWalk';
 import { scene02Progress, scene04Progress } from '@/lib/scene01/progress';
+import { SCALE, SECTORS, scale, sectors } from '@/lib/scene01/scale';
 import { createCarLayer } from '@/lib/sound/carLayer';
 import { feature } from '@/lib/engine/features';
 import type { Lang } from '@/content/scene01';
@@ -26,8 +27,10 @@ const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math
 const presence = () => (feature('shortdive') ? smooth(0.02, 0.12, scene02Progress.ref.current) : smooth(0.5, 0.65, scene02Progress.ref.current)) * (1 - smooth(0, 0.04, scene04Progress.ref.current));   // ARS-211: the short landing shows the desert from its first tenth
 /** 0..1: the horse and man are close (ARS-073): the wind is heard from high above, the hooves and breaths only once the camera has come down to them. */
 const nearHorse = () => 1 - smooth(12, 40, desertWalk.dist);
-/** 0..1: the car scene is on screen (ARS-074). */
-const carPresence = () => smooth(0, 0.06, scene04Progress.ref.current);
+/** 0..1: the car scene is on screen (ARS-074). ARS-224 (owner 2026-12-22): it goes with the dark into Scene 14 (the Earth is silent) and
+ *  comes back as the dark lifts off the city in Scene 15, or on the way back to Scene 13. */
+const overEarth = () => smooth(SCALE.dark[0], SCALE.dark[1], scale.ref.current) * (1 - smooth(SECTORS.lift[0], SECTORS.lift[1], sectors.ref.current));
+const carPresence = () => smooth(0, 0.06, scene04Progress.ref.current) * (1 - overEarth());
 
 type Engine = { ctx: AudioContext; stop: () => void };
 
@@ -100,7 +103,7 @@ export function Scene03Sound({ lang }: { lang: Lang }) {
   }, []);
   useEffect(() => {
     const update = () => setShown(presence() > 0.05 || carPresence() > 0.05);
-    const off2 = scene02Progress.subscribe(update), off4 = scene04Progress.subscribe(update);
+    const off2 = scene02Progress.subscribe(update), off4 = scene04Progress.subscribe(update), off14 = scale.subscribe(update), off15 = sectors.subscribe(update);
     update();
     // on by default: arm now (plays at once where allowed), and resume with the first gesture the browser accepts
     const gestures = ['pointerdown', 'pointerup', 'click', 'keydown', 'touchend'] as const;
@@ -113,7 +116,7 @@ export function Scene03Sound({ lang }: { lang: Lang }) {
     };
     if (wanted()) start();
     gestures.forEach(g => window.addEventListener(g, first, true));
-    return () => { off2(); off4(); unlisten(); engine.current?.stop(); engine.current = null; };
+    return () => { off2(); off4(); off14(); off15(); unlisten(); engine.current?.stop(); engine.current = null; };
   }, [start]);
   const toggle = () => {
     if (engine.current && running) { engine.current.stop(); engine.current = null; setOn(false); setRunning(false); remember(false); return; }

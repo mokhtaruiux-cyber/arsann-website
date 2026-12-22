@@ -55,8 +55,8 @@
   "recordedAt": null
  },
  "sources": {
-  "fingerprint": "0d5c1f87ac2c315f",
-  "takenAt": "79ae67b737765b072a099024b1f7c2b6c7677db8",
+  "fingerprint": "c02245c772ec100f",
+  "takenAt": "d56b9a3454838b20a8a0c2fe63fc95f0b081555e",
   "dirty": true,
   "files": {
    "public/models/scene04/bake.json": "e4f20a59007815f9acccbc8818eec2502d8af88acb5466dd69e7b582c7d9048b",
@@ -85,8 +85,8 @@
    "public/models/scene09/s2.bin.gz": "f1b651238a58fe290baec6c5e32f3bdb1943dd2bd582f02569231f7a757c7837",
    "public/models/scene09/s3.bin.gz": "f1b651238a58fe290baec6c5e32f3bdb1943dd2bd582f02569231f7a757c7837",
    "public/models/scene09/scene.json.gz": "8e65fcd39d699d2737f684a358f0008e626b8fa6a06a3535cf9693eae0ce16ea",
-   "public/data/pvs-car.json": "c800cc4f96dc8e173509d8a170bf0455e8916dd65a70791afdd89144b368ae0f",
-   "public/data/pvs-car-portrait.json": "f3a4532eaf8b84bc41f0082c43597a605e0494dc163afea17f63c609fec171d0",
+   "public/data/pvs-car.json": "255d392255dc216630175ff9dd1d2f9b759591a6d4fca342ea27fe5564ff6ded",
+   "public/data/pvs-car-portrait.json": "41f006a78bcdd139ef6da8ddfb4edad09496b6a816f43926aa08b60400edf7a3",
    "src/components/experience/Scene04CarLive.tsx": "4951112a1e79a38c3627af0c026a055517bcc847d0f54f66b33a423a51e99344",
    "src/lib/scene04/carScene.ts": "2c2cafa4283c497f506589bcdde72d42fd6ad9285bde791a075003fa84c2f373",
    "src/lib/scene04/bakeCore.ts": "5c25983fa1a3ce13dfa027fa32c8d57c71007c486e2916b17302bdec5b0eac46",
@@ -97,7 +97,7 @@
    "src/lib/scene04/dataLayer.ts": "df8cd75d08f7214358f293351151655843d748537864758c69e0067f4e470e6a",
    "src/lib/scene01/warp.ts": "a73dd11e72c964944acf44e43bb1c6ccae4a4a9f6142f5499e300b19131030ff",
    "src/lib/scene01/scale.ts": "7a902cfa98de1ae2801c5dae2062b23c8d683009d528775a6ebb98392e235b31",
-   "src/lib/story/scenes.ts": "9773ac13d30826082ea7efaa1a6a13168b16c8a063051de35c33016bbb047755",
+   "src/lib/story/scenes.ts": "690c04bc2d685e4d7cdd4d81a163463892366983bc5a61d6bf4ebaeb7f7988e9",
    "scripts/film/record.mjs": "bc3e4fed4763acc86fee5ef26b39fe617afaa4bf466081e3063d07439bffd4d4",
    "scripts/film/encode.mjs": "b99e7341f19a00a68a16f31cc8d716fa09ab6091cd5871f2e074f1c24c9a4e6a"
   }
@@ -391,6 +391,12 @@
    "at": "2026-12-22T00:35:30.674Z",
    "sources": "0d5c1f87ac2c315f",
    "note": "accepted: ARS-222: the visibility tables regenerated with the kit town (8 variants). Films are recorded with the table off (scripts/film/record.mjs), so no picture can change."
+  },
+  {
+   "version": "eee4cadbb272",
+   "at": "2026-12-22T10:36:59.608Z",
+   "sources": "c02245c772ec100f",
+   "note": "accepted: ARS-224/225: Scenes 13-14 on and the tables regenerated; 60 frames of 0-3108 compared with rec1222: 58 identical, 2 with one pixel at 1/255. Films are recorded with the table off."
   }
  ],
  "package": {

@@ -348,6 +348,7 @@ const REAL_SUN_GLSL = `if (uGlow > 0.0) { vec2 asp = vec2(uAspect, 1.0); vec2 p 
   c += (warm * (disc * hide + glare + spikes) + ghosts) * uGlow * vis; }`;
 /** 1 where the scene picture shows the Earth (its lit ground, clouds or blue haze), 0 on black space (a star is too small to count) */
 const EARTH_AT_GLSL = `float earthAt(vec2 uv) { vec3 c = texture2D(tDiffuse, clamp(uv, 0.0, 1.0)).rgb * uExp; return smoothstep(0.012, 0.04, dot(c, vec3(0.2126, 0.7152, 0.0722))); }`;
+const SPACE_DAY = new THREE.Color('#1E1E14'), SPACE_NIGHT = new THREE.Color('#000000');   // SPACE_DAY: ExperienceCanvas.tsx's background
 export function Composer({ exposure, samples, glow = false, nightRef }: { exposure: number; samples: number; /** draw the opening's sun glow in this pass */ glow?: boolean; /** ARS-145: the glow goes as night falls (Scene 14) */ nightRef?: React.RefObject<number> }) {
   const gl = useThree(s => s.gl); const size = useThree(s => s.size); const dpr = useThree(s => s.viewport.dpr);
   const rt = useMemo(() => new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples, depthBuffer: true, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }), [samples]);
@@ -362,6 +363,8 @@ export function Composer({ exposure, samples, glow = false, nightRef }: { exposu
   useEffect(() => () => { rt.dispose(); pass.mat.dispose(); pass.sc.children.forEach(c => (c as THREE.Mesh).geometry.dispose()); }, [rt, pass]);
   const tm = useRef(true); 
   useFrame(({ scene, camera }) => { if (glow && nightRef) setUniform(pass.mat, 'uGlow', 1 - (nightRef.current ?? 0));
+    // ARS-226 (owner 2026-12-22: "make space black for real look"): in Scene 14 space is black; by day (Scene 01) it keeps the site's dark ground
+    if (nightRef && scene.background instanceof THREE.Color) { const want = (nightRef.current ?? 0) > 0.5 ? SPACE_NIGHT : SPACE_DAY; if (!scene.background.equals(want)) scene.background.copy(want); }
     if (realSun && glow) {
       // owner, 2026-12-21: "sun appear when scene load then hidden when earth come on top of it". It stands at the left edge, where the opening
       // shows it, and the globe hides it as the camera flies in and the Earth grows over that edge (earthAt() in the shader)

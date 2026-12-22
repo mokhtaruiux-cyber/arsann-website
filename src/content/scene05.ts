@@ -145,9 +145,11 @@ export const SCENE13_EYEBROW: Record<Lang, string> = { en: '13 — APP', ar: '١
 export const SCENE13_NUM: Record<Lang, string> = { en: '13', ar: '١٣' };
 
 /** Scene 14 Scale (ARS-145, owner 2026-12-14): our Earth over the Kingdom at night, reached through the dark from Scene 13's garage.
- *  Counters from the reference (owner: use them now, to be confirmed); each counts up in turn. Arabic drafted, awaits owner/PM review. */
+ *  Counters from the reference, confirmed by the owner 2026-12-22; each counts up in turn. Arabic drafted, awaits owner/PM review. */
 export type Counter = { to: number; suf: string; label: string; still?: boolean };   // still: shown whole, not counted (24/7)
 export const SCENE14 = {
+  /** ARS-224: the four figures were confirmed by the owner on 2026-12-22 ("Figures are correct"). false: the counters stay off the page. */
+  showCounters: true,
   at: [0.2, 0.3, 1.2, 1.3] as [number, number, number, number],
   countersAt: [0.3, 0.38] as [number, number],
   count: [0.34, 0.56] as [number, number],   // the first counter counts over this window, each next one 0.05 later
